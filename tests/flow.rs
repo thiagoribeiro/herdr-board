@@ -138,12 +138,14 @@ fn what_a_passing_check_writes_into_a_file_in_git_is_committed_with_the_work() {
 #[test]
 fn a_turn_with_no_closing_note_is_held_and_finish_anyway_runs_the_pipeline() {
     let w = world_with(Opts { repo: true, settings: json!({ "review.when": "never" }), ..Default::default() });
-    w.script(json!({ "worker": [{ "files": { "x.txt": "x\n" }, "note": null, "screen": "I ran out of context\n> " }] }));
+    let quiet = json!({ "note": null, "screen": "I ran out of context\n> " });
+    w.script(json!({ "worker": [{ "files": { "x.txt": "x\n" }, "note": null, "screen": "I ran out of context\n> " }, quiet] }));
     let id = w.add("No note");
     delegate(&id);
-    let t = settle(&id);
+    let t = settle(&id); // asked once for its note, and stopped again without it
     assert_eq!(t.s("stage"), "nosummary");
-    assert!(t.s("msg").contains("ran out of context"), "{}", t.s("msg"));
+    assert_eq!(t.s("msg"), sw::finish::ask_note::AGAIN);
+    assert!(t.s("screen").contains("ran out of context"), "{}", t.s("screen"));
     assert_eq!(git(std::path::Path::new(t.s("worktree")), &["status", "--porcelain"]).trim(), "?? x.txt");
     assert_eq!(row(&id).s("state"), "error");
     finish_line::finish_anyway(&id).unwrap();

@@ -3,6 +3,7 @@
 //! herdr says the agent stopped, so it works with the board closed. One step per file in finish/.
 pub mod already;
 pub mod approved_head;
+pub mod ask_note;
 pub mod auto_merge;
 pub mod chat;
 pub mod chat_only;

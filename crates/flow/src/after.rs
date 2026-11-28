@@ -78,7 +78,8 @@ pub fn stand_of(id: &str) -> Stand {
     if d.s("stage") == "done" { return Stand::Done; }
     if d.b("archivedAt") { return Stand::Broken(format!("{} was archived without being done", say(id))); }
     match d.s("stage") {
-        "failed" | "nosummary" => Stand::Broken(format!("{} failed", say(id))),
+        "failed" => Stand::Broken(format!("{} failed", say(id))),
+        "nosummary" => Stand::Broken(format!("{} needs you", say(id))),
         "stopped" => Stand::Broken(format!("{} was stopped", say(id))),
         "todo" if d.b("stoppedWaiting") => Stand::Broken(format!("{} was stopped", say(id))), // stopped while it waited itself
         _ => Stand::Open,

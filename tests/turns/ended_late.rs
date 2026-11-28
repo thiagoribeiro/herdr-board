@@ -48,12 +48,13 @@ const CLAUDE_SCREEN: &str = "● I looked at the failing test and stopped: the f
 #[test]
 fn a_turn_that_stopped_without_a_summary_says_the_agents_words_not_its_status_lines() {
     let w = world_with(Opts { repo: true, settings: json!({ "review.when": "never" }), ..Default::default() });
-    w.script(json!({ "worker": [{ "files": { "x.txt": "x\n" }, "note": null, "screen": CLAUDE_SCREEN }] }));
+    w.script(json!({ "worker": [{ "files": { "x.txt": "x\n" }, "note": null, "screen": CLAUDE_SCREEN }, { "note": null, "screen": CLAUDE_SCREEN }] }));
     let id = w.add("No summary");
     delegate(&id);
     let t = settle(&id);
     assert_eq!(t.s("stage"), "nosummary");
-    assert_eq!(t.s("msg"), "● I looked at the failing test and stopped: the fixture is missing.");
+    assert_eq!(t.s("msg"), sw::finish::ask_note::AGAIN);
+    assert!(t.s("screen").starts_with("● I looked at the failing test and stopped: the fixture is missing."), "{}", t.s("screen"));
     for junk in ["bypass permissions", "42% context", "❯"] { assert!(!t.s("screen").contains(junk), "{}", t.s("screen")); }
 }
 
