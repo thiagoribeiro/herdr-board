@@ -175,7 +175,8 @@ fn finish_steps(id: &str, g: &mut Guard, mut t: Task, ev: Option<Value>, force: 
         "msg": turn.as_ref().map(|x| json!(x.id)).unwrap_or_else(|| t.at("handled").at("msg").clone()), "pos": turn.as_ref().map(|x| json!(x.pos)).unwrap_or_else(|| if t.at("handled").has("pos") { t.at("handled").at("pos").clone() } else { json!(0) }) });
     let ev_session = ev.as_ref().map(|e| e.t("session")).unwrap_or_default();
     let keep = |t: &mut Task| {
-        t.put("handled", handled.clone()); t.put("turnOpen", false); t.put("turnBy", Value::Null);
+        // the turn ended, however: a cut-off retry it carried is over (its tries were read from `t`, the task before this)
+        t.put("handled", handled.clone()); t.put("turnOpen", false); t.put("turnBy", Value::Null); t.put("cutRetry", Value::Null);
         flow::live::see_terminal(t, &text(&term));
         if let Some(x) = &turn {
             if !x.said.is_empty() { t.put("said", x.said.clone()); }
@@ -243,7 +244,6 @@ fn finish_steps(id: &str, g: &mut Guard, mut t: Task, ev: Option<Value>, force: 
         g.set(|t| { keep(t); t.put("stage", "nosummary"); let m = one_line(&last_lines(&screen, 2), 2048); t.put("msg", if m.is_empty() { "Stopped without a summary".into() } else { m }); t.put("screen", screen.clone()); })?;
         return Ok(());
     }
-    if t.b("cutRetry") { g.set(|t| t.put("cutRetry", Value::Null))?; } // the turn ended by itself: a later cut-off counts again
     let said = if finished { turn.as_ref().map(|x| x.said.clone()).unwrap_or_default() } else if let Some(n) = &fresh_note { n.1.clone() } else { t.t("said") };
     if let Some(n) = &fresh_note { let _ = std::fs::write(dir_of(id).join("closing.md"), format!("{}\n", n.1)); }
     let agent_session = a.as_ref().map(|a| a.at("agent_session").t("value")).unwrap_or_default();

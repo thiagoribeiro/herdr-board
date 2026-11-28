@@ -25,7 +25,7 @@ pub fn waiting_of(t: &Task) -> Option<&Value> {
 pub const ALLOWANCE: &str = "allowance";
 pub fn for_allowance(w: &Value) -> bool { w.s("reason") == ALLOWANCE }
 /// A task the board resumed when its allowance came back, still in that turn: its own wake says so, or, when its program
-/// had exited and was started again (flow/send.rs resume_cut), the cut-off retry it carries until the turn ends.
+/// had exited and was started again (flow/send.rs resume_cut), the cut-off retry it carries until that turn ends (finish/turn_ended.rs).
 pub fn resumed_from_allowance(t: &Task) -> bool { t.s("stage") == "working" && for_allowance(if t.at("expectedWake").is_object() { t.at("expectedWake") } else { t.at("cutRetry") }) }
 fn span(ms: i64) -> String { if ms >= 60000 { format!("{}m", (ms as f64 / 60000.0).round() as i64) } else { format!("{}s", ((ms as f64 / 1000.0).round() as i64).max(1)) } }
 /// What the row says meanwhile: "Reviewer's model is at capacity, trying again in 2m".

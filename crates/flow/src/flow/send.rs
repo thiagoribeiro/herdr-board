@@ -110,6 +110,7 @@ pub fn resume_cut(id: &str) -> bool {
         // The program exited with the error: it is started again in the same conversation, with the words waiting.
         let ok = queue_text(id, &with_tail(&seen, &words), Obj::new()).is_ok() && update_wait(id, 10000, |t| {
             t.put("failure", Value::Null); t.put("stage", "working"); t.put("msg", ""); t.put("watch", Value::Null); t.put("armedAt", now()); t.put("expectedWake", Value::Null);
+            t.put("workAt", now()); // a new run, as send_own's wake makes one: limit.time does not count the wait
             t.put("turnOpen", true); t.put("turnBy", "reply"); t.put("cutRetry", json!({ "tries": w.at("tries"), "keepIntent": w.b("keepIntent"), "reason": reason }));
             Ok(Change::Write)
         }).is_ok();

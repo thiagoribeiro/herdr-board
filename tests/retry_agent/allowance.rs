@@ -110,4 +110,15 @@ fn tasks_whose_programs_exited_while_paused_are_still_started_again_one_at_a_tim
     assert_eq!(resumed.len(), 1, "one of them only");
     let t = task(resumed[0]);
     assert_eq!((t.s("stage"), t.at("cutRetry").s("reason"), t.at("notice").s("event")), ("working", "allowance", "resumed"));
+    assert_eq!(sw::limits::run::ran_for(&t, sw::clock::now()), 0, "the run starts at the resume: limit.time does not count the pause");
+    // its turn ends (the fake gives the restarted program no summary), and a turn you type later is no resume
+    let first = resumed[0].clone();
+    settle(&first);
+    assert!(task(&first).at("cutRetry").is_null(), "{}", task(&first).at("cutRetry"));
+    set_status(&w, task(&first).at("link").s("pane"), "working");
+    let t = task(&first);
+    assert!(t.s("stage") == "working" && !sw::store::retries::resumed_from_allowance(&t), "{} {}", t.s("stage"), t.at("cutRetry"));
+    keep(&w);
+    assert_ne!(task(&first).at("notice").s("event"), "resumed");
+    assert!([&a, &b].into_iter().all(|id| !task(id).b("waiting")), "the other one is resumed now");
 }
