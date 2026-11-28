@@ -27,7 +27,7 @@ fn note(id: &str, words: &str) {
 fn long_turn(title: &str) -> (World, String) {
     let w = world_with(Opts { repo: true, settings: json!({ "review.when": "never" }), ..Default::default() });
     waits(60000, 0);
-    w.script(json!({ "worker": [{ "status": "working" }, { "status": "working" }, { "status": "working" }] }));
+    w.script(json!({ "worker": [{ "status": "working" }, { "status": "working" }, { "status": "working" }, { "status": "working" }] })); // one more: the board's ask for a note takes a step
     let id = w.add(title);
     delegate(&id);
     settle(&id);

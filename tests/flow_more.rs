@@ -69,7 +69,10 @@ fn a_startup_dialogs_turn_that_herdr_counts_only_after_the_first_prompt_went_out
     on_pane(&w, &pane);
     assert_eq!(row(&id).s("note"), "Working");
     reading(Some(true));
-    assert_eq!(settle(&id).s("stage"), "nosummary", "it worked and said nothing: that is for the human");
+    // it worked and said nothing: the board asks it once for its note (the script's next step gives it), not you
+    let t = settle(&id);
+    assert_ne!(t.s("stage"), "nosummary");
+    assert_eq!(t.s("summary"), "Done.", "{}", t.s("stage"));
 }
 
 /// The shim as the real program writes it: herdr is faked here, and the shim is not written while it is.

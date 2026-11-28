@@ -20,7 +20,7 @@ use crate::limits::reached::{stop_at, tokens_over, StopHow};
 use crate::runner::{is_aborted, release, Guard};
 use crate::store::failures::{failure_patch, is_auth_failure};
 use crate::store::files::{dir_of, marker, marker_alive};
-use crate::store::handovers::{fresh_list, why_of};
+use crate::store::handovers::why_of;
 use crate::store::marks::{count_mark, pending_events};
 use crate::store::repos::cwd_of;
 use crate::store::retries::{gave_up, retry_waits};
@@ -38,18 +38,10 @@ pub fn finish_job(id: &str, force: bool) {
 }
 const IGNORES: [&str; 6] = ["todo", "progress", "done", "queued", "starting", "setup"];
 fn newer(turn: Option<&Turn>, t: &Task) -> bool { turn.map(|x| x.pos > t.at("handled").i("pos")).unwrap_or(false) }
-/// What the status hook does when the human's turn ended without it seeing the start: the old approval, review and
-/// counters no longer describe the work.
+/// What the status hook does when the human's turn ended without it seeing the start (hook.rs); typing after a login
+/// problem is how "fixed" is said.
 fn human_turn(t: &mut Task) {
-    flow::chat::begin(t, "", false);
-    if t.b("mergeIntent") || t.s("stage") == "approval" { t.put("requireApproval", true); }
-    t.put("mergeIntent", Value::Null);
-    if t.at("review").is_object() && !t.at("review").b("stale") { t.obj_mut("review").put("stale", true); }
-    for k in ["checkFails", "reviewRounds", "prRounds", "syncRepairs"] { t.put(k, 0); }
-    fresh_list(t);
-    let armed = if t.at("handled").b("at") { t.at("handled").i("at") } else { t.i("armedAt") };
-    t.put("armedAt", armed); t.put("expectedWake", Value::Null); t.put("turnOpen", false);
-    t.put("stage", "working"); t.put("msg", ""); t.del("kind"); t.put("mergeFailed", false);
+    crate::hook::human_turn_ended(t);
     if t.at("failure").b("auth") { t.put("failure", Value::Null); }
 }
 /// Has this task's agent begun on anything since its program was started?
@@ -227,7 +219,8 @@ fn finish_steps(id: &str, g: &mut Guard, mut t: Task, ev: Option<Value>, force: 
         return Ok(());
     }
     let finished = turn.as_ref().map(|x| x.finished).unwrap_or(false);
-    if !finished && fresh_note.is_none() && wake.is_null() {
+    let asked = wake.s("reason") == super::ask_note::REASON;
+    if !finished && fresh_note.is_none() && (wake.is_null() || asked) {
         // Nothing says the turn finished normally: commit nothing and hold, with what is on the screen as the message.
         let screen = last_lines(&crate::agents::screen_text::agent_words(&read_screen(&api, &pane, a.as_ref().map(|a| a.s("agent_status")), 60)), 12); // its words, not its frames
         if is_auth_failure(&screen) {
@@ -239,7 +232,10 @@ fn finish_steps(id: &str, g: &mut Guard, mut t: Task, ev: Option<Value>, force: 
         }
         // A chat-only task waits for your next message all the same: nothing tells it to finish (finish/chat_only.rs).
         if crate::chat_only::is_chat(&t) { g.set(&keep)?; super::chat_only::turn_waits(g, "")?; return Ok(()); }
-        g.set(|t| { keep(t); t.put("stage", "nosummary"); let m = one_line(&last_lines(&screen, 2), 2048); t.put("msg", if m.is_empty() { "Stopped without a summary".into() } else { m }); t.put("screen", screen.clone()); })?;
+        // The first stop is asked for its note once, by the board itself (finish/ask_note.rs); only a second one waits for you.
+        // A turn you typed in its terminal is yours: the board types nothing into the session you are using.
+        if wake.is_null() && a.is_some() && t.s("turnBy") != "typed" && super::ask_note::ask(id, g, &keep)? { return Ok(()); }
+        g.set(|t| { keep(t); t.put("stage", "nosummary"); t.put("expectedWake", Value::Null); let m = one_line(&last_lines(&screen, 2), 2048); t.put("msg", if asked { super::ask_note::AGAIN.into() } else if m.is_empty() { "Stopped without a summary".into() } else { m }); t.put("screen", screen.clone()); })?;
         return Ok(());
     }
     if t.b("cutRetry") { g.set(|t| t.put("cutRetry", Value::Null))?; } // the turn ended by itself: a later cut-off counts again

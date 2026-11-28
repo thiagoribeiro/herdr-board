@@ -83,7 +83,7 @@ fn a_kept_worktree_stays_but_its_temporary_files_go_and_archive_and_remove_take_
     assert!(!sw::temp::of(&t).exists());
     assert!(t.s("msg").contains("Kept: ") && t.s("msg").contains("Freed "), "{}", t.s("msg"));
     // archived: its space closes with its agent, and its temporary files go
-    w.script(json!({ "worker": [{ "status": "idle" }] }));
+    w.script(json!({ "worker": [{ "status": "idle" }, { "status": "idle" }] })); // the board asks once for a note, and it stays idle
     let a = w.add("Archived");
     delegate(&a);
     let ta = settle(&a);
@@ -92,7 +92,7 @@ fn a_kept_worktree_stays_but_its_temporary_files_go_and_archive_and_remove_take_
     assert!(!sw::temp::of(&ta).exists());
     assert!(has(ta.s("msg"), r"Freed \d MB of temporary files\.$"), "{}", ta.s("msg"));
     // removed: the same, before its record goes
-    w.script(json!({ "worker": [{ "status": "idle" }] }));
+    w.script(json!({ "worker": [{ "status": "idle" }, { "status": "idle" }] })); // the board asks once for a note, and it stays idle
     let r = w.add("Removed");
     delegate(&r);
     let tr = settle(&r);
