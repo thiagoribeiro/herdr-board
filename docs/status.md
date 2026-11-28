@@ -39,6 +39,7 @@ Pass task ids (or comma-separated ids) to select tasks, including completed ones
 | `whose` | `you`, `agent`, `board` or `github` |
 | `owner` | machine-oriented equivalent: `human`, `agent`, `reviewer`, `board`, `github` or `none` |
 | `next` | the next step |
+| `seen` | `{ "from", "at", "ageMs" }` for a working task: where its line came from (`transcript`: observed in the agent's own conversation; `watcher`: the Watcher's guess from the screen) and how old it is |
 | `stall` | `{ "event", "why" }` when it is stalled (`stalled`, `conflict`, `unreachable`), else `null` |
 
 The compact context also includes cached delivery, evidence, blockers, availability and measured usage when present.

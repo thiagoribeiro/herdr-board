@@ -114,6 +114,27 @@ fn codex_code(c: &Value) -> String {
     out
 }
 
+/// What an entry says about how a turn goes, in each program's words: the one place that knows them, for this reader and
+/// for agents/activity.rs.
+pub fn claude_error(e: &Value) -> bool { e.b("isApiErrorMessage") }
+/// A Claude reply with no tool call that ends the turn, by its stop reason.
+pub fn claude_ends(m: &Value, tool: bool) -> bool { !tool && ["end_turn", "stop_sequence", "max_tokens", "refusal"].contains(&m.s("stop_reason")) }
+/// pi's stop reasons that end a turn (`stop`, or `length`: cut short).
+pub fn pi_ends(stop: &str) -> bool { stop == "stop" || stop == "length" }
+#[derive(PartialEq)]
+pub enum Codex { Complete, Aborted, Error, Started, Final }
+/// Codex's entries that start, end or cut a turn (`Final`: its last message, written before `task_complete`).
+pub fn codex_event(e: &Value) -> Option<Codex> {
+    let p = e.at("payload");
+    match (e.s("type"), p.s("type")) {
+        ("event_msg", "task_complete") => Some(Codex::Complete),
+        ("event_msg", "turn_aborted") => Some(Codex::Aborted),
+        ("event_msg", "error" | "stream_error") => Some(Codex::Error),
+        ("event_msg", "task_started") => Some(Codex::Started),
+        ("response_item", "message") if p.s("role") == "assistant" && p.s("phase") == "final_answer" => Some(Codex::Final),
+        _ => None,
+    }
+}
 pub fn read_claude(file: &Path, bytes: u64) -> Option<Turn> {
     let rows = tail_lines(file, bytes).ok()?;
     enum Last<'a> { Say { id: String, text: String, tool: bool, e: &'a Value }, Error(&'a Value), Interrupt(&'a Value, String), User(&'a Value) }
@@ -121,7 +142,7 @@ pub fn read_claude(file: &Path, bytes: u64) -> Option<Turn> {
     for e in &rows {
         let m = e.at("message");
         if e.s("type") == "assistant" && m.is_object() {
-            if e.b("isApiErrorMessage") { last = Some(Last::Error(e)); continue; }
+            if claude_error(e) { last = Some(Last::Error(e)); continue; }
             let text = texts(m.at("content"), &["text"]);
             let tool = m.arr("content").iter().any(|c| c.s("type") == "tool_use");
             let mid = m.t("id");
@@ -159,7 +180,7 @@ pub fn read_claude(file: &Path, bytes: u64) -> Option<Turn> {
         Last::User(e) => Turn { id: e.t("uuid"), pending: true, said: latest.trim().to_string(), ..base },
         Last::Say { id, text, tool, e } => {
             let stop = e.at("message").t("stop_reason");
-            let done = !tool && ["end_turn", "stop_sequence", "max_tokens", "refusal"].contains(&stop.as_str());
+            let done = claude_ends(e.at("message"), tool);
             let said = if !text.trim().is_empty() { text.trim().to_string() } else if done { String::new() } else { latest.trim().to_string() };
             Turn { id, said, stop: match stop.as_str() { "max_tokens" => "length".into(), "refusal" => "refusal".into(), _ if done => "stop".into(), _ => String::new() }, finished: done, pending: !done, ..base }
         }
@@ -172,9 +193,9 @@ pub fn read_codex(file: &Path, bytes: u64) -> Option<Turn> {
     let (mut said, mut usage, mut model, mut window, mut began) = (String::new(), None::<(f64, f64)>, String::new(), None::<f64>, 0);
     for e in &rows {
         let p = e.at("payload");
-        let (ty, pty) = (e.s("type"), p.s("type"));
+        let (ty, pty, ev) = (e.s("type"), p.s("type"), codex_event(e));
         if ty == "turn_context" { if p.b("model") { model = p.t("model"); } }
-        else if ty == "response_item" && pty == "message" && p.s("role") == "assistant" { said = p.arr("content").iter().map(|c| c.t("text")).collect(); last = Some((if p.s("phase") == "final_answer" { K::Final } else { K::Partial }, e, String::new(), String::new(), String::new())); }
+        else if ty == "response_item" && pty == "message" && p.s("role") == "assistant" { said = p.arr("content").iter().map(|c| c.t("text")).collect(); last = Some((if ev == Some(Codex::Final) { K::Final } else { K::Partial }, e, String::new(), String::new(), String::new())); }
         else if ty == "response_item" && pty == "message" && p.s("role") == "user" { last = Some((K::User, e, String::new(), String::new(), String::new())); began = when(e.at("timestamp")); }
         else if ty == "response_item" && pty.contains("call") { last = Some((K::Tool, e, String::new(), String::new(), String::new())); }
         else if ty == "event_msg" && pty == "token_count" && p.at("info").is_object() {
@@ -184,18 +205,18 @@ pub fn read_codex(file: &Path, bytes: u64) -> Option<Turn> {
             if i.b("model_context_window") { window = Some(i.f("model_context_window")); }
         }
         // A turn the provider cut off also ends in `task_complete`: with no last message, and the error it ended on.
-        else if ty == "event_msg" && pty == "task_complete" && p.b("error") {
+        else if ev == Some(Codex::Complete) && p.b("error") {
             let err = p.at("error");
             let msg = if err.is_object() { err.t("message") } else { text(err) };
             last = Some((K::Error, e, p.t("turn_id"), if msg.is_empty() { "error".into() } else { msg }, codex_code(err.at("codex_error_info"))));
         }
-        else if ty == "event_msg" && pty == "task_complete" { last = Some((K::Done, e, p.t("turn_id"), String::new(), String::new())); if p.b("last_agent_message") { said = p.t("last_agent_message"); } }
-        else if ty == "event_msg" && pty == "turn_aborted" { last = Some((K::Interrupt, e, p.t("turn_id"), String::new(), String::new())); }
-        else if ty == "event_msg" && (pty == "error" || pty == "stream_error") {
+        else if ev == Some(Codex::Complete) { last = Some((K::Done, e, p.t("turn_id"), String::new(), String::new())); if p.b("last_agent_message") { said = p.t("last_agent_message"); } }
+        else if ev == Some(Codex::Aborted) { last = Some((K::Interrupt, e, p.t("turn_id"), String::new(), String::new())); }
+        else if ev == Some(Codex::Error) {
             let msg = if p.b("message") { p.t("message") } else if p.b("error") { p.t("error") } else { "error".into() };
             last = Some((K::Error, e, String::new(), msg, codex_code(p.at("codex_error_info"))));
         }
-        else if ty == "event_msg" && pty == "task_started" { last = Some((K::User, e, String::new(), String::new(), String::new())); began = when(e.at("timestamp")); }
+        else if ev == Some(Codex::Started) { last = Some((K::User, e, String::new(), String::new(), String::new())); began = when(e.at("timestamp")); }
     }
     let (kind, e, id, err, code) = last?;
     let pos = when(e.at("timestamp"));
@@ -231,7 +252,7 @@ pub fn read_pi(file: &Path, bytes: u64) -> Option<Turn> {
     Some(match stop.as_str() {
         "error" => { let err = if m.b("errorMessage") { m.t("errorMessage") } else if !text.is_empty() { text.clone() } else { "error".into() }; judge(Turn { said: text, stop: "error".into(), error: err, ..base }, "", 0, false) }
         "aborted" => Turn { said: text, stop: "interrupted".into(), interrupted: true, ..base },
-        _ => { let done = stop == "stop" || stop == "length"; Turn { said: text, stop: if stop == "length" { "length".into() } else if done { "stop".into() } else { String::new() }, finished: done, pending: !done, ..base } }
+        _ => { let done = pi_ends(&stop); Turn { said: text, stop: if stop == "length" { "length".into() } else if done { "stop".into() } else { String::new() }, finished: done, pending: !done, ..base } }
     })
 }
 /// The end of a conversation, by this program's reader.

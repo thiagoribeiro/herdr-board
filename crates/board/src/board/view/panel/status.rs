@@ -14,7 +14,7 @@ use crate::status_words::{needs, review_tally};
 use crate::store::retries::waiting_of;
 
 /// The facts under Status, in the order they are drawn.
-pub const ORDER: [&str; 12] = ["head", "state", "after", "progress", "now", "time", "tokens", "who", "over", "made", "change", "next"];
+pub const ORDER: [&str; 13] = ["head", "state", "after", "progress", "now", "seen", "time", "tokens", "who", "over", "made", "change", "next"];
 fn same(a: &str, b: &str) -> bool { a.trim().to_lowercase() == b.trim().to_lowercase() }
 fn asks(kind: &str) -> String { crate::text::capital(needs(kind).unwrap_or(crate::status_words::words::NEEDS)) }
 /// The status part's facts by name, redrawn when some go.
@@ -42,13 +42,14 @@ pub fn status(k: &mut Kit, c: &Ctx, r: &Obj) -> (usize, Top, usize, String) {
     rows.push(("state", k.fact("State", k.flow(vec![c.mark.clone().add(Inked::plain(" ")).add(Inked::of(stand.clone(), ink).bold()), if (reviewing(r) || r.s("stage") == "approval") && !rw.is_empty() { Inked::of(rw, ink) } else { Inked::new() }, Kit::dim(when)], None, " · "))));
     // What it waits for, or waited for, before it starts (after.rs): each task, and whether it is done.
     if let Some((label, line)) = crate::after::panel_line(r) { rows.push(("after", k.fact(label, Kit::wrap_at(&line, k.room).into_iter().map(|l| l.recolor(Ink::Soft)).collect()))); }
+    let seen = crate::status_kept::seen_of(r);
     let has_eta = r.at("eta").is_number();
     let eta = if has_eta { format!("{}m left", r.t("eta")) } else { String::new() };
     if r.at("progress").is_number() && r.s("state") != "done" {
         let pct = format!(" {}%", r.t("progress"));
         let beside = k.room as i64 - pct.len() as i64 - if has_eta { eta.len() as i64 + 3 } else { 0 };
         let n = (if beside >= 8 { beside } else { k.room as i64 - pct.len() as i64 }).clamp(1, 24) as usize;
-        rows.push(("progress", k.fact("Progress", k.flow(vec![Inked::of(format!("{}{pct}", bar(r.f("progress"), n)), ink), if has_eta { Inked::of(eta.clone(), ink) } else { Inked::new() }], None, " · "))));
+        rows.push(("progress", k.fact("Progress", k.flow(vec![Inked::of(format!("{}{pct}", bar(r.f("progress"), n)), ink), if has_eta { Inked::of(eta.clone(), ink) } else { Inked::new() }, if seen.is_some_and(|s| s.0 == crate::status_kept::TRANSCRIPT) { Kit::dim("guess") } else { Inked::new() }], None, " · "))));
     } else if has_eta && r.s("state") != "done" { rows.push(("progress", k.fact("Progress", vec![Inked::of(eta.clone(), ink)]))); }
     let note = review_note(r);
     let failure = c.failure.clone();
@@ -56,6 +57,8 @@ pub fn status(k: &mut Kit, c: &Ctx, r: &Obj) -> (usize, Top, usize, String) {
     let p = r.at("pending");
     if p.b("word") { let ink = if p.b("failed") { Ink::Red } else { Ink::Yellow }; rows.push(("now", k.fact("Now", Kit::wrap_at(&p.t("word"), k.room).into_iter().map(|l| l.recolor(ink)).collect()))); }
     else if working && !note.is_empty() && !same(&note, &stand) && !(failure.is_some() && waiting_of(r).map(|w| w.s("who") == "agent").unwrap_or(false)) { rows.push(("now", k.fact_text("Now", &note))); }
+    // Where the line above came from, observed in the agent's conversation or inferred by the Watcher, and how old it is.
+    if let Some((_, says, at)) = seen { rows.push(("seen", k.fact("Seen", vec![Kit::quiet(format!("{says}, {} ago", age(c.now - at)))]))); }
     // What this run and the task have used against each limit that is set, in amber from near it on.
     let lim = r.at("limits");
     let near = |x: &Value, of: f64| x.f("used") >= NEAR * of;

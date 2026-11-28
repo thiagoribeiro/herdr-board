@@ -17,3 +17,14 @@ pub fn quiet_line(t: &Obj, role: &str, from: i64, now: i64) -> String {
     if from != 0 && now - from >= JUST_MS { return "No status yet".into(); }
     if role == "reviewer" { "Review just started" } else { "Just started" }.into()
 }
+/// What a working task's line was made from (`watch.from`): the agent's own conversation, or the Watcher's look at the screen.
+pub const TRANSCRIPT: &str = "transcript";
+pub const WATCHER: &str = "watcher";
+/// Where a working task's line came from and when: (`TRANSCRIPT` or `WATCHER`, how that is said in words, ms). None
+/// when nothing was seen in this role's run.
+pub fn seen_of(t: &Obj) -> Option<(&'static str, &'static str, i64)> {
+    let w = t.at("watch");
+    if t.s("state") != "working" || w.s("role") != crate::state::role_of(t) || !w.b("msg") { return None; }
+    let at = w.i("at");
+    Some(if w.s("from") == TRANSCRIPT { (TRANSCRIPT, "in its conversation", at) } else { (WATCHER, "Watcher's guess", at) })
+}
