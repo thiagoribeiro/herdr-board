@@ -1,5 +1,4 @@
-//! The one test program: every tests/ file is a module, one `mod` line each; compiled and linked once (the guard checks it).
-//! What the files share is declared once, at the top. Running one area alone: `npm run check board-panel`.
+//! The one test program: every tests/ file is a module, one `mod` line each, compiled and linked once (the guard checks it).
 mod common;
 mod far;
 mod move_home;
@@ -171,6 +170,7 @@ mod home_folder;
 mod home_folder_more;
 mod housekeeping_once;
 mod install;
+mod journal;
 mod keeper_update;
 mod keys_list;
 mod lifecycle;
