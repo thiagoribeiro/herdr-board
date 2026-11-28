@@ -33,6 +33,10 @@ and stops counts as finished, and its work is checked and reviewed as it stands.
 - a stop without it means finished, whatever the last message, report or closing note says;
 - it is never run to put off the review of finished work.
 
+The same command with `--state working` from the agent's own pane waits for nothing: it notes a step the agent verified
+(`--msg "<step: result, evidence>"`), changes nothing else on the task, and is what the next agent is handed if another
+one must take over ([the fallback agent](fallback.md#what-a-hand-over-is)).
+
 The command answers the agent with the same: `Reported: you are waiting, not finished, so no check and no review follow this stop.`
 
 Waiting is the only state an agent reports for its own task. `report <id> --state done` (or `error`, or `idle`) run

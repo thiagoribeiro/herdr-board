@@ -40,10 +40,13 @@ pub fn set_pin(id: &str, on: bool) -> Res<Task> { let cur = find(id)?; update(cu
 
 #[derive(Default)]
 pub struct Report { pub state: String, pub kind: String, pub msg: String, pub title: String, pub progress: Option<Value>, pub eta: Option<Value>, pub own: &'static str }
+/// How many of the steps its agent noted a task keeps, the newest.
+pub const STEPS: usize = 15;
 fn clamp_pct(p: &Value) -> i64 { (number(p).round() as i64).clamp(0, 100) }
 /// A report: the human (or any agent) says where a task stands. `own`: run from the task's own pane, "agent" or
 /// "reviewer" ("" for anyone else). Its own agent may say only that it is blocked, and the turn after that is not a
-/// finish; the finish line marks its work done, so its own done, error or idle is refused (HP-133).
+/// finish, or note a step it verified (`working`, which changes nothing else on the task); the finish line marks its
+/// work done, so its own done, error or idle is refused (HP-133).
 pub fn report(id: &str, r: Report) -> Res<Task> {
     let cur = find(id)?;
     if !r.own.is_empty() && ["done", "error", "idle"].contains(&r.state.as_str()) {
@@ -67,6 +70,15 @@ pub fn report(id: &str, r: Report) -> Res<Task> {
             t.put("turnOpen", false);
             // The end of the turn it says this in is not a finish (finish/waiting.rs).
             if r.own == "agent" { let now = crate::clock::now(); t.put("selfBlocked", now); t.put("blocked", json!({ "at": now, "kind": t.at("kind"), "msg": t.at("msg") })); }
+            return Ok(Change::Write);
+        }
+        // Its own agent notes a step it verified: kept for the agent that may come after it (delegate/brief.rs).
+        if r.state == "working" && r.own == "agent" {
+            if r.msg.trim().is_empty() { crate::fail!("Say the step in --msg: what you verified, its result and where the evidence is."); }
+            let mut steps = t.arr("steps").to_vec();
+            steps.push(json!({ "at": crate::clock::now(), "msg": one_line(&r.msg, 300) }));
+            steps.drain(..steps.len().saturating_sub(STEPS));
+            t.put("steps", steps);
             return Ok(Change::Write);
         }
         if delegated && runner_alive(t) { crate::fail!("{} is in the middle of a workflow step. Stop it first.", t.s("id")); }

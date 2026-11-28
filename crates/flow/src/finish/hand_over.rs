@@ -4,14 +4,12 @@
 //! you as it did before there was a list.
 use crate::agents::installed::installed;
 use crate::clock::now;
-use crate::delegate::{first_prompt, start_agent};
+use crate::delegate::{brief::brief, first_prompt, start_agent};
 use crate::err::Res;
 use crate::flow;
-use crate::gate;
 use crate::json::*;
 use crate::runner::{is_aborted, Guard};
 use crate::store::handovers::{handover_line, next_fallback, nobody_left, on_now};
-use crate::store::repos::{cwd_of, git_out};
 use crate::store::settings::lookup::work;
 use crate::store::settings::values::agent_of;
 use crate::store::tasks::{one_line, Task};
@@ -33,33 +31,14 @@ pub fn corresponding_usable(agent: &str, access: &str, role: &str, entries: &[cr
     if let Some(why) = crate::agents::roles::why_not(&a.kind, role, !a.model.is_empty()) { return why; }
     crate::store::settings::values::models_fit(&format!("{role}.agent"), &json!(agent)).err().map(|e| e.msg).unwrap_or_default()
 }
-/// What the one before it left: its commits on the branch, and whether changes lie uncommitted.
-fn done_so_far(t: &Task) -> String {
-    if !t.b("worktree") { return String::new(); }
-    let tree = cwd_of(t);
-    let base = if t.b("baseSha") { t.t("baseSha") } else if t.b("from") { t.t("from") } else { "HEAD".into() };
-    let commits: Vec<String> = git_out(&tree, &["log", "--oneline", "--no-decorate", "-20", &format!("{base}..HEAD")]).unwrap_or_default().lines().filter(|l| !l.is_empty()).map(String::from).collect();
-    let loose = flow::git::dirty(&tree).lines().filter(|l| !l.is_empty()).count();
-    [if commits.is_empty() { "It committed nothing on this branch yet.".to_string() } else { format!("Its commits on this branch so far, newest first:\n{}", commits.iter().map(|c| format!("- {c}")).collect::<Vec<_>>().join("\n")) },
-        if loose > 0 { format!("{loose} file{} changes that are not committed yet.", if loose == 1 { " has" } else { "s have" }) } else { String::new() }]
-        .into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join("\n")
-}
-/// The findings that are still open: the last review's, when it failed the gate and the work has not passed one since.
-fn open_findings(t: &Task) -> String {
-    let rv = t.at("review");
-    if rv.is_object() && !gate::passes(rv) && gate::sendable(rv) { format!("The last review of this work failed ({}), and what it found is still open:\n\n{}", gate::result(rv, "merge"), gate::findings_text(rv, false)) } else { String::new() }
-}
-/// All the next agent is given: the task as a first agent gets it, then that it takes over, from whom and why, what was
-/// done, the last words of the one before it, and what is open.
+/// All the next agent is given: the task as a first agent gets it, then that it takes over, from whom and why, and
+/// where the task stands (delegate/brief.rs).
 pub fn handover_prompt(t: &Task, from: &str, why: &str, findings: &str) -> String {
     let place = if t.b("worktree") { format!("in the same folder, on the same branch ({})", t.s("branch")) } else { "in the same folder".into() };
     [first_prompt(t),
         format!("You are taking this task over from another agent ({from}), which could not go on: {why}. You work {place}: everything it did is there. Look at it first{} and carry on from where it stands. Do not start over, and do not undo its work without a reason.", if t.b("worktree") { " (git log, git status, git diff)" } else { "" }),
-        done_so_far(t),
-        if t.b("said") { format!("Its last message was:\n{}", t.s("said")) } else { String::new() },
-        if findings.is_empty() { open_findings(t) } else { findings.to_string() },
-        "Finish the task as its rules say.".into(),
-    ].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join("\n\n")
+        brief(t, findings),
+    ].join("\n\n")
 }
 /// What a hand-over changes on the task, put back whole when the next agent cannot be started.
 const KEPT: [&str; 25] = ["route", "workerEquivalent", "agent", "app", "on", "tried", "session", "transcript", "handled", "agentVersion", "hooked", "model", "usage", "failure", "waiting", "cutRetry", "checkFails", "reviewRounds", "kind", "watch", "review", "mergeIntent", "requireApproval", "fallbacks", "handovers"];
@@ -120,7 +99,8 @@ fn run(id: &str, g: &mut Guard, why: &str, findings: &str, first: Option<&str>, 
             t.obj_mut("fallbacks").del("worker");
         })?;
         let shown_from = if agent_of(&from).kind == k { from.clone() } else { agent_of(&from).kind };
-        if let Err(e) = start_agent(id, g, &handover_prompt(&t, &shown_from, why, findings), None) {
+        let prompt = handover_prompt(&t, &shown_from, why, findings);
+        if let Err(e) = start_agent(id, g, &prompt, None) {
             if is_aborted(&e) { return Err(e); }
             // It could not be started: the task is the one before it's again, and the next on the list is asked.
             skipped.push(format!("{next} could not be started ({})", one_line(&e.msg, 120)));
@@ -128,7 +108,11 @@ fn run(id: &str, g: &mut Guard, why: &str, findings: &str, first: Option<&str>, 
             continue;
         }
         // It is on the task. The row says so until the Watcher has a line of it, and herdr's sidebar names it.
-        t = g.set(|t| { t.put("msg", handover_line(&entry)); t.put("since", now()); t.put("workAt", now()); })?;
+        // How much it was given, for `details` (docs/fallback.md).
+        t = g.set(|t| {
+            t.put("msg", handover_line(&entry)); t.put("since", now()); t.put("workAt", now());
+            if let Some(Value::Object(h)) = t.get_mut("handovers").and_then(|a| a.as_array_mut()).and_then(|a| a.last_mut()) { h.put("chars", prompt.chars().count()); }
+        })?;
         flow::sidebar::tell_sidebar(&t);
         return Ok(true);
     }

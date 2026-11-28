@@ -114,6 +114,7 @@ pub fn command(cmd: &str, a: &Args) -> Res<(Value, String)> {
             let t = filing::report(target.s("id"), filing::Report { state: flag("state").unwrap_or_default(), kind: flag("kind").unwrap_or_default(), msg: flag("msg").unwrap_or_default(), title: flag("title").unwrap_or_default(), progress: flags.get("progress").cloned(), eta: flags.get("eta").cloned(), own })?;
             let what = [flag("title").map(|_| "title".to_string()), flag("state")].into_iter().flatten().collect::<Vec<_>>().join(", ");
             let text = if mine && flag("state").as_deref() == Some("blocked") { "Reported: you are waiting, not finished, so no check and no review follow this stop. Stop now; the human's answer arrives as your next message.".to_string() }
+                else if mine && flag("state").as_deref() == Some("working") { format!("Noted: {} step {} (the board keeps the last {}).", t.s("id"), t.arr("steps").len(), filing::STEPS) }
                 else { format!("{}: updated{}{}", t.s("id"), if what.is_empty() { String::new() } else { format!(" ({what})") }, flag("title").map(|x| title_note(&x)).unwrap_or_default()) };
             (shown_of(t.s("id")), text)
         }

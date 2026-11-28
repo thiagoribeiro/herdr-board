@@ -10,6 +10,9 @@ use std::path::PathBuf;
 
 /// How much of a text is kept to see that a later text starts with it.
 const HEAD: usize = 200;
+/// How much of a person's words is kept whole, for the brief of an agent that starts on the task anew
+/// (delegate/brief.rs).
+const TEXT: usize = 1500;
 /// How many of the newest are looked at.
 const KEEP: usize = 300;
 /// How much later than the conversation has it the board may have noted a text it typed (it notes once herdr has
@@ -35,8 +38,15 @@ fn note(id: &str, by: &str, text: &str, typed: bool) {
     let h = head(text);
     if h.is_empty() { return; }
     let mut e = json!({ "by": by, "head": h, "sum": sum(text), "at": now() });
-    if typed { e["typed"] = json!(true); }
+    if typed { e["typed"] = json!(true); } else if by != BOARD { e["text"] = json!(crate::text::cut(text.trim(), TEXT)); }
     let _ = append_line(&file(id), &e);
+}
+/// What the human and the Coordinator told the task's agent, oldest first: (by, words, when). An entry kept before
+/// the whole words were has its first words.
+pub fn people(id: &str) -> Vec<(String, String, i64)> {
+    let all = read_lines(&file(id));
+    all[all.len().saturating_sub(KEEP)..].iter().filter(|e| !e.b("typed") && e.s("by") != BOARD)
+        .map(|e| (e.t("by"), if e.b("text") { e.t("text") } else { e.t("head") }, e.i("at"))).collect()
 }
 /// Words a person typed for the task's agent: `by` is "you" or "coordinator".
 pub fn note_person(id: &str, by: &str, text: &str) { note(id, by, text, false); }
