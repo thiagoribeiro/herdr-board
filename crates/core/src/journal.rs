@@ -31,7 +31,7 @@ pub fn event(kind: &str, task: Option<&Obj>, fields: Value) -> Value {
 /// no other. Never fails the caller: the journal is a record, not part of the work.
 pub fn write(events: &[Value]) {
     if events.is_empty() || !on() { return; }
-    let _ = with_lock_wait("journal", 500, || {
+    let _ = with_lock_wait("journal", 2000, || {
         fs::create_dir_all(dir())?;
         let f = file();
         let size = fs::metadata(&f).map(|m| m.len()).unwrap_or(0);

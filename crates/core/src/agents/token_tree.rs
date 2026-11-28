@@ -109,32 +109,37 @@ pub fn count(kind: &str, file: &Path, session: &str, files: &mut Obj) -> bool {
     changed
 }
 
+/// What a counter holds, in one list: the four kinds of token and, last, the requests. A total is the sum of the four.
+pub const KEYS: [&str; 5] = ["input", "cacheWrite", "cacheRead", "output", "requests"];
+pub fn sum(parts: &Value) -> f64 { KEYS[..4].iter().map(|k| parts.f(k)).sum() }
 /// Shared Claude message ids can occur in copied history: keep the greatest observed usage for each reply once.
-pub fn totals(files: &Obj) -> Value {
+pub fn totals(files: &Obj) -> Value { totals_of(files, |_| true) }
+/// The same for the files `keep` names by path, without a copy of them.
+pub fn totals_of(files: &Obj, keep: impl Fn(&str) -> bool) -> Value {
+    let files: Vec<&Value> = files.iter().filter(|(p, _)| keep(p)).map(|(_, f)| f).collect();
     let mut total = 0.0;
     let mut metrics = json!({});
     let mut replies = Obj::new();
     let mut partial = false;
-    for file in files.values() {
+    for file in files.iter().copied() {
         partial |= file.b("partial") || !file.b("kind") || !file.at("metrics").is_object() || file.b("unavailable") || !file.arr("missingChildren").is_empty();
         let seen = file.o("seen");
         let accounted: f64 = seen.into_iter().flat_map(|m| m.values()).map(|p| sum(p)).sum();
         if file.s("kind") == "claude" && seen.is_some() && (accounted - file.f("n")).abs() < 0.5 {
             for (id, parts) in seen.unwrap() {
                 let reply = replies.entry(id.clone()).or_insert_with(|| json!({}));
-                for k in ["input", "cacheWrite", "cacheRead", "output"] { reply[k] = json!(reply.f(k).max(parts.f(k))); }
+                for k in &KEYS[..4] { reply[*k] = json!(reply.f(k).max(parts.f(k))); }
             }
         } else {
             total += file.f("n");
-            for k in ["input", "cacheWrite", "cacheRead", "output", "requests"] { metrics[k] = json!(metrics.f(k) + file.at("metrics").f(k)); }
+            for k in KEYS { metrics[k] = json!(metrics.f(k) + file.at("metrics").f(k)); }
         }
     }
     for parts in replies.values() {
         total += sum(parts);
-        for k in ["input", "cacheWrite", "cacheRead", "output"] { metrics[k] = json!(metrics.f(k) + parts.f(k)); }
+        for k in &KEYS[..4] { metrics[*k] = json!(metrics.f(k) + parts.f(k)); }
         metrics["requests"] = json!(metrics.i("requests") + 1);
     }
     tidy(json!({ "total": total, "metrics": metrics, "partial": partial, "sessions": files.len(),
-        "subagents": files.values().filter(|f| f.b("parent")).count() }))
+        "subagents": files.iter().filter(|f| f.b("parent")).count() }))
 }
-fn sum(parts: &Value) -> f64 { ["input", "cacheWrite", "cacheRead", "output"].iter().map(|k| parts.f(k)).sum() }

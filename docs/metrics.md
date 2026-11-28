@@ -15,14 +15,14 @@ herdr-board metrics --delete             # delete the journal
 
 - **Tokens per task and per role** (worker, reviewer, Coordinator, Watcher, summarizer): new input, cache written,
   cache read and output. The total adds those four; `requests` is kept apart.
-- **Review rounds** of each task.
+- **Review rounds** of each task. `--repo` takes a repo's name or its short key (`HSW`). A project Coordinator's tokens belong to its repo; the others' to no repo, so `--repo` and `--task` leave them out.
 - **Lead time**, from creation to merge, split into time **working** (the agent, the check, the review, the merge),
   **waiting for you** (needs you, ready to approve, a plan to approve, stopped, failed) and **in line** (to do,
   queued, waiting for other tasks).
 
 **Unknown is unknown, never zero.** A task with no tokens counted shows `-`; a task not merged, or whose creation is
 before `--since`, has no lead time. The Watcher's calls are journaled with no tokens (its answer carries none), so its
-row is empty rather than 0. Tokens counted before the journal began are written the first time the board next reads
+row shows its number of calls and `-` for tokens, not 0. Tokens counted before the journal began are written the first time the board next reads
 them, on that day, not on the days they were used.
 
 ## The journal

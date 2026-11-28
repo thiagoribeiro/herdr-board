@@ -5,16 +5,19 @@
 use super::event;
 use crate::json::*;
 
-pub const KEYS: [&str; 5] = ["input", "cacheWrite", "cacheRead", "output", "requests"];
+pub use crate::agents::token_tree::KEYS;
 const DIGEST: [&str; 5] = ["input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens", "output_tokens", "calls"];
 type Count = [f64; 5];
 
 /// What a task was before a change, as much of it as its events are read from.
-pub struct Mark { pub stage: String, reviews: usize, approved: bool, merged: bool, spent: Count, digest: Count }
+pub struct Mark { pub stage: String, reviews: usize, approved: bool, merged: bool, spent: Vec<(String, Count)>, digest: Count }
 pub fn count(v: &Value, keys: &[&str; 5]) -> Count { keys.map(|k| v.f(k)) }
+/// What each role has used on the task, as limits/spent.rs keeps it: the role of a conversation is the one it was
+/// started for, whoever asks for the count.
+fn by_role(t: &Obj) -> impl Iterator<Item = (&String, &Value)> { t.at("spent").o("byRole").into_iter().flatten() }
 pub fn mark(t: &Obj) -> Mark {
     Mark { stage: t.t("stage"), reviews: t.arr("reviews").len(), approved: t.at("mergeIntent").is_object(), merged: t.b("mergedAt"),
-        spent: count(t.at("spent").at("metrics"), &KEYS), digest: count(t.at("digestUsage"), &DIGEST) }
+        spent: by_role(t).map(|(r, m)| (r.clone(), count(m, &KEYS))).collect(), digest: count(t.at("digestUsage"), &DIGEST) }
 }
 /// The tokens used since `was`, by kind; None when nothing grew.
 pub fn grown(now: Count, was: Count) -> Option<Value> {
@@ -22,7 +25,7 @@ pub fn grown(now: Count, was: Count) -> Option<Value> {
     d.iter().any(|x| *x > 0.0).then(|| Value::Object(KEYS.iter().zip(d).map(|(k, x)| (k.to_string(), json!(x))).collect()))
 }
 fn used(t: &Obj, role: &str, model: &str, usage: Value) -> Value {
-    let mut f = json!({ "role": if role.is_empty() { "unknown" } else { role }, "usage": usage }); // a counter from before roles were kept
+    let mut f = json!({ "role": role, "usage": usage });
     if !model.is_empty() { f["model"] = json!(model); }
     event("usage.observed", Some(t), f)
 }
@@ -54,9 +57,9 @@ pub fn changes(was: &Mark, t: &Obj) -> Vec<Value> {
     }
     if !was.approved && t.at("mergeIntent").is_object() { out.push(event("human.approved", Some(t), json!({ "role": if t.at("mergeIntent").b("auto") { "board" } else { "human" } }))); }
     if !was.merged && t.b("mergedAt") { out.push(event("task.merged", Some(t), json!({}))); }
-    if let Some(u) = grown(count(t.at("spent").at("metrics"), &KEYS), was.spent) {
-        let role = t.at("spent").s("lastRole");
-        out.push(used(t, role, if role == "worker" { t.s("model") } else { "" }, u));
+    for (role, m) in by_role(t) {
+        let before = was.spent.iter().find(|(r, _)| r == role).map(|(_, c)| *c).unwrap_or_default();
+        if let Some(u) = grown(count(m, &KEYS), before) { out.push(used(t, role, if role == "worker" { t.s("model") } else { "" }, u)); }
     }
     if let Some(u) = grown(count(t.at("digestUsage"), &DIGEST), was.digest) { out.push(used(t, "summarizer", "", u)); }
     out

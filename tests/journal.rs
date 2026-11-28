@@ -9,7 +9,7 @@ use sw::journal::{self, metrics};
 use sw::json::*;
 use sw::store::tasks::patch;
 
-fn spent(id: &str, n: f64) { patch(id, |t| { t.put("spent", json!({ "lastRole": "worker", "metrics": { "input": n, "output": n, "requests": 1 } })); }).unwrap(); }
+fn spent(id: &str, n: f64) { patch(id, |t| { t.put("spent", json!({ "byRole": { "worker": { "input": n, "output": n, "requests": 1 } } })); }).unwrap(); }
 fn kinds(id: &str) -> Vec<String> { journal::read().0.iter().filter(|e| e.s("taskId") == id).map(|e| e.t("eventType")).collect() }
 
 #[test]
@@ -43,7 +43,45 @@ fn a_counter_read_twice_counts_once_and_unknown_is_not_zero() {
     assert_eq!((row(&a).at("tokens").f("input"), row(&a).at("tokens").f("output"), row(&a).at("tokens").f("requests")), (15.0, 15.0, 1.0));
     assert!(row(&b).at("tokens").is_null(), "no usage event: unknown, not 0");
     assert_eq!(r.at("roles").at("worker").f("total"), 30.0);
+    assert!(r.at("roles").at("watcher").is_null(), "no call, no row");
     assert_eq!(r.i("tasksWithTokens"), 1);
+}
+
+/// One assistant reply of `tokens` tokens, appended to a Claude conversation.
+fn reply(file: &std::path::Path, n: i64, tokens: i64) {
+    use std::io::Write;
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    let line = json!({ "type": "assistant", "uuid": format!("a{n}"), "message": { "id": format!("msg_{n}"), "role": "assistant", "usage": { "input_tokens": tokens, "output_tokens": 0 }, "content": [] } });
+    std::fs::OpenOptions::new().create(true).append(true).open(file).unwrap().write_all(format!("{line}\n").as_bytes()).unwrap();
+}
+
+#[test]
+fn a_conversations_tokens_stay_its_roles_whoever_asks_for_the_count() {
+    let w = world();
+    let id = w.add("One");
+    let file = std::path::PathBuf::from(std::env::var("CLAUDE_CONFIG_DIR").unwrap()).join("projects").join("x").join("rev-1.jsonl");
+    patch(&id, |t| { t.put("reviewSession", "rev-1"); t.obj_mut("link").put("reviewer", json!({ "kind": "claude" })); }).unwrap();
+    reply(&file, 1, 300_000);
+    sw::limits::spent::count(&id, "reviewer", 2000).unwrap();
+    reply(&file, 2, 500_000); // the reviewer's file grows, and the worker's role asks for the count
+    patch(&id, |t| { t.put("reviewSession", serde_json::Value::Null); t.obj_mut("link").put("reviewer", serde_json::Value::Null); }).unwrap();
+    sw::limits::spent::count(&id, "agent", 2000).unwrap();
+    let roles = metrics::report(0, "", &id);
+    let by = roles.at("roles");
+    assert_eq!((by.at("reviewer").f("total"), by.at("worker").is_null()), (800_000.0, true), "{by}");
+}
+
+#[test]
+fn the_report_counts_watcher_calls_without_inventing_tokens_and_takes_a_repo_by_its_key() {
+    let w = world();
+    let id = w.add("One");
+    journal::write(&[journal::event("watcher.called", None, json!({ "role": "watcher" })), journal::event("usage.observed", None, json!({ "role": "coordinator", "repo": "other", "usage": { "input": 5 } }))]);
+    let r = metrics::report(0, "", "");
+    assert_eq!((r.at("roles").at("watcher").i("calls"), r.at("roles").at("watcher").at("total").is_null()), (1, true));
+    let repo = task(&id).t("repo");
+    let key = sw::store::keys::repo_keys().get(&repo).cloned().unwrap_or_default();
+    let said = |flag: &str| metrics::command("", flag, "", false).unwrap().0.i("events");
+    assert!(!key.is_empty() && said(&key) == said(&repo) && said(&repo) > 0, "{key}");
 }
 
 #[test]
