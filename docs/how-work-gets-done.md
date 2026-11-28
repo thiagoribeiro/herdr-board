@@ -99,7 +99,8 @@ Otherwise the board asks the agent, once and by itself, to close with its note: 
 first if it committed, then to end its turn with the summary. An agent with a working hook is told to give it as its
 final message and never to write a file for it; only one without a hook is told the `closing-note.md` path. The Coordinator
 is not woken, and a task that waits for this one (`--after`) keeps waiting. Only if that second turn also ends without a
-note is the task held as "Stopped without a summary" (a program that has exited is held at once): `Ctrl+R` tells the agent
+note is the task held as "Stopped without a summary" (at once for a program that has exited, and for a turn you typed
+in its terminal yourself: the board types nothing into the session you are using): `Ctrl+R` tells the agent
 to continue, `Ctrl+L` takes the work as it is. A task that waits for it then reads "needs you", not "failed". The held
 task's message says it stopped again after the board asked; the agent's last words on its screen (what stands above the
 program's input box, never the status line or mode line under it) are in its panel.

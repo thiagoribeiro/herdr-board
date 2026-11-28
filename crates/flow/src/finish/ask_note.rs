@@ -5,6 +5,8 @@ use crate::json::*;
 use crate::runner::Guard;
 use crate::store::tasks::{get, Task};
 
+/// The `expectedWake` reason of the board's own turn that asks for the note.
+pub const REASON: &str = "note";
 /// The message of a task that stopped a second time without a note, after the board had asked.
 pub const AGAIN: &str = "Stopped again without a closing note, after the board asked for one";
 
@@ -18,7 +20,7 @@ pub fn words(by_file: bool) -> String {
 /// `false`: nothing could be sent, and the caller holds the task as it would have without asking.
 pub fn ask(id: &str, g: &mut Guard, keep: &impl Fn(&mut Task)) -> Res<bool> {
     let t = g.set(keep)?;
-    if send_own(id, &words(note_by_file(&t)), "note", false, Obj::new(), 0).is_ok() { return Ok(true); }
+    if send_own(id, &words(note_by_file(&t)), REASON, false, Obj::new(), 0).is_ok() { return Ok(true); }
     // send_own may have written its stage and `armedAt` before failing: the guard stands on the task as it is now.
     if let Some(t) = get(id) { g.expect(&t, &[]); }
     Ok(false)
