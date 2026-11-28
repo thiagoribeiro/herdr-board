@@ -47,3 +47,22 @@ fn after_you_step_in_the_list_is_gone_through_again_from_its_start() {
     let agent = text(&sw::store::settings::lookup::setting("worker.agent", Some(&t)));
     assert_eq!(next_fallback(&list, &on_now(&t, &agent), &tried, |_| String::new()).0, "claude");
 }
+
+#[test]
+fn a_program_that_flashes_working_and_idle_as_it_starts_still_gets_the_hand_over_and_its_idle_ends_no_turn() {
+    // herdr-board/14: claude out of allowance, codex took over and drew its first screen ("working", then "idle")
+    // before the board typed anything. That flash was taken for a turn of yours, the start gave up without typing,
+    // and the idle after it ended the task without a summary.
+    let w = cut_world("30,30", json!({ "worker.fallback": ["codex"] }));
+    w.patch(|s| s["startFlap"]["codex"] = json!(1));
+    w.script(json!({ "worker": [{ "files": { "half.txt": "half\n" }, "commit": "half the work", "ends": "claude-usage-limit-made" }, { "status": "working" }] }));
+    let id = w.add("Runs out");
+    delegate(&id);
+    let t = settle(&id);
+    assert_eq!((t.s("stage"), t.s("on")), ("working", "codex"), "{} {}", t.s("msg"), t.at("failure"));
+    let told = prompts(&w, t.at("link").s("pane"));
+    assert_eq!(told.len(), 1, "typed once, never twice: {told:?}");
+    assert!(told[0].starts_with("Work board task proj/1, role: agent.\n\nRuns out") && told[0].contains("taking this task over from another agent (claude)"), "{}", told[0]);
+    assert!(told[0].contains("on the same branch") && told[0].contains("- ") && told[0].contains("half the work"), "{}", told[0]);
+    assert_eq!(t.s("turnBy"), "start", "the flash was not taken for a turn of yours");
+}

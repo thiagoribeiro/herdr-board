@@ -63,6 +63,10 @@ The new agent:
 - takes the task's `worker.effort` and `worker.access`, where its program takes them;
 - starts with rounds of its own: what the agent before it used up does not count against it.
 
+Until the new program is up and has been handed all that, what Herdr sees of it (a flash of "working", then "idle", as it
+draws its first screen) is its start, not a turn: it never ends the task as stopped without a summary, and the text is
+typed once.
+
 A yes you had given to the earlier work is asked for again.
 
 ### Who is next

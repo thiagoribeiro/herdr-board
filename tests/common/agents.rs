@@ -57,6 +57,14 @@ pub fn agent(f: &F, verb: &str, arg2: &str, argv: &[String], flag: &dyn Fn(&str)
             if refused { return fail("invalid_input", &canonical); }
             let d = st.at("dialogs").i(&kind);
             if d > 0 { st["dialogs"][&kind] = json!(d - 1); st["panes"][pi]["agent"]["status"] = json!("blocked"); return fail("agent_not_ready", &format!("agent {arg2} is blocked during startup and is not ready for prompts")); }
+            // `startFlap`: per kind, that many starts whose program flashes "working" then "idle" as it draws its first
+            // screen (Codex with its allowance warning), before anything is typed: herdr's status hook runs for both.
+            let flaps = st.at("startFlap").i(&kind);
+            if flaps > 0 {
+                st["startFlap"][&kind] = json!(flaps - 1);
+                let pane = st["panes"][pi].t("pane_id");
+                for (status, done) in [("working", false), ("idle", true)] { F::bump(&mut st, pi, status, done); drop(st); sw::hook::on_pane(&sw::herdr::cli::current_socket(), &pane); st = f.st.borrow_mut(); }
+            }
             let p = st["panes"][pi].clone();
             return ok(json!({ "type": "agent_started", "agent": F::agent_out(&p) }));
         }
