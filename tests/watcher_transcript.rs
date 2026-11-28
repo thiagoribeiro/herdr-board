@@ -94,6 +94,18 @@ fn what_is_not_clear_goes_to_the_screen_as_before_and_a_question_is_never_hidden
 }
 
 #[test]
+fn a_line_that_stops_being_clear_is_looked_at_on_the_screen_even_when_the_screen_did_not_change() {
+    let x = watched(1, json!({}));
+    say(&x, "proj/1", &[tool("Bash", json!({ "command": "cargo test" }))]);
+    x.tick(0); x.all(0, 1); // the percent look: the screen's words are kept
+    say(&x, "proj/1", &[result(), ended()]);
+    x.tick(61);
+    assert_eq!(x.n(), 2, "the old line is replaced by the Watcher's look");
+    x.answer(1, r#"[{"n": 1, "msg": "finishing up", "progress": 90}]"#, 0, "");
+    assert_eq!((row("proj/1").s("note"), task("proj/1").at("watch").s("from")), ("finishing up", "watcher"));
+}
+
+#[test]
 fn codex_and_pi_say_the_same_and_other_programs_have_no_reader() {
     let w = world();
     let dir = w.root.clone();
@@ -102,6 +114,16 @@ fn codex_and_pi_say_the_same_and_other_programs_have_no_reader() {
     assert_eq!(activity("codex", &codex, line).unwrap().as_deref(), Some("Running `cargo build`"));
     let codex = write("codex2.jsonl", &[json!({ "type": "event_msg", "timestamp": ts(), "payload": { "type": "task_complete" } })]);
     assert_eq!(activity("codex", &codex, line).unwrap(), None);
+    // Codex 0.172 writes every command as a script: `text(await tools.exec_command({cmd:"..."}))`, a custom tool named `exec`.
+    let script = |input: &str| json!({ "type": "response_item", "timestamp": ts(), "payload": { "type": "custom_tool_call", "name": "exec", "input": input } });
+    let c3 = write("codex3.jsonl", &[script("text(await tools.exec_command({cmd:\"cargo test --quiet\",\"max_output_tokens\":2000}));\n")]);
+    assert_eq!(activity("codex", &c3, line).unwrap().as_deref(), Some("Running `cargo test --quiet`"));
+    let c4 = write("codex4.jsonl", &[script("const x = 1;"), json!({ "type": "response_item", "timestamp": ts(), "payload": { "type": "custom_tool_call_output", "output": "ok" } })]);
+    assert_eq!(activity("codex", &c4, line).unwrap().as_deref(), Some("Done: Running a command"));
+    // A question is answered at once ({"accepted":true}) and stays a question: no line, the screen is looked at.
+    let ask = json!({ "type": "response_item", "timestamp": ts(), "payload": { "type": "function_call", "name": "request_user_input_async", "arguments": "{}" } });
+    let c5 = write("codex5.jsonl", &[ask, json!({ "type": "response_item", "timestamp": ts(), "payload": { "type": "function_call_output", "output": "{\"accepted\":true}" } })]);
+    assert_eq!(activity("codex", &c5, line).unwrap(), None);
     let pi = write("pi.jsonl", &[json!({ "type": "message", "timestamp": ts(), "message": { "role": "assistant", "stopReason": "toolUse", "content": [{ "type": "toolCall", "name": "edit", "arguments": { "path": "a.rs" } }] } }), json!({ "type": "message", "timestamp": ts(), "message": { "role": "toolResult" } })]);
     assert_eq!(activity("pi", &pi, line).unwrap().as_deref(), Some("Done: Editing a.rs"));
     assert!(activity("opencode", &pi, line).is_none() && activity("claude", &dir.join("none.jsonl"), line).is_none());

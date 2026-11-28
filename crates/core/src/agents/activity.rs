@@ -2,7 +2,7 @@
 //! it started, whether the result came back, whether it asks you or has finished, and when. Read a little at a time:
 //! the bytes written since the last look, kept per file. Nothing here decides a task's state; the Watcher only asks
 //! for words (`line`) and goes to the screen when there are none.
-use super::read_turn::{when, TAIL};
+use super::read_turn::{claude_ends, claude_error, codex_event, pi_ends, when, Codex, TAIL};
 use crate::json::*;
 use std::collections::HashMap;
 use std::io::{Read, Seek, SeekFrom};
@@ -28,6 +28,7 @@ pub struct Activity { pub doing: Doing, pub tool: String, pub detail: String, pu
 impl Activity {
     fn to(&mut self, doing: Doing, ts: &Value) { self.doing = doing; let at = when(ts); if at != 0 { self.at = at; } }
     fn tool(&mut self, name: &str, input: &Value, ts: &Value) {
+        if ASKING.contains(&name) { return self.to(Doing::Asks, ts); }
         self.to(Doing::Tool, ts);
         self.tool = name.to_string();
         // The one input that says what it works on, whichever program wrote it.
@@ -35,15 +36,17 @@ impl Activity {
     }
 }
 
+/// The tools with which an agent asks you something: its call is answered at once or waits, either way it is a question.
+const ASKING: [&str; 3] = ["AskUserQuestion", "ExitPlanMode", "request_user_input_async"];
+
 fn step_claude(a: &mut Activity, e: &Value) {
     if e.b("isSidechain") { return; }
     let (m, ts) = (e.at("message"), e.at("timestamp"));
     match e.s("type") {
-        "assistant" if e.b("isApiErrorMessage") => a.to(Doing::Unclear, ts),
+        "assistant" if claude_error(e) => a.to(Doing::Unclear, ts),
         "assistant" => match m.arr("content").iter().find(|c| c.s("type") == "tool_use") {
-            Some(c) if ["AskUserQuestion", "ExitPlanMode"].contains(&c.s("name")) => a.to(Doing::Asks, ts),
             Some(c) => a.tool(c.s("name"), c.at("input"), ts),
-            None if ["end_turn", "stop_sequence", "max_tokens", "refusal"].contains(&m.s("stop_reason")) => a.to(Doing::Finished, ts),
+            None if claude_ends(m, false) => a.to(Doing::Finished, ts),
             None => {} // text or thinking on the way to its next step: what was clear stays
         },
         "user" => a.to(if m.arr("content").iter().any(|c| c.s("type") == "tool_result") { Doing::After } else { Doing::Unclear }, ts),
@@ -52,15 +55,21 @@ fn step_claude(a: &mut Activity, e: &Value) {
 }
 fn step_codex(a: &mut Activity, e: &Value) {
     let (p, ts) = (e.at("payload"), e.at("timestamp"));
-    match (e.s("type"), p.s("type")) {
-        ("response_item", "function_call") => a.tool(p.s("name"), &serde_json::from_str(p.s("arguments")).unwrap_or_default(), ts),
-        ("response_item", "local_shell_call") => a.tool("shell", &json!({ "command": p.at("action").arr("command").iter().map(text).collect::<Vec<_>>().join(" ") }), ts),
-        ("response_item", "custom_tool_call") => a.tool(p.s("name"), &Value::Null, ts),
-        ("response_item", t) if t.ends_with("_output") => a.to(Doing::After, ts),
-        ("response_item", "message") if p.s("role") == "assistant" && p.s("phase") == "final_answer" => a.to(Doing::Finished, ts),
-        ("response_item", "message") if p.s("role") == "user" => a.to(Doing::Unclear, ts),
-        ("event_msg", "task_complete") => a.to(Doing::Finished, ts),
-        ("event_msg", "turn_aborted" | "error" | "stream_error" | "task_started") => a.to(Doing::Unclear, ts),
+    if let Some(ev) = codex_event(e) { return a.to(if ev == Codex::Final || (ev == Codex::Complete && !p.b("error")) { Doing::Finished } else { Doing::Unclear }, ts); }
+    if e.s("type") != "response_item" { return; }
+    match p.s("type") {
+        "function_call" => a.tool(p.s("name"), &serde_json::from_str(p.s("arguments")).unwrap_or_default(), ts),
+        "local_shell_call" => a.tool("shell", &json!({ "command": p.at("action").arr("command").iter().map(text).collect::<Vec<_>>().join(" ") }), ts),
+        // Codex's own scripts: `text(await tools.exec_command({cmd:"cargo test"}))`; the tool and its command are in the text.
+        "custom_tool_call" => {
+            let input = p.s("input");
+            let called = crate::re!(r"tools\.(\w+)\(").captures(input).map(|c| c.get(1).map_or("", |m| m.as_str()));
+            let cmd = crate::re!(r#"\bcmd:\s*("(?:[^"\\]|\\.)*")"#).captures(input).and_then(|c| serde_json::from_str::<String>(&c[1]).ok());
+            a.tool(called.unwrap_or(p.s("name")), &json!({ "command": cmd }), ts)
+        }
+        // A question's call is answered at once ({"accepted":true}): it stays a question until the agent goes on.
+        t if t.ends_with("_output") => if a.doing != Doing::Asks { a.to(Doing::After, ts) },
+        "message" if p.s("role") == "user" => a.to(Doing::Unclear, ts),
         _ => {}
     }
 }
@@ -70,7 +79,7 @@ fn step_pi(a: &mut Activity, e: &Value) {
     match m.s("role") {
         "assistant" => match m.arr("content").iter().find(|c| c.s("type") == "toolCall") {
             Some(c) => a.tool(c.s("name"), c.at("arguments"), ts),
-            None => a.to(if ["stop", "length"].contains(&m.s("stopReason")) { Doing::Finished } else { Doing::Unclear }, ts),
+            None => a.to(if pi_ends(m.s("stopReason")) { Doing::Finished } else { Doing::Unclear }, ts),
         },
         "toolResult" => a.to(Doing::After, ts),
         "user" => a.to(Doing::Unclear, ts),
@@ -96,7 +105,8 @@ pub fn activity<R>(kind: &str, file: &Path, f: impl FnOnce(&Activity) -> R) -> O
     let now = crate::clock::now();
     let mut seen = SEEN.lock().unwrap();
     seen.retain(|_, m| now - m.touched < FORGET_MS);
-    let m = seen.entry(file.to_path_buf()).or_insert_with(|| Mark::tail_of(size, now));
+    if !seen.contains_key(file) { seen.insert(file.to_path_buf(), Mark::tail_of(size, now)); } // the path is copied once, for a file new to the cache
+    let m = seen.get_mut(file)?;
     if size < m.pos { *m = Mark::tail_of(size, now); }
     m.touched = now;
     if size != m.len {
@@ -124,7 +134,7 @@ pub fn line(a: &Activity) -> Option<String> {
     let (tool, d) = (a.tool.to_lowercase(), a.detail.as_str());
     let what = match tool.as_str() {
         _ if !matches!(a.doing, Doing::Tool | Doing::After) => return None,
-        "bash" | "exec_command" | "shell" | "shell_command" => if d.is_empty() { "Running a command".into() } else { format!("Running `{d}`") },
+        "bash" | "exec" | "exec_command" | "shell" | "shell_command" => if d.is_empty() { "Running a command".into() } else { format!("Running `{d}`") },
         "edit" | "multiedit" | "write" | "notebookedit" | "apply_patch" => if d.is_empty() { "Editing files".into() } else { format!("Editing {d}") },
         "read" => if d.is_empty() { "Reading files".into() } else { format!("Reading {d}") },
         "grep" | "glob" => format!("Searching for {d}"),

@@ -17,9 +17,14 @@ pub fn quiet_line(t: &Obj, role: &str, from: i64, now: i64) -> String {
     if from != 0 && now - from >= JUST_MS { return "No status yet".into(); }
     if role == "reviewer" { "Review just started" } else { "Just started" }.into()
 }
-/// Where a working task's line came from and when: ("transcript", ms) when the agent's own conversation said it,
-/// ("watcher", ms) when the Watcher guessed it from the screen. None when nothing was seen in this role's run.
-pub fn seen_of(t: &Obj) -> Option<(&str, i64)> {
+/// What a working task's line was made from (`watch.from`): the agent's own conversation, or the Watcher's look at the screen.
+pub const TRANSCRIPT: &str = "transcript";
+pub const WATCHER: &str = "watcher";
+/// Where a working task's line came from and when: (`TRANSCRIPT` or `WATCHER`, how that is said in words, ms). None
+/// when nothing was seen in this role's run.
+pub fn seen_of(t: &Obj) -> Option<(&'static str, &'static str, i64)> {
     let w = t.at("watch");
-    (t.s("state") == "working" && w.s("role") == crate::state::role_of(t) && w.b("msg")).then(|| (if w.s("from") == "transcript" { "transcript" } else { "watcher" }, w.i("at")))
+    if t.s("state") != "working" || w.s("role") != crate::state::role_of(t) || !w.b("msg") { return None; }
+    let at = w.i("at");
+    Some(if w.s("from") == TRANSCRIPT { (TRANSCRIPT, "in its conversation", at) } else { (WATCHER, "Watcher's guess", at) })
 }

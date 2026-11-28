@@ -54,7 +54,11 @@ and no model call is made for the line**:
 - **The panel says where the line came from**: `Seen  in its conversation, 12s ago` (observed) or `Seen  Watcher's guess,
   40s ago` (inferred), and a percent beside an observed line is marked `guess`. A tool that runs a long time stays the
   line, and its age shows how long ago it was written. `herdr-board status --json` has the same as `seen`.
-- **Measured:** every look answered this way is a `watcher.skipped` event in the journal, beside `watcher.called`;
+- **Codex** writes its commands as small scripts (`tools.exec_command({cmd: ...})`); the command is taken out of them. A
+  question it asks (`request_user_input_async`) is not a line: the screen is looked at.
+- **Measured:** `watcher.skipped` in the journal counts one look per `watcher.every` for each agent whose line is read this
+  way, beside `watcher.called` for the calls made. It is an upper bound on the looks saved: a screen that did not change
+  would have cost no call either, and a percent look that rode a call is counted too;
   `herdr-board metrics --json` gives `watcher.callsPerAgentHour` and `looksPerAgentHour` ([metrics](metrics.md)).
 
 ## Between looks

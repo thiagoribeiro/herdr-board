@@ -15,6 +15,7 @@ use crate::flow::{send::shim, task::is_agent_task};
 use crate::herdr::Herdr;
 use crate::json::*;
 use crate::runner::{detach, user_env};
+use crate::status_kept;
 use crate::store::{files::data_dir, settings::{lookup::setting, values::{agent_of, ms}}, tasks::{update, Change}};
 use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex};
@@ -63,16 +64,19 @@ pub(crate) fn run_helper(cmd: OneShot, extra_env: &[(&str, &str)], done: impl Fn
     });
 }
 
-/// What the Watcher knows of one task: its last look, the role looked at, the screen's words then, the conversation
-/// file (with the turn and program it was found for) and when it was last counted as answered without a call.
+/// What the Watcher knows of one task: its last look, the role looked at, the screen's words then, where its
+/// conversation is kept and when it was last counted as answered without a call.
 #[derive(Default)]
-struct Seen { at: i64, role: String, words: Option<String>, file: Option<(String, String, std::path::PathBuf)>, counted: i64 }
+struct Seen { at: i64, role: String, words: Option<String>, convo: Option<observed::Convo>, counted: i64 }
 #[derive(Default)]
 struct Pace { seen: HashMap<String, i64>, call_at: i64, running: bool, fails: u32, looks: HashMap<String, Seen>, plain: bool }
 static PACE: LazyLock<Mutex<Pace>> = LazyLock::new(Default::default);
 pub fn watcher_reset() { *PACE.lock().unwrap() = Pace::default(); }
 /// The turn a look belongs to. Not armedAt: herdr's status flaps between tools move that every few seconds.
 fn turn_of(c: &Obj) -> String { format!("{}:{}:{}", c.i("since"), c.at("handled").i("at"), c.i("reviewRound")) }
+/// Is this still the assignment a look was made for: the same stage and turn, with the Watcher on? A late answer must not
+/// overwrite a newer turn or its result.
+fn still(c: &Obj, stage: &str, turn: &str) -> bool { c.s("stage") == stage && turn_of(c) == turn && !watcher_off() }
 fn role_in(t: &Obj) -> &'static str { if t.s("stage") == "reviewing" { "reviewer" } else { "agent" } }
 fn pane_of(t: &Obj, role: &str) -> String { if role == "reviewer" { t.at("link").at("reviewer").t("pane") } else { t.at("link").t("pane") } }
 
@@ -104,13 +108,16 @@ pub fn watch_tick_with(tasks: &[Obj], now_ms: i64, load: Option<f64>, run: Run) 
         let w = p.looks.entry(t.t("id")).or_insert(Seen { role: role.into(), ..Default::default() });
         if w.role != role { *w = Seen { role: role.into(), ..Default::default() }; } // a review is a new assignment: its first look is due at once
         // What its own conversation says is clear: the line is that, and the screen is looked at only for the percent.
-        match observed::read(w, t, role) {
+        match observed::read(w, t, role, now_ms) {
             Some((said, at)) => {
                 observed::keep(t, role, &said, at);
                 if now_ms - w.counted >= base as i64 { w.counted = now_ms; skipped += 1; }
                 rated.push((i, w.at));
             }
-            None => busy.push((i, w.at)),
+            None => {
+                if t.at("watch").s("from") == status_kept::TRANSCRIPT { w.words = None; } // its line is no longer clear: the screen is looked at, changed or not
+                busy.push((i, w.at));
+            }
         }
     }
     if skipped > 0 { crate::journal::write(&[crate::journal::event("watcher.skipped", None, json!({ "role": "watcher", "reason": "transcript", "looks": skipped }))]); }
@@ -176,10 +183,10 @@ pub fn watch_tick_with(tasks: &[Obj], now_ms: i64, load: Option<f64>, run: Run) 
             watch.put("at", at); watch.put("role", role.as_str());
             // A late answer cannot overwrite a newer turn or its result.
             let _ = update(id, |c| {
-                if c.s("stage") != stage || turn_of(c) != *turn || watcher_off() { return Ok(Change::Keep); }
+                if !still(c, stage, turn) { return Ok(Change::Keep); }
                 // The line is known from the conversation: only the percent is taken from the look.
-                if *known && c.at("watch").s("from") == "transcript" { if watch.has("progress") { let p = watch["progress"].clone(); c.obj_mut("watch").put("progress", p); } }
-                else { watch.put("from", "watcher"); c.put("watch", watch); }
+                if *known && c.at("watch").s("from") == status_kept::TRANSCRIPT { if watch.has("progress") { let p = watch["progress"].clone(); c.obj_mut("watch").put("progress", p); } }
+                else { watch.put("from", status_kept::WATCHER); c.put("watch", watch); }
                 Ok(Change::Write)
             });
         }
