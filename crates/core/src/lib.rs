@@ -11,6 +11,7 @@ pub mod err;
 pub mod gate;
 pub mod herdr;
 pub mod http;
+pub mod journal;
 pub mod json;
 pub mod login_env;
 pub mod opener;

@@ -68,6 +68,9 @@ pub const HELP: &str = r#"herdr-board: a work board for herdr
   herdr-board models catalog [--init]       the catalog of models a task is routed to (~/.herdr-board/models.toml), each
                                       entry with its cost, what it is good for and how it fared; --init writes the example
   herdr-board models stats [--since 30d]    routed tasks by entry: tokens, cost, reviews failed, escalations
+  herdr-board metrics [--since 7d] [--repo NAME] [--task ID] [--json]
+                                      what tasks cost and how long they take, from the local journal: tokens per task and
+                                      role, review rounds, creation to merge (working, waiting for you); --delete deletes it
   herdr-board automations [add|show|change|on|off|run|firings|remove] …
                                       tasks made on a schedule or when something happens on the board; each firing adds
                                       a task and puts an agent on it. `herdr-board automations help` says how

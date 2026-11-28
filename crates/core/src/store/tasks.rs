@@ -91,7 +91,7 @@ pub enum Change { Write, Keep }
 pub fn update_wait(id: &str, wait_ms: i64, f: impl FnOnce(&mut Task) -> Res<Change>) -> Res<Task> {
     with_task_lock(id, wait_ms, || {
         let mut t = get(id).ok_or_else(|| Error::new(format!("No task {id}")))?;
-        let before = t.s("stage").to_string();
+        let was = crate::journal::observe::mark(&t);
         // The Watcher's sentence about the agent's work outlives the guess it came with: whatever this change does to
         // `watch` (every new run drops it), the sentence is kept with its time (status_kept.rs).
         if t.at("watch").s("role") == "agent" && !t.at("watch").s("msg").is_empty() {
@@ -99,12 +99,13 @@ pub fn update_wait(id: &str, wait_ms: i64, f: impl FnOnce(&mut Task) -> Res<Chan
             t.put("lastLine", json!({ "msg": w.s("msg"), "at": w.at("at") }));
         }
         if let Change::Keep = f(&mut t)? { return Ok(t); }
-        if t.s("stage") != before {
+        if t.s("stage") != was.stage {
             t.put("at", now());
             t.put("stageSince", now());
             if !STAGES.contains(&t.s("stage")) { crate::fail!("Unknown stage {}", t.s("stage")); }
         }
         write_json(&task_file(id), &Value::Object(t.clone()))?;
+        crate::journal::write(&crate::journal::observe::changes(&was, &t));
         Ok(t)
     })
 }
@@ -131,6 +132,7 @@ pub fn create(folder: &Path, title: &str, description: &str, owner: Option<&str>
             "description": t.description, "owner": owner.map(String::from).unwrap_or_else(me), "app": null,
             "stage": "todo", "msg": "", "created": now, "at": now, "pinned": false, "archivedAt": null, "settings": {} }));
         save(&task)?;
+        crate::journal::write(&[crate::journal::event("task.created", Some(&task), json!({}))]);
         Ok(task)
     })
 }

@@ -139,6 +139,8 @@ pub fn watch_tick_with(tasks: &[Obj], now_ms: i64, load: Option<f64>, run: Run) 
         if found.is_empty() && !p.plain && code != 0 && old.is_match(&err) { p.plain = true; for j in &jobs { if let Some(w) = p.looks.get_mut(&j.0) { w.at = 0; w.words = None; } } return; }
         p.fails = if found.is_empty() { p.fails + 1 } else { 0 };
         let at = now();
+        // The call is journaled; its tokens are not known (a text answer carries none), so none are written.
+        crate::journal::write(&[crate::journal::event("watcher.called", None, json!({ "role": "watcher", "model": setting("watcher.agent", None), "looks": jobs.len(), "outcome": if found.is_empty() { "fail" } else { "ok" } }))]);
         for (i, (id, role, stage, turn)) in jobs.iter().enumerate() {
             let Some(got) = found.get(&(i + 1)) else { if let Some(w) = p.looks.get_mut(id) { w.words = None; } continue }; // no answer: its next look is not skipped as unchanged
             let mut watch = got.as_object().cloned().unwrap_or_default();

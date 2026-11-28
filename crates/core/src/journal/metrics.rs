@@ -1,0 +1,88 @@
+//! `herdr-board metrics [--since 7d] [--repo NAME] [--task ID] [--json] [--delete]`: the journal read into small
+//! numbers, with no model call: tokens per task and per role, review rounds, and the time from creation to merge split
+//! into working and waiting for you. What the journal does not know is `null` / `-`, never 0: a task with no usage
+//! event has unknown tokens, a task whose creation or merge is out of the window has no lead time.
+use crate::err::Res;
+use crate::json::*;
+use crate::store::settings::values::tokens_say;
+use std::collections::BTreeMap;
+
+/// Where a task is, by its stage: the board or its agents at work, or you.
+fn working(s: &str) -> bool { matches!(s, "starting" | "setup" | "working" | "checking" | "pushing" | "reviewing" | "merging") }
+fn waiting(s: &str) -> bool { matches!(s, "asks" | "approval" | "reviewneeds" | "plan" | "stopped" | "failed" | "nosummary" | "pick" | "tried") }
+const KINDS: [&str; 4] = ["input", "cacheWrite", "cacheRead", "output"];
+fn total(u: &Value) -> f64 { KINDS.iter().map(|k| u.f(k)).sum() }
+fn add(into: &mut Value, u: &Value) { for k in KINDS.iter().chain(&["requests"]) { into[*k] = json!(into.f(k) + u.f(k)); } }
+fn with_total(mut u: Value) -> Value { u["total"] = json!(total(&u)); u }
+
+/// One task's events, oldest first, as a row.
+fn task_row(id: &str, events: &[&Value]) -> Value {
+    let (mut usage, mut by_role, mut seen) = (json!({}), BTreeMap::<String, Value>::new(), false);
+    let (mut rounds, mut created, mut merged) = (0, None, None);
+    let (mut at, mut stage, mut ms) = (0, "", [0i64; 3]); // working, waiting, in line
+    for e in events {
+        match e.s("eventType") {
+            "usage.observed" => { seen = true; add(&mut usage, e.at("usage")); add(by_role.entry(e.t("role")).or_insert(json!({})), e.at("usage")); }
+            "review.completed" => rounds += 1,
+            "task.created" => { created = Some(e.i("occurredAt")); at = created.unwrap_or(0); stage = "todo"; }
+            "task.merged" => merged = Some(e.i("occurredAt")),
+            "task.state_changed" if created.is_some() && merged.is_none() => { ms[if working(stage) { 0 } else if waiting(stage) { 1 } else { 2 }] += e.i("occurredAt") - at; at = e.i("occurredAt"); stage = e.s("to"); }
+            _ => {}
+        }
+    }
+    let lead = created.zip(merged);
+    if let Some((_, m)) = lead { ms[if working(stage) { 0 } else if waiting(stage) { 1 } else { 2 }] += m - at; }
+    let times = |i: usize| lead.map(|_| json!(ms[i].max(0)));
+    json!({ "id": id, "repo": events.first().map(|e| e.at("repo").clone()).unwrap_or(Value::Null),
+        "tokens": seen.then(|| with_total(usage)), "byRole": by_role.into_iter().map(|(k, v)| (k, with_total(v))).collect::<Obj>(), "reviewRounds": rounds, "merged": merged.is_some(),
+        "leadMs": lead.map(|(c, m)| (m - c).max(0)), "workingMs": times(0), "waitingForHumanMs": times(1), "queuedMs": times(2) })
+}
+/// The report over the journal since `from` (ms; 0 is all).
+pub fn report(from: i64, repo: &str, task: &str) -> Value {
+    let (events, bad) = super::read();
+    let keep: Vec<&Value> = events.iter().filter(|e| e.i("occurredAt") >= from && (repo.is_empty() || e.s("repo") == repo || e.s("taskId").starts_with(&format!("{repo}/"))) && (task.is_empty() || e.s("taskId") == task)).collect();
+    let mut by_task: BTreeMap<&str, Vec<&Value>> = BTreeMap::new();
+    let mut roles = BTreeMap::<String, Value>::new();
+    for e in &keep {
+        if !e.b("taskId") { if e.s("eventType") == "usage.observed" { add(roles.entry(e.t("role")).or_insert(json!({})), e.at("usage")); } continue; }
+        by_task.entry(e.s("taskId")).or_default().push(e);
+    }
+    let mut tasks = vec![];
+    for (id, mut evs) in by_task {
+        evs.sort_by_key(|e| e.i("occurredAt"));
+        let row = task_row(id, &evs);
+        for (r, u) in row.at("byRole").as_object().into_iter().flatten() { add(roles.entry(r.clone()).or_insert(json!({})), u); }
+        tasks.push(row);
+    }
+    let measured = tasks.iter().filter(|t| t.b("tokens")).count();
+    json!({ "since": from, "events": keep.len(), "unreadLines": bad, "tasks": tasks, "tasksWithTokens": measured,
+        "roles": roles.into_iter().map(|(k, v)| (k, with_total(v))).collect::<Obj>() })
+}
+fn ago(ms: &Value) -> String {
+    let Some(m) = ms.as_i64() else { return "-".into() };
+    let s = m / 1000;
+    if s >= 3600 { format!("{}h{:02}m", s / 3600, s % 3600 / 60) } else if s >= 60 { format!("{}m{:02}s", s / 60, s % 60) } else { format!("{s}s") }
+}
+fn toks(u: &Value) -> String { if u.is_null() { "-".into() } else { tokens_say(u.f("total")) } }
+/// What a person reads.
+pub fn say(r: &Value) -> String {
+    let span = if r.i("since") == 0 { "ever".to_string() } else { format!("since {}", crate::clock::iso(r.i("since"))) };
+    let mut l = vec![format!("Board metrics {span}: {} events{}.", r.i("events"), if r.i("unreadLines") > 0 { format!(", {} lines unreadable", r.i("unreadLines")) } else { String::new() })];
+    if r.at("tasks").as_array().is_none_or(|t| t.is_empty()) && r.at("roles").as_object().is_none_or(|o| o.is_empty()) { l.push("Nothing journaled yet. `-` is unknown, never zero.".into()); return l.join("\n"); }
+    l.push(format!("{:<14} {:>9} {:>7} {:>9} {:>9} {:>9} {:>9}", "task", "tokens", "reviews", "lead", "working", "waiting", "in line"));
+    for t in r.at("tasks").as_array().into_iter().flatten() {
+        l.push(format!("{:<14} {:>9} {:>7} {:>9} {:>9} {:>9} {:>9}", t.s("id"), toks(t.at("tokens")), t.i("reviewRounds"), ago(t.at("leadMs")), ago(t.at("workingMs")), ago(t.at("waitingForHumanMs")), ago(t.at("queuedMs"))));
+    }
+    l.push(format!("Tokens measured for {} of {} tasks; the others are unknown.", r.i("tasksWithTokens"), r.arr("tasks").len()));
+    l.push("By role:".into());
+    for (k, u) in r.at("roles").as_object().into_iter().flatten() { l.push(format!("  {k:<12} {:>9}  ({} new, {} cache read, {} written, {} out)", toks(u), tokens_say(u.f("input")), tokens_say(u.f("cacheRead")), tokens_say(u.f("cacheWrite")), tokens_say(u.f("output")))); }
+    l.join("\n")
+}
+/// The command: `delete` removes the journal; the rest reads it.
+pub fn command(since: &str, repo: &str, task: &str, delete: bool) -> Res<(Value, String)> {
+    if delete { super::delete()?; return Ok((json!({ "deleted": true }), "The journal is deleted.".into())); }
+    let task = if task.is_empty() { String::new() } else { crate::store::tasks::find(task).map(|t| t.t("id")).unwrap_or_else(|_| task.to_string()) };
+    let r = report(crate::agents::models::stats::since_of(if since.is_empty() { "7d" } else { since })?, repo, &task);
+    let said = say(&r);
+    Ok((r, said))
+}

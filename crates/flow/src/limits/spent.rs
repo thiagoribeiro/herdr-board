@@ -12,12 +12,13 @@ use std::path::{Path, PathBuf};
 /// Can this program's tokens be counted? Where not, `limit.tokens` does nothing for it.
 pub fn can_count(k: &str) -> bool { kind(k).map(|a| a.tokens).unwrap_or(false) }
 fn kind_of(t: &Task, role: &str) -> String { if role == "reviewer" { t.at("link").at("reviewer").t("kind") } else { t.t("agent") } }
-/// A conversation the task had, as it is found again later: { kind, session, file, cwd }.
+/// A conversation the task had, as it is found again later: { kind, session, file, cwd, role } (the role, worker or
+/// reviewer, goes on its counter for the journal).
 fn known(t: &Task, role: &str) -> Option<Value> {
     let k = kind_of(t, role);
     let session = if role == "reviewer" { t.t("reviewSession") } else { t.t("session") };
     let file = if role != "reviewer" && t.b("transcript") { t.t("transcript") } else { String::new() };
-    (!k.is_empty() && (!session.is_empty() || !file.is_empty())).then(|| json!({ "kind": k, "session": session, "file": file, "cwd": cwd_of(t).display().to_string() }))
+    (!k.is_empty() && (!session.is_empty() || !file.is_empty())).then(|| json!({ "kind": k, "session": session, "file": file, "cwd": cwd_of(t).display().to_string(), "role": if role == "reviewer" { "reviewer" } else { "worker" } }))
 }
 fn same(a: &Value, b: &Value) -> bool { a.s("kind") == b.s("kind") && a.s("session") == b.s("session") && a.s("file") == b.s("file") }
 fn file_of(e: &Value) -> Option<PathBuf> {
@@ -36,7 +37,9 @@ pub fn counted(t: &Task, role: &str) -> Option<Obj> {
         let Some(file) = file_of(e) else { return };
         let key = file.display().to_string();
         let was = files.get(&key).cloned().unwrap_or(Value::Null);
-        if let Some(now) = read_tokens::tokens(e.s("kind"), &file, &was) { if was.is_null() || was.at("at") != now.at("at") || was.at("n") != now.at("n") { files.insert(key, now); changed = true; } }
+        if let Some(mut now) = read_tokens::tokens(e.s("kind"), &file, &was) {
+            if was.is_null() || was.at("at") != now.at("at") || was.at("n") != now.at("n") { now["role"] = e.at("role").clone(); files.insert(key, now); changed = true; }
+        }
     };
     let owed = spent.arr("owed").to_vec();
     let unresolved: Vec<Value> = owed.iter().filter(|e| file_of(e).is_none()).cloned().collect();
