@@ -9,7 +9,7 @@ use sw::journal::{self, metrics};
 use sw::json::*;
 use sw::store::tasks::patch;
 
-fn spent(id: &str, n: f64) { patch(id, |t| { t.put("spent", json!({ "files": { "f": { "role": "worker", "model": "m", "metrics": { "input": n, "output": n, "requests": 1 } } } })); }).unwrap(); }
+fn spent(id: &str, n: f64) { patch(id, |t| { t.put("spent", json!({ "lastRole": "worker", "metrics": { "input": n, "output": n, "requests": 1 } })); }).unwrap(); }
 fn kinds(id: &str) -> Vec<String> { journal::read().0.iter().filter(|e| e.s("taskId") == id).map(|e| e.t("eventType")).collect() }
 
 #[test]
