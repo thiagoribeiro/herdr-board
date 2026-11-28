@@ -11,7 +11,7 @@ use crate::store::marks::{pending_events, token_ok};
 use crate::store::repos::cwd_of;
 use crate::store::tasks::{get, update_wait, Change, Task};
 use std::io::Read;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 fn log(msg: &str) {
     use std::io::Write;
@@ -60,12 +60,23 @@ pub fn turn_ended(id: &str, role: &str, token: &str, round: i64, extra: &[String
 /// Why did this pane stop: { when, why, turn, hooked, kind, version, can_read }. The one seam for "when and why", fed
 /// by the hook's event and the saved conversation.
 pub struct Stopped { pub when: i64, pub why: String, pub turn: Option<Turn>, pub hooked: bool, pub kind: String, pub version: String, pub can_read: bool }
-pub fn why_stopped(t: &Task, role: &str, event: Option<&Value>) -> Stopped {
+/// Which saved conversation is a role's: its program, the file the hook or the task named (if any), and its session.
+fn conversation_of(t: &Task, role: &str, event: Option<&Value>) -> (String, Option<String>, String) {
     let k = if role == "reviewer" { t.at("link").at("reviewer").t("kind") } else { t.t("agent") };
     let ev_session = event.map(|e| e.t("session")).filter(|s| !s.is_empty());
     let session = ev_session.unwrap_or_else(|| if role == "reviewer" { t.t("reviewSession") } else { t.t("session") });
     let ev_file = event.map(|e| e.t("file")).filter(|s| !s.is_empty());
     let file = ev_file.or_else(|| (role == "agent" && t.b("transcript")).then(|| t.t("transcript")));
+    (k, file, session)
+}
+/// A role's conversation as a file to read: its program and where it is saved, if it is.
+pub fn conversation_file(t: &Task, role: &str) -> (String, Option<PathBuf>) {
+    let (k, file, session) = conversation_of(t, role, None);
+    let found = installed::file_for(&k, file.as_deref().map(Path::new), &session, &cwd_of(t));
+    (k, found)
+}
+pub fn why_stopped(t: &Task, role: &str, event: Option<&Value>) -> Stopped {
+    let (k, file, session) = conversation_of(t, role, event);
     let turn = installed::read_turn_of(&k, file.as_deref().map(Path::new), &session, &cwd_of(t), false);
     let why = match &turn {
         Some(x) if !x.error.is_empty() => "error".to_string(),

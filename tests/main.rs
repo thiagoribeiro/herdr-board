@@ -1,7 +1,6 @@
 //! The one test program: every tests/ file is a module, one `mod` line each, compiled and linked once (the guard checks it).
 mod common;
-mod far;
-mod move_home;
+mod far; mod move_home;
 mod review_kit;
 mod takeover_kit;
 mod after;
@@ -270,6 +269,7 @@ mod waiting_more;
 mod warm_start;
 mod watcher;
 mod watcher_pace;
+mod watcher_transcript;
 mod web_attach;
 mod web_attach_far;
 mod web_autos;

@@ -20,6 +20,13 @@ herdr-board metrics --delete             # delete the journal
   **waiting for you** (needs you, ready to approve, a plan to approve, stopped, failed) and **in line** (to do,
   queued, waiting for other tasks).
 
+- **The Watcher's calls per agent-hour** (`watcher` in `--json`; the whole journal only, as its events belong to no task
+  or repo): `calls` (model calls), `looks` (agents those calls covered), `skipped` (looks answered from the agents' own
+  conversations instead of a call: [the Watcher](watcher.md#read-from-the-conversation-first)), `agentHours` and
+  `callsPerAgentHour` / `looksPerAgentHour`. The hours are the tasks' time **working**, which also holds the board's
+  own check and merge, so they are more than the agents' own and the per-hour figures a little low. With no working
+  time they are `null`.
+
 **Unknown is unknown, never zero.** A task with no tokens counted shows `-`; a task not merged, or whose creation is
 before `--since`, has no lead time. The Watcher's calls are journaled with no tokens (its answer carries none), so its
 row shows its number of calls and `-` for tokens, not 0. Tokens counted before the journal began are written the first time the board next reads
@@ -30,7 +37,7 @@ them, on that day, not on the days they were used.
 One JSON line per event in `journal/events.jsonl` in the data folder: `schemaVersion`, `eventId`, `occurredAt` (ms),
 `eventType`, `taskId`, `repo`, `role`, `model`, and `usage` for `usage.observed`. Types: `task.created`,
 `task.delegated`, `task.state_changed`, `agent.started`, `agent.turn_ended`, `check.completed`, `review.completed`,
-`human.approved`, `task.merged`, `usage.observed`, `watcher.called`.
+`human.approved`, `task.merged`, `usage.observed`, `watcher.called`, `watcher.skipped`.
 
 - Events are read off each change to a task, under the task's own lock, so one is written once whichever process made
   the change. Tokens are the growth of the totals the board already keeps (`limit.tokens`'s), so a total read twice
