@@ -62,7 +62,8 @@ It reads no other program's conversation. For those, each of these comes from so
 
 - **A turn's end** comes from Herdr: the program was at work and is at rest again (its `completion_seq`).
 - **What the agent said** is its **closing note**, the file the board tells every agent to write when it stops. One
-  that stops without it waits as `Stopped without a summary`, with the last words on its screen.
+  that stops without it is asked once by the board to close with it; a second stop waits as `Stopped without a
+  summary`, with the last words on its screen.
 - **A review** ends with the reviewer's verdict file, as for every program. A reviewer that stops without one ends its
   round as soon as Herdr sees it stop (15 seconds later), not after the review's whole time.
 - **The chat** with the agent shows the words on its screen, not its conversation ([the board](board.md)).

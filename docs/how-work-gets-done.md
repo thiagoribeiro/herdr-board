@@ -95,9 +95,14 @@ never finishes a task. The turn counts as ended when:
   [where it is](home-folder.md#nothing-of-the-boards-goes-into-the-folder-an-agent-works-in)). The rules still ask for
   one, as the fallback.
 
-Otherwise the task is held as "Stopped without a summary": `Ctrl+R` tells the agent to continue, `Ctrl+L` takes the work
-as it is. Its message is the agent's last words on its screen: what stands above the program's input box, never the
-status line or mode line drawn under it.
+Otherwise the board asks the agent, once and by itself, to close with its note: to run the tests of the area it changed
+first if it committed, then to end its turn with the summary. An agent with a working hook is told to give it as its
+final message and never to write a file for it; only one without a hook is told the `closing-note.md` path. The Coordinator
+is not woken, and a task that waits for this one (`--after`) keeps waiting. Only if that second turn also ends without a
+note is the task held as "Stopped without a summary" (a program that has exited is held at once): `Ctrl+R` tells the agent
+to continue, `Ctrl+L` takes the work as it is. A task that waits for it then reads "needs you", not "failed". The held
+task's message says it stopped again after the board asked; the agent's last words on its screen (what stands above the
+program's input box, never the status line or mode line under it) are in its panel.
 
 A task whose finish the board missed (its agent at rest, the row still "Finishing") is finished with `Ctrl+L` or
 `herdr-board finish <id>`. What the agent said last is the summary.
