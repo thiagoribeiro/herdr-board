@@ -37,6 +37,26 @@ Each look starts a whole program (`claude -p`, `codex exec`, `pi -p`, or another
 It works the same with the board open or closed: the open board and the keeper run the same code, one at a time
 ([how work gets done](how-work-gets-done.md)).
 
+## Read from the conversation first
+
+For Claude, Codex and pi the board also reads what the agent itself writes down, its saved conversation, a little at a
+time (only what was added since the last look). When that says clearly what the agent is doing, **the row's line is made from it
+and no model call is made for the line**:
+
+- **Clear:** a tool or command the agent started (`Running `cargo test``, `Editing src/main.rs`, `Reading ...`,
+  `Searching for ...`, `Running a subagent: ...`, `Using <tool>`) or has just finished (`Done: ...`), written in this run.
+- **Not clear:** a question or a plan waiting for you, a finished turn, an error or an interruption, a prompt that just
+  went in, another program, or no conversation file. The screen Watcher looks at those as before.
+- It never decides the state: that is herdr's status and the turn-end hook, as before. A question or a block cannot be
+  hidden by this.
+- **The percent is still the Watcher's**: an agent whose line is known is looked at for its percent only every fifth
+  time of `watcher.every` (five minutes at the default), and that look changes nothing but the percent.
+- **The panel says where the line came from**: `Seen  in its conversation, 12s ago` (observed) or `Seen  Watcher's guess,
+  40s ago` (inferred), and a percent beside an observed line is marked `guess`. A tool that runs a long time stays the
+  line, and its age shows how long ago it was written. `herdr-board status --json` has the same as `seen`.
+- **Measured:** every look answered this way is a `watcher.skipped` event in the journal, beside `watcher.called`;
+  `herdr-board metrics --json` gives `watcher.callsPerAgentHour` and `looksPerAgentHour` ([metrics](metrics.md)).
+
 ## Between looks
 
 The Watcher guesses only a percent. The board works out the minutes left from that percent and the time spent, each

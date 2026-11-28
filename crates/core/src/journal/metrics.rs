@@ -39,6 +39,17 @@ fn task_row(id: &str, events: &[&Value]) -> Value {
         "tokens": seen.then(|| with_total(usage)), "byRole": by_role.into_iter().map(|(k, v)| (k, with_total(v))).collect::<Obj>(), "reviewRounds": rounds, "merged": merged.is_some(),
         "leadMs": lead.map(|(c, m)| (m - c).max(0)), "workingMs": times(0), "waitingForHumanMs": times(1), "queuedMs": times(2) })
 }
+/// The Watcher's cost against the agents' working time: how many model calls it made, how many looks they covered,
+/// how many looks were answered from the agents' conversations instead, per hour the agents worked. Per-hour figures
+/// are null with no working time, never 0. Only for the whole journal: its events belong to no task or repo.
+fn watcher(events: &[&Value], tasks: &[Value]) -> Value {
+    let of = |ty: &'static str| events.iter().filter(move |e| e.s("eventType") == ty);
+    let (calls, looks, skipped) = (of("watcher.called").count() as i64, of("watcher.called").map(|e| e.i("looks")).sum::<i64>(), of("watcher.skipped").map(|e| e.i("looks")).sum::<i64>());
+    // Time in the stages that hold a slot: it includes the board's own check and merge, so it is more than the agents' own.
+    let hours = tasks.iter().filter_map(|t| t.at("workingMs").as_i64()).sum::<i64>() as f64 / 3_600_000.0;
+    let per = |n: i64| (hours > 0.0).then(|| (n as f64 / hours * 10.0).round() / 10.0);
+    json!({ "calls": calls, "looks": looks, "skipped": skipped, "agentHours": (hours * 100.0).round() / 100.0, "callsPerAgentHour": per(calls), "looksPerAgentHour": per(looks) })
+}
 /// The report over the journal since `from` (ms; 0 is all).
 pub fn report(from: i64, repo: &str, task: &str) -> Value {
     let (events, bad) = super::read();
@@ -60,7 +71,7 @@ pub fn report(from: i64, repo: &str, task: &str) -> Value {
         tasks.push(row);
     }
     let measured = tasks.iter().filter(|t| t.b("tokens")).count();
-    json!({ "since": from, "events": keep.len(), "unreadLines": bad, "tasks": tasks, "tasksWithTokens": measured,
+    json!({ "since": from, "events": keep.len(), "unreadLines": bad, "tasks": tasks, "tasksWithTokens": measured, "watcher": if repo.is_empty() && task.is_empty() { watcher(&keep, &tasks) } else { Value::Null },
         "roles": roles.into_iter().map(|(k, v)| (k, with_total(v))).collect::<Obj>() })
 }
 fn ago(ms: &Value) -> String {
@@ -79,6 +90,11 @@ pub fn say(r: &Value) -> String {
         l.push(format!("{:<14} {:>9} {:>7} {:>9} {:>9} {:>9} {:>9}", t.s("id"), toks(t.at("tokens")), t.i("reviewRounds"), ago(t.at("leadMs")), ago(t.at("workingMs")), ago(t.at("waitingForHumanMs")), ago(t.at("queuedMs"))));
     }
     l.push(format!("Tokens measured for {} of {} tasks; the others are unknown.", r.i("tasksWithTokens"), r.arr("tasks").len()));
+    if r.at("watcher").is_object() {
+        let w = r.at("watcher");
+        let per = |k: &str| if w.at(k).is_null() { "-".into() } else { w.t(k) };
+        l.push(format!("Watcher: {} calls for {} looks, {} more answered from the agents' conversations; {} calls and {} looks per agent-hour ({}h of work).", w.i("calls"), w.i("looks"), w.i("skipped"), per("callsPerAgentHour"), per("looksPerAgentHour"), w.t("agentHours")));
+    }
     l.push("By role:".into());
     for (k, u) in r.at("roles").as_object().into_iter().flatten() {
         let calls = if u.b("calls") { format!(", {} calls", u.i("calls")) } else { String::new() };

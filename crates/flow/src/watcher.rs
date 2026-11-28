@@ -4,6 +4,7 @@
 //! agent whose look is due, and only one call runs at a time on the machine (watcher/one.rs). A screen that says what
 //! it said at the last look costs no call. What a look finds is kept on the task (`watch`); the sidebar is told by
 //! flow/sidebar.rs. Also here: stopping an instruction sent to another machine's Coordinator.
+pub mod observed;
 pub mod one;
 pub mod pace;
 pub mod prompt;
@@ -62,7 +63,10 @@ pub(crate) fn run_helper(cmd: OneShot, extra_env: &[(&str, &str)], done: impl Fn
     });
 }
 
-struct Seen { at: i64, role: String, words: Option<String> }
+/// What the Watcher knows of one task: its last look, the role looked at, the screen's words then, the conversation
+/// file (with the turn and program it was found for) and when it was last counted as answered without a call.
+#[derive(Default)]
+struct Seen { at: i64, role: String, words: Option<String>, file: Option<(String, String, std::path::PathBuf)>, counted: i64 }
 #[derive(Default)]
 struct Pace { seen: HashMap<String, i64>, call_at: i64, running: bool, fails: u32, looks: HashMap<String, Seen>, plain: bool }
 static PACE: LazyLock<Mutex<Pace>> = LazyLock::new(Default::default);
@@ -89,22 +93,35 @@ pub fn watch_tick_with(tasks: &[Obj], now_ms: i64, load: Option<f64>, run: Run) 
     p.looks.retain(|id, _| tasks.iter().any(|t| t.s("id") == id));
     // Only an agent that is working is looked at: not one that is idle, waiting for you or finished.
     let mut busy: Vec<(usize, i64)> = vec![];
+    let mut rated: Vec<(usize, i64)> = vec![]; // working agents whose line is known from their conversation
+    let mut skipped = 0;
+    let e = ms(setting("watcher.every", None).as_str().unwrap_or(""));
+    let base = (if e > 0 { e } else { 60000 }).max(5000) as f64;
     for (i, t) in tasks.iter().enumerate() {
         let role = role_in(t);
         let working = !t.b("archivedAt") && is_agent_task(t) && t.s("state") == "working" && (t.s("stage") == "reviewing" || (t.s("stage") == "working" && t.at("live").s("status") == "working"));
         if !working || pane_of(t, role).is_empty() { continue; }
-        let w = p.looks.entry(t.t("id")).or_insert(Seen { at: 0, role: role.into(), words: None });
-        if w.role != role { *w = Seen { at: 0, role: role.into(), words: None }; } // a review is a new assignment: its first look is due at once
-        busy.push((i, w.at));
+        let w = p.looks.entry(t.t("id")).or_insert(Seen { role: role.into(), ..Default::default() });
+        if w.role != role { *w = Seen { role: role.into(), ..Default::default() }; } // a review is a new assignment: its first look is due at once
+        // What its own conversation says is clear: the line is that, and the screen is looked at only for the percent.
+        match observed::read(w, t, role) {
+            Some((said, at)) => {
+                observed::keep(t, role, &said, at);
+                if now_ms - w.counted >= base as i64 { w.counted = now_ms; skipped += 1; }
+                rated.push((i, w.at));
+            }
+            None => busy.push((i, w.at)),
+        }
     }
-    if p.running || busy.is_empty() { return; }
+    if skipped > 0 { crate::journal::write(&[crate::journal::event("watcher.skipped", None, json!({ "role": "watcher", "reason": "transcript", "looks": skipped }))]); }
+    if p.running || (busy.is_empty() && rated.is_empty()) { return; }
     let slow = pace::slowdown(load.unwrap_or_else(pace::load_now)) * pace::after_failures(p.fails);
     if ((now_ms - p.call_at) as f64) < pace::GAP_MS as f64 * slow { return; }
-    let e = ms(setting("watcher.every", None).as_str().unwrap_or(""));
-    let every = (if e > 0 { e } else { 60000 }).max(5000) as f64 * slow;
-    let mut batch: Vec<(usize, String, String, String)> = vec![]; // task index, role, lines, words
+    let every = base * slow;
+    let mut batch: Vec<(usize, String, String, String, bool)> = vec![]; // task index, role, lines, words, line already known
     let mut sessions: HashMap<String, Vec<Value>> = HashMap::new();
-    for i in pace::riders(&busy, now_ms, every) {
+    let due = pace::riders(&busy, now_ms, every).into_iter().map(|i| (i, false)).chain(pace::riders(&rated, now_ms, every * pace::PROGRESS_TIMES).into_iter().map(|i| (i, true)));
+    for (i, known) in due {
         if batch.len() >= pace::BATCH { break; }
         let t = &tasks[i];
         let role = role_in(t);
@@ -121,7 +138,7 @@ pub fn watch_tick_with(tasks: &[Obj], now_ms: i64, load: Option<f64>, run: Run) 
         let w = p.looks.get_mut(t.s("id")).unwrap();
         if lines.is_empty() { w.at = now_ms; continue; }
         if w.words.as_deref() == Some(words.as_str()) && t.at("watch").s("role") == role { w.at = now_ms; continue; } // an unchanged screen costs no call
-        batch.push((i, role.into(), lines, words));
+        batch.push((i, role.into(), lines, words, known));
     }
     if batch.is_empty() { return; }
     // A capped helper call belongs to one project. Mixing projects would conceal its project-level spending.
@@ -138,7 +155,7 @@ pub fn watch_tick_with(tasks: &[Obj], now_ms: i64, load: Option<f64>, run: Run) 
     if claim.is_some() { cmd.args.extend(["--output-format".into(), "json".into()]); }
     for b in &batch { if let Some(w) = p.looks.get_mut(tasks[b.0].s("id")) { w.at = now_ms; w.words = Some(b.3.clone()); } }
     p.call_at = now_ms; p.running = true;
-    let jobs: Vec<(String, String, String, String)> = batch.iter().map(|b| (tasks[b.0].t("id"), b.1.clone(), tasks[b.0].t("stage"), turn_of(&tasks[b.0]))).collect();
+    let jobs: Vec<(String, String, String, String, bool)> = batch.iter().map(|b| (tasks[b.0].t("id"), b.1.clone(), tasks[b.0].t("stage"), turn_of(&tasks[b.0]), b.4)).collect();
     drop(p);
     // "Only the watcher should have autocompact 100k."
     run(cmd, &[("CLAUDE_CODE_AUTO_COMPACT_WINDOW", "100000")], Box::new(move |code, out, err| {
@@ -153,12 +170,18 @@ pub fn watch_tick_with(tasks: &[Obj], now_ms: i64, load: Option<f64>, run: Run) 
         let at = now();
         // The call is journaled; its tokens are not known (a text answer carries none), so none are written.
         crate::journal::write(&[crate::journal::event("watcher.called", None, json!({ "role": "watcher", "model": setting("watcher.agent", None), "looks": jobs.len(), "outcome": if found.is_empty() { "fail" } else { "ok" } }))]);
-        for (i, (id, role, stage, turn)) in jobs.iter().enumerate() {
+        for (i, (id, role, stage, turn, known)) in jobs.iter().enumerate() {
             let Some(got) = found.get(&(i + 1)) else { if let Some(w) = p.looks.get_mut(id) { w.words = None; } continue }; // no answer: its next look is not skipped as unchanged
             let mut watch = got.as_object().cloned().unwrap_or_default();
             watch.put("at", at); watch.put("role", role.as_str());
             // A late answer cannot overwrite a newer turn or its result.
-            let _ = update(id, |c| { if c.s("stage") != stage || turn_of(c) != *turn || watcher_off() { return Ok(Change::Keep); } c.put("watch", watch); Ok(Change::Write) });
+            let _ = update(id, |c| {
+                if c.s("stage") != stage || turn_of(c) != *turn || watcher_off() { return Ok(Change::Keep); }
+                // The line is known from the conversation: only the percent is taken from the look.
+                if *known && c.at("watch").s("from") == "transcript" { if watch.has("progress") { let p = watch["progress"].clone(); c.obj_mut("watch").put("progress", p); } }
+                else { watch.put("from", "watcher"); c.put("watch", watch); }
+                Ok(Change::Write)
+            });
         }
     }));
 }

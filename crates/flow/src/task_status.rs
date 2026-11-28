@@ -20,6 +20,7 @@ pub fn snapshot(t: &Obj) -> Value {
         v["review"] = json!({ "head": r.at("head"), "meets": r.at("meets"), "text": crate::store::tasks::one_line(r.s("text"), 400),
             "findings": r.arr("findings").iter().map(|f| json!({ "id": f.at("id"), "severity": f.at("severity"), "subject": crate::store::tasks::one_line(f.s("subject"), 400) })).collect::<Vec<_>>() });
     }
+    if let Some((from, at)) = crate::status_kept::seen_of(t) { v["seen"] = json!({ "from": from, "at": at, "ageMs": (crate::clock::now() - at).max(0) }); }
     let status = crate::shown::turn::status_of(t, crate::clock::now());
     for k in ["state", "whose", "next", "since", "for", "stall"] { v[k] = status.at(k).clone(); }
     v.as_object_mut().unwrap().retain(|_, x| !x.is_null());

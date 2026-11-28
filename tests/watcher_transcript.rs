@@ -1,0 +1,152 @@
+//! The Watcher reads what the agent writes down before it asks a model: a tool or command running, from the saved
+//! conversation (Claude, Codex, pi), is the row's line with no call; anything not clear (a question, a finished turn,
+//! an error) goes to the screen as before; what was seen comes from where; and the journal counts the difference.
+use crate::common;
+use crate::watcher_pace::{watched, Watched};
+use common::board::open;
+use common::*;
+use serde_json::json;
+use std::io::Write;
+use std::path::PathBuf;
+use sw::agents::activity::{activity, line};
+use sw::json::*;
+
+/// The agent's conversation file, appended to; the task is told where it is.
+fn say(x: &Watched, id: &str, lines: &[serde_json::Value]) -> PathBuf {
+    let file = x.w.root.join(format!("{}.jsonl", id.replace('/', "-")));
+    let mut f = std::fs::OpenOptions::new().create(true).append(true).open(&file).unwrap();
+    for l in lines { writeln!(f, "{l}").unwrap(); }
+    sw::store::tasks::patch(id, |t| t.put("transcript", file.display().to_string())).unwrap();
+    file
+}
+fn has(text: &str, re: &str) -> bool { regex::Regex::new(re).unwrap().is_match(text) }
+fn ts() -> String { sw::clock::iso(sw::clock::now()) }
+fn tool(name: &str, input: serde_json::Value) -> serde_json::Value { json!({ "type": "assistant", "timestamp": ts(), "message": { "id": "m", "role": "assistant", "stop_reason": "tool_use", "content": [{ "type": "tool_use", "name": name, "input": input }] } }) }
+fn result() -> serde_json::Value { json!({ "type": "user", "timestamp": ts(), "message": { "role": "user", "content": [{ "type": "tool_result", "content": "ok" }] } }) }
+fn ended() -> serde_json::Value { json!({ "type": "assistant", "timestamp": ts(), "message": { "id": "m2", "role": "assistant", "stop_reason": "end_turn", "content": [{ "type": "text", "text": "Done." }] } }) }
+fn kinds(ty: &str) -> i64 { sw::journal::read().0.iter().filter(|e| e.s("eventType") == ty).map(|e| e.i("looks")).sum() }
+fn answered(x: &Watched) { for i in 0..x.n() { if x.calls.borrow()[i].done.is_some() { let n = x.text(i).matches("\n--- ").count().saturating_sub(1).max(1); x.all(i, n); } } }
+fn side(x: &Watched, id: &str) -> String { let mut b = open(&x.w.root, 44); b.s.sel = id.into(); b.load(); b.screen(120).join("\n") }
+
+#[test]
+fn a_tool_in_its_conversation_is_the_line_and_the_watcher_gives_only_the_percent() {
+    let x = watched(1, json!({}));
+    say(&x, "proj/1", &[tool("Bash", json!({ "command": "cargo test" }))]);
+    x.tick(0);
+    assert_eq!(row("proj/1").s("note"), "Running `cargo test`", "the line is known before any call");
+    // The percent is still the Watcher's: one look at the start, whose line is not taken.
+    assert_eq!(x.n(), 1);
+    x.all(0, 1);
+    let r = row("proj/1");
+    assert_eq!((r.s("note"), r.i("progress"), r.at("watch").s("from")), ("Running `cargo test`", 30, "transcript"), "{r:?}");
+    let panel = side(&x, "proj/1");
+    assert!(has(&panel, r"Seen +in its conversation, 0s ago") && panel.contains("guess"), "{panel}");
+    assert_eq!(sw::task_status::snapshot(&r).at("seen").s("from"), "transcript");
+    // Then no call for five minutes, whatever the screen says; each minute's look is counted as answered without one.
+    x.screen("proj/1", "● Something else entirely\n");
+    for s in [61, 122, 183, 244] { x.tick(s); }
+    assert_eq!((x.n(), kinds("watcher.called"), kinds("watcher.skipped")), (1, 1, 5));
+    // At the fifth, the percent is asked for again; the line is kept.
+    x.tick(305); assert_eq!(x.n(), 2);
+    x.answer(1, r#"[{"n": 1, "msg": "reading things", "progress": 55}]"#, 0, "");
+    let r = row("proj/1");
+    assert_eq!((r.s("note"), r.i("progress")), ("Running `cargo test`", 55));
+}
+
+#[test]
+fn later_lines_change_the_line_and_a_file_that_got_shorter_is_read_again() {
+    let x = watched(1, json!({}));
+    let f = say(&x, "proj/1", &[tool("Bash", json!({ "command": "cargo test" }))]);
+    x.tick(0); assert_eq!(row("proj/1").s("note"), "Running `cargo test`");
+    say(&x, "proj/1", &[result(), tool("Edit", json!({ "file_path": "src/main.rs" }))]);
+    x.tick(5); assert_eq!(row("proj/1").s("note"), "Editing src/main.rs");
+    say(&x, "proj/1", &[result()]);
+    x.tick(10); assert_eq!(row("proj/1").s("note"), "Done: Editing src/main.rs");
+    // Replaced by a shorter file (a new conversation under the same name): read from its tail, not from where it was.
+    std::fs::write(&f, format!("{}\n", tool("Grep", json!({ "pattern": "todo" })))).unwrap();
+    x.tick(15); assert_eq!(row("proj/1").s("note"), "Searching for todo");
+}
+
+#[test]
+fn what_is_not_clear_goes_to_the_screen_as_before_and_a_question_is_never_hidden() {
+    for (name, lines) in [
+        ("a question", vec![tool("AskUserQuestion", json!({ "questions": [] }))]),
+        ("a finished turn", vec![tool("Bash", json!({ "command": "ls" })), result(), ended()]),
+        ("an error", vec![json!({ "type": "assistant", "isApiErrorMessage": true, "timestamp": ts(), "message": { "role": "assistant", "content": [{ "type": "text", "text": "API Error" }] } })]),
+        ("a prompt that just went in", vec![json!({ "type": "user", "timestamp": ts(), "message": { "role": "user", "content": "go on" } })]),
+    ] {
+        let x = watched(1, json!({}));
+        say(&x, "proj/1", &lines);
+        x.tick(0);
+        assert_eq!(x.n(), 1, "{name}: the screen Watcher looks");
+        x.answer(0, r#"[{"n": 1, "msg": "editing the file", "progress": 20}]"#, 0, "");
+        let r = row("proj/1");
+        assert_eq!((r.s("note"), r.at("watch").s("from")), ("editing the file", "watcher"), "{name}");
+        assert!(has(&side(&x, "proj/1"), r"Seen +Watcher's guess, 0s ago"), "{name}");
+        assert_eq!(kinds("watcher.skipped"), 0, "{name}");
+    }
+    // With herdr saying the agent waits for you, the row still says so, whatever the conversation holds.
+    let x = watched(1, json!({}));
+    say(&x, "proj/1", &[tool("Bash", json!({ "command": "cargo test" }))]);
+    x.status("proj/1", "blocked");
+    x.tick(0);
+    assert_eq!((x.n(), row("proj/1").s("state")), (0, "blocked"));
+}
+
+#[test]
+fn codex_and_pi_say_the_same_and_other_programs_have_no_reader() {
+    let w = world();
+    let dir = w.root.clone();
+    let write = |name: &str, lines: &[serde_json::Value]| { let f = dir.join(name); std::fs::write(&f, lines.iter().map(|l| format!("{l}\n")).collect::<String>()).unwrap(); f };
+    let codex = write("codex.jsonl", &[json!({ "type": "response_item", "timestamp": ts(), "payload": { "type": "function_call", "name": "exec_command", "arguments": "{\"cmd\":\"cargo build\"}" } })]);
+    assert_eq!(activity("codex", &codex, line).unwrap().as_deref(), Some("Running `cargo build`"));
+    let codex = write("codex2.jsonl", &[json!({ "type": "event_msg", "timestamp": ts(), "payload": { "type": "task_complete" } })]);
+    assert_eq!(activity("codex", &codex, line).unwrap(), None);
+    let pi = write("pi.jsonl", &[json!({ "type": "message", "timestamp": ts(), "message": { "role": "assistant", "stopReason": "toolUse", "content": [{ "type": "toolCall", "name": "edit", "arguments": { "path": "a.rs" } }] } }), json!({ "type": "message", "timestamp": ts(), "message": { "role": "toolResult" } })]);
+    assert_eq!(activity("pi", &pi, line).unwrap().as_deref(), Some("Done: Editing a.rs"));
+    assert!(activity("opencode", &pi, line).is_none() && activity("claude", &dir.join("none.jsonl"), line).is_none());
+}
+
+#[test]
+fn a_hand_written_journal_gives_the_watchers_calls_per_agent_hour_and_none_without_working_time() {
+    let _w = world();
+    let event = |ty: &str, at: i64, f: serde_json::Value| { let mut e = sw::journal::event(ty, None, f); e["occurredAt"] = json!(at); e };
+    let task = |ty: &str, at: i64, f: serde_json::Value| { let mut e = event(ty, at, f); e["taskId"] = json!("proj/1"); e };
+    sw::journal::write(&[event("watcher.called", 1000, json!({ "role": "watcher", "looks": 3 })), event("watcher.skipped", 1100, json!({ "role": "watcher", "looks": 5 }))]);
+    let r = sw::journal::metrics::report(0, "", "");
+    assert_eq!((r.at("watcher").i("calls"), r.at("watcher").i("looks"), r.at("watcher").i("skipped"), r.at("watcher").at("callsPerAgentHour").is_null()), (1, 3, 5, true), "no working time: unknown, not 0");
+    sw::journal::write(&[task("task.created", 2000, json!({})), task("task.state_changed", 2000, json!({ "to": "working" })), task("task.merged", 2000 + 3_600_000, json!({}))]);
+    let r = sw::journal::metrics::report(0, "", "");
+    let w = r.at("watcher");
+    assert_eq!((w.f("agentHours"), w.f("callsPerAgentHour"), w.f("looksPerAgentHour")), (1.0, 1.0, 3.0), "{w}");
+    assert!(sw::journal::metrics::say(&r).contains("5 more answered from the agents' conversations"));
+    assert!(sw::journal::metrics::report(0, "", "proj/1").at("watcher").is_null());
+}
+
+/// Ten minutes of five-second ticks on a screen that changes every minute, the helper answering at once.
+fn ten_minutes(x: &Watched, from: i64) {
+    let words = ["alpha", "bravo", "charlie", "delta", "echo", "foxtrot", "golf", "hotel", "india", "juliet", "kilo", "lima"];
+    for s in (from..from + 600).step_by(5) {
+        if s % 60 == 0 { for i in 1..=4 { x.screen(&format!("proj/{i}"), &format!("● {} {}\n", words[(s / 60) as usize % 12], i)); } }
+        x.tick(s); answered(x);
+    }
+}
+
+#[test]
+fn the_watchers_looks_per_agent_hour_fall_when_the_conversations_are_read_first() {
+    let x = watched(4, json!({}));
+    let calls = || sw::journal::read().0.iter().filter(|e| e.s("eventType") == "watcher.called").count() as i64;
+    ten_minutes(&x, 0); // before: no agent has a readable conversation
+    let (calls0, looks0) = (calls(), kinds("watcher.called"));
+    assert!(calls0 > 0 && kinds("watcher.skipped") == 0);
+    // after: two of the four are in the middle of a command
+    for i in 1..=2 { say(&x, &format!("proj/{i}"), &[tool("Bash", json!({ "command": "cargo test" }))]); }
+    ten_minutes(&x, 600);
+    let (calls1, looks1) = (calls() - calls0, kinds("watcher.called") - looks0);
+    let hours = 4.0 * 10.0 / 60.0;
+    eprintln!("watcher, 4 agents x 10 minutes of fake time: before {calls0} calls / {looks0} looks = {:.1} looks per agent-hour; after {calls1} calls / {looks1} looks = {:.1} per agent-hour, {} looks answered from conversations", looks0 as f64 / hours, looks1 as f64 / hours, kinds("watcher.skipped"));
+    assert!(looks1 < looks0 && calls1 <= calls0, "{looks1} < {looks0}");
+    assert!(kinds("watcher.skipped") > 0);
+    assert_eq!(row("proj/1").s("note"), "Running `cargo test`");
+    assert_ne!(row("proj/3").s("note"), "Running `cargo test`");
+}

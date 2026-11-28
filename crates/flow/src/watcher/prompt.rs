@@ -23,7 +23,7 @@ fn part(look: &Look, n: usize, now: i64) -> String {
         format!("Task: {}", t.s("title"))];
     if !about.is_empty() { out.push("What the task asks for:".into()); out.push(about); }
     out.push(format!("The {} for {} so far.", if role == "reviewer" { "reviewer has been on this review" } else { "agent has been on this" }, spent_of(t, role, now)));
-    out.push(if t.at("watch").s("role") == role {
+    out.push(if t.at("watch").s("role") == role && t.at("watch").at("progress").is_number() {
         format!("Your previous guess was {} percent. Keep it unless something on the screen is a reason to change it. Raise it as work gets done. Lower it when new work shows up: {}.", t.at("watch").t("progress"),
             if role == "reviewer" { "more to check than it looked" } else { "a failing test, a merge conflict, review findings to fix, a bigger job than it looked" })
     } else { "This is your first look at it.".into() });
