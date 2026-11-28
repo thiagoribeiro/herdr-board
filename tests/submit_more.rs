@@ -87,7 +87,7 @@ fn a_first_enter_swallowed_by_a_starting_agent_is_pressed_again_and_the_text_nev
 fn a_later_message_whose_enter_is_lost_gets_it_again_and_pressing_enter_yourself_clears_not_started() {
     let w = quiet();
     waits(60000, 0);
-    w.script(json!({ "worker": [{ "status": "idle", "note": null }, { "status": "working" }, { "status": "working" }] }));
+    w.script(json!({ "worker": [{ "status": "idle", "note": null }, { "status": "idle", "note": null }, { "status": "working" }, { "status": "working" }] }));
     let id = w.add("Later");
     delegate(&id);
     settle(&id);
@@ -118,7 +118,7 @@ fn a_later_message_whose_enter_is_lost_gets_it_again_and_pressing_enter_yourself
 fn two_messages_left_in_the_same_box_are_both_handed_over_again_on_retry() {
     let w = quiet();
     waits(60000, 0);
-    w.script(json!({ "worker": [{ "status": "idle", "note": null }, { "status": "working" }] }));
+    w.script(json!({ "worker": [{ "status": "idle", "note": null }, { "status": "idle", "note": null }, { "status": "working" }] }));
     let id = w.add("Two unsent");
     delegate(&id);
     settle(&id);

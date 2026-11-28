@@ -39,9 +39,12 @@ pub fn prompt_tail(t: &Task) -> String {
         format!("Rules still apply: do the work yourself on your own branch, never push or merge.{}\nIf you cannot continue without the human, run: {} report {} --state blocked --msg \"<why>\" and stop (every time you stop to wait for their answer: a stop without it means finished, and is reviewed). Write the reason like these: \"Need a GitHub login to open the PR\", \"Should the old settings file be removed\", \"Need your OK to delete the test data\".",
             if is_research(t) { " This task is research only: change nothing in the repo, and keep your report out of it." } else { "" }, shim().display(), t.s("id"))
     };
-    let note = if needs_note(t.s("agent")) || t.at("hooked") == &json!(false) { note_rule(t) } else { String::new() };
+    let note = if note_by_file(t) { note_rule(t) } else { String::new() };
     [rules, note].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join("\n\n")
 }
+/// Whether the closing note goes in a file: a kind with no turn-end hook, or one whose hook is not working. A hooked
+/// agent closes with its final message and is never asked to write into the board's folder.
+pub fn note_by_file(t: &Task) -> bool { needs_note(t.s("agent")) || t.at("hooked") == &json!(false) }
 pub fn with_tail(t: &Task, text: &str) -> String { [text.to_string(), prompt_tail(t)].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join("\n\n") }
 /// Where the launcher is, without writing it (`doctor` looks at it as it is).
 pub fn launcher_file() -> PathBuf { data_dir().join("bin").join("herdr-board") }
