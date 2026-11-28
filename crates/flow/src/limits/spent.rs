@@ -12,12 +12,12 @@ use std::path::{Path, PathBuf};
 /// Can this program's tokens be counted? Where not, `limit.tokens` does nothing for it.
 pub fn can_count(k: &str) -> bool { kind(k).map(|a| a.tokens).unwrap_or(false) }
 fn kind_of(t: &Task, role: &str) -> String { if role == "reviewer" { t.at("link").at("reviewer").t("kind") } else { t.t("agent") } }
-/// A conversation the task had, as it is found again later: { kind, session, file, cwd }.
+/// A conversation the task had, as it is found again later: { kind, session, file, cwd, role }.
 fn known(t: &Task, role: &str) -> Option<Value> {
     let k = kind_of(t, role);
     let session = if role == "reviewer" { t.t("reviewSession") } else { t.t("session") };
     let file = if role != "reviewer" && t.b("transcript") { t.t("transcript") } else { String::new() };
-    (!k.is_empty() && (!session.is_empty() || !file.is_empty())).then(|| json!({ "kind": k, "session": session, "file": file, "cwd": cwd_of(t).display().to_string() }))
+    (!k.is_empty() && (!session.is_empty() || !file.is_empty())).then(|| json!({ "kind": k, "session": session, "file": file, "cwd": cwd_of(t).display().to_string(), "role": if role == "reviewer" { "reviewer" } else { "worker" } }))
 }
 fn same(a: &Value, b: &Value) -> bool { a.s("kind") == b.s("kind") && a.s("session") == b.s("session") && a.s("file") == b.s("file") }
 fn file_of(e: &Value) -> Option<PathBuf> {
@@ -35,6 +35,7 @@ pub fn counted(t: &Task, role: &str) -> Option<Obj> {
     // Keep reading ended reviews and earlier workers: their children may save their last usage later.
     let roots: Vec<Value> = files.iter().filter(|(_, f)| f.b("kind") && !f.b("parent"))
         .map(|(path, f)| json!({ "kind": f.at("kind"), "session": f.at("session"), "file": path })).collect();
+    let mut roles = spent.o("roles").cloned().unwrap_or_default();
     let mut read_files = std::collections::HashSet::new();
     let mut read = |e: Option<&Value>| {
         let Some(e) = e else { return };
@@ -45,6 +46,9 @@ pub fn counted(t: &Task, role: &str) -> Option<Obj> {
             }
             return;
         };
+        // Whose conversation it is, kept by file for the journal (by_role): the role it was started for, whoever counts it.
+        let real = std::fs::canonicalize(&file).unwrap_or_else(|_| file.clone()).display().to_string();
+        if e.b("role") && !roles.contains_key(&real) { roles.put(&real, e.at("role").clone()); changed = true; }
         if !read_files.insert(file.clone()) { return; }
         changed |= token_tree::count(e.s("kind"), &file, e.s("session"), &mut files);
     };
@@ -54,10 +58,23 @@ pub fn counted(t: &Task, role: &str) -> Option<Obj> {
     let mut rest = spent.clone();
     if unresolved.is_empty() { rest.del("owed"); } else { rest.put("owed", unresolved); }
     let summary = token_tree::totals(&files);
+    rest.put("byRole", by_role(&files, &roles));
+    rest.put("roles", roles);
     rest.put("files", files);
     for k in ["total", "metrics", "sessions", "subagents"] { rest.put(k, summary.at(k).clone()); }
     rest.put("partial", summary.b("partial") || !rest.arr("owed").is_empty());
     Some(rest)
+}
+/// What each role has used, from the files it was started for and their subagents. A conversation of no known role
+/// (counted before roles were kept) is `unknown`.
+fn by_role(files: &Obj, roles: &Obj) -> Obj {
+    let role_of = |path: &str| {
+        let mut at = path;
+        for _ in 0..files.len() { let Some(p) = files.get(at).map(|f| f.s("parent")).filter(|p| !p.is_empty() && files.contains_key(*p)) else { break }; at = p; }
+        roles.get(at).and_then(|r| r.as_str()).unwrap_or("unknown").to_string()
+    };
+    let names: std::collections::BTreeSet<String> = files.keys().map(|p| role_of(p)).collect();
+    names.into_iter().map(|r| { let m = token_tree::totals_of(files, |p| role_of(p) == r).at("metrics").clone(); (r, m) }).collect()
 }
 /// Count a role's conversation onto its task independently of limits. Missing or unsupported sessions remain owed.
 pub fn count(id: &str, role: &str, wait_ms: i64) -> Option<Task> {

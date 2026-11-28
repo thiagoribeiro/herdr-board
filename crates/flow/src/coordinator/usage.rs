@@ -2,6 +2,13 @@
 use super::{co::Co, state::{get, change, home}};
 use crate::agents::{adapter, token_tree};
 use crate::json::*;
+/// The Coordinator's tokens since its total was last kept, in the journal (journal/observe.rs): read under its state's
+/// lock, so a growth two processes read is written once.
+fn journal_usage(co: &Co, was: &Value, now: &Value, model: &Value) {
+    use crate::journal::observe::{count, grown, KEYS};
+    let Some(u) = grown(count(now, &KEYS), count(was, &KEYS)) else { return };
+    crate::journal::write(&[crate::journal::event("usage.observed", None, json!({ "role": "coordinator", "usage": u, "model": model, "repo": co.repo() }))]);
+}
 pub fn count(co: &Co) -> Value {
     let Some(c) = get(co) else { return Value::Null };
     let kind = c.at("run").s("kind");
@@ -46,6 +53,7 @@ pub fn count(co: &Co) -> Value {
             let summary = token_tree::totals(c.o("usageFiles").unwrap());
             c.put("usageCoverage", json!({ "partial": summary.at("partial"), "sessions": summary.at("sessions"), "subagents": summary.at("subagents") }));
             let total = summary.at("metrics").clone();
+            journal_usage(co, c.at("usage"), &total, c.at("observedModel"));
             c.put("usage", total.clone());
             let base = c.at("usageBase").clone();
             let mut delta = json!({});

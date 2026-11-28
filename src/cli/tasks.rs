@@ -82,6 +82,7 @@ pub fn command(cmd: &str, a: &Args) -> Res<(Value, String)> {
             (shown_of(t.s("id")), format!("{}: added{routed}{}{on}{}{dropped}", t.s("id"), if crate::chat_only::is_chat(&t) { " as chat only" } else if is_research(&t) { " as research only" } else { "" }, title_note(&rest(1))))
         }
         "status" | "summary" | "usage" => super::economy::command(cmd, a)?,
+        "metrics" => crate::journal::metrics::command(&flag("since").unwrap_or_default(), &flag("repo").unwrap_or_default(), &flag("task").unwrap_or_default(), flags.b("delete"))?,
         "evaluate" => super::evaluate::command(a)?,
         "budget" => super::budget::command(a)?,
         "batch" => super::batch::command(a)?,
