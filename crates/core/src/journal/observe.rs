@@ -4,20 +4,17 @@
 //! (limits/spent.rs, digest/run.rs): a counter read twice adds nothing, one that began again adds only its new part.
 use super::event;
 use crate::json::*;
-use std::hash::{DefaultHasher, Hash, Hasher};
 
 pub const KEYS: [&str; 5] = ["input", "cacheWrite", "cacheRead", "output", "requests"];
 const DIGEST: [&str; 5] = ["input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens", "output_tokens", "calls"];
 type Count = [f64; 5];
 
 /// What a task was before a change, as much of it as its events are read from.
-pub struct Mark { pub stage: String, reviews: usize, approved: bool, merged: bool, files: Vec<(u64, Count)>, digest: Count }
-fn hash(k: &str) -> u64 { let mut h = DefaultHasher::new(); k.hash(&mut h); h.finish() }
+pub struct Mark { pub stage: String, reviews: usize, approved: bool, merged: bool, spent: Count, digest: Count }
 pub fn count(v: &Value, keys: &[&str; 5]) -> Count { keys.map(|k| v.f(k)) }
-fn files(t: &Obj) -> impl Iterator<Item = (&String, &Value)> { t.at("spent").o("files").into_iter().flatten() }
 pub fn mark(t: &Obj) -> Mark {
     Mark { stage: t.t("stage"), reviews: t.arr("reviews").len(), approved: t.at("mergeIntent").is_object(), merged: t.b("mergedAt"),
-        files: files(t).map(|(k, f)| (hash(k), count(f.at("metrics"), &KEYS))).collect(), digest: count(t.at("digestUsage"), &DIGEST) }
+        spent: count(t.at("spent").at("metrics"), &KEYS), digest: count(t.at("digestUsage"), &DIGEST) }
 }
 /// The tokens used since `was`, by kind; None when nothing grew.
 pub fn grown(now: Count, was: Count) -> Option<Value> {
@@ -57,10 +54,9 @@ pub fn changes(was: &Mark, t: &Obj) -> Vec<Value> {
     }
     if !was.approved && t.at("mergeIntent").is_object() { out.push(event("human.approved", Some(t), json!({ "role": if t.at("mergeIntent").b("auto") { "board" } else { "human" } }))); }
     if !was.merged && t.b("mergedAt") { out.push(event("task.merged", Some(t), json!({}))); }
-    for (k, f) in files(t) {
-        let h = hash(k);
-        let before = was.files.iter().find(|(x, _)| *x == h).map(|(_, c)| *c).unwrap_or_default();
-        if let Some(u) = grown(count(f.at("metrics"), &KEYS), before) { out.push(used(t, f.s("role"), f.s("model"), u)); }
+    if let Some(u) = grown(count(t.at("spent").at("metrics"), &KEYS), was.spent) {
+        let role = t.at("spent").s("lastRole");
+        out.push(used(t, role, if role == "worker" { t.s("model") } else { "" }, u));
     }
     if let Some(u) = grown(count(t.at("digestUsage"), &DIGEST), was.digest) { out.push(used(t, "summarizer", "", u)); }
     out

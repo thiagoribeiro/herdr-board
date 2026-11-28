@@ -33,7 +33,7 @@ One JSON line per event in `journal/events.jsonl` in the data folder: `schemaVer
 `human.approved`, `task.merged`, `usage.observed`, `watcher.called`.
 
 - Events are read off each change to a task, under the task's own lock, so one is written once whichever process made
-  the change. Tokens are the growth of the counters the board already keeps (`limit.tokens`'s), so a counter read twice
+  the change. Tokens are the growth of the totals the board already keeps (`limit.tokens`'s), so a counter read twice
   adds nothing.
 - Every writer takes one lock and appends whole lines; a line a crash left half-written is ended first and skipped by the
   reader, which says how many lines it could not read.
