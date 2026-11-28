@@ -46,11 +46,12 @@ pub fn fail(g: &mut Guard, failure: Obj, how: FailHow) -> Res<Task> {
 }
 /// Mark the task as failed and waiting for the board to tell the agent to carry on by itself (`waiting`, store/retries.rs:
 /// who, reason, error, until, tries, keepIntent), the failure saved beside it so that anything that moves the task on ends the wait.
-pub fn wait_agent(g: &mut Guard, failure: &Obj, msg: &str, keep_intent: bool, mut waiting: Value) -> Res<Task> {
+pub fn wait_agent(g: &mut Guard, mut failure: Obj, msg: &str, keep_intent: bool, mut waiting: Value) -> Res<Task> {
+    failure.put("auth", false); failure.put("agentCanFix", true); // the board's own to carry on: no login, nothing of yours
     let t = g.set(|t| {
         t.put("stage", "failed"); t.put("msg", msg);
         if !keep_intent { t.put("mergeIntent", Value::Null); }
-        for (k, v) in failure_patch(failure) { t.insert(k, v); }
+        for (k, v) in failure_patch(&failure) { t.insert(k, v); }
         waiting["who"] = json!("agent"); waiting["keepIntent"] = json!(keep_intent); waiting["for"] = t.at("failure").at("at").clone();
         t.put("waiting", waiting.clone());
     })?;

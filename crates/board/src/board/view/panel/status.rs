@@ -11,7 +11,7 @@ use crate::shown::review_words::{review_note, round_words};
 use crate::shown::states::{failed_review, reviewer_word, reviewing, standing};
 use crate::shown::words::{age, bar, clean, merged, pr_number, pr_color};
 use crate::status_words::{needs, review_tally};
-use crate::store::retries::waiting_of;
+use crate::store::retries::{for_allowance, waiting_of};
 
 /// The facts under Status, in the order they are drawn.
 pub const ORDER: [&str; 12] = ["head", "state", "after", "progress", "now", "time", "tokens", "who", "over", "made", "change", "next"];
@@ -97,7 +97,7 @@ pub fn status(k: &mut Kit, c: &Ctx, r: &Obj) -> (usize, Top, usize, String) {
     if let Some(f) = failure.as_ref().filter(|_| waiting_of(r).map(|w| w.s("who") == "agent").unwrap_or(false)) {
         told = f.t("detail");
         let w = waiting_of(r).unwrap();
-        let (heading, first) = if w.s("reason") == "allowance" { ("Out of allowance", note.clone()) } else { ("Cut off", format!("Trying again by itself. {note}")) };
+        let (heading, first) = if for_allowance(w) { ("Out of allowance", note.clone()) } else { ("Cut off", format!("Trying again by itself. {note}")) };
         k.alert(ink, heading, &format!("{first}. A reply, {} or {} tells the agent to continue right away.", key_name("sendBack"), key_name("yes")), &[("Cut off by", if w.b("error") { w.t("error") } else { f.t("detail") })]);
     } else if let Some(f) = &failure {
         told = f.t("detail");

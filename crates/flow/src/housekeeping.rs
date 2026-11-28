@@ -15,7 +15,7 @@ use crate::flow::{send::resume_cut, spaces::{sweep_closing, sweep_repo_spaces}, 
 use crate::herdr::{cli::{same_socket, socket_exists}, Herdr};
 use crate::json::*;
 use crate::runner::{inline, runner_alive, spawn_claimed, spawn_runner, start_reaped, user_env, detach, JOBS};
-use crate::store::{files::{bin, data_dir, has_tasks, RUNNER_STAGES}, marks::due, old_suggestions::save_old_suggestions, repos::folder_of, retries::waiting_of, settings::lookup::setting, tasks::{get, list, ListOpts, Task}};
+use crate::store::{files::{bin, data_dir, has_tasks, RUNNER_STAGES}, marks::due, old_suggestions::save_old_suggestions, repos::folder_of, retries::{for_allowance, resumed_from_allowance, waiting_of}, settings::lookup::setting, tasks::{get, list, ListOpts, Task}};
 use crate::sync::{fetch_main, known_target, main_branch, resyncable, tree_of, via_remote};
 use std::collections::HashMap;
 
@@ -72,10 +72,10 @@ fn pass(socket: &str, force: Force) {
         line_pass(&tasks);
         // An agent whose turn a passing provider error cut off, or whose allowance ran out, is told to carry on once its
         // wait is over; allowance waits end together at the reset, so one task is resumed at a time (until its turn ends).
-        let mut busy = every.iter().any(|t| t.s("stage") == "working" && t.at("expectedWake").s("reason") == "allowance");
+        let mut busy = every.iter().any(resumed_from_allowance);
         for t in &every {
             let Some(w) = waiting_of(t).filter(|w| w.s("who") == "agent" && same_socket(t.at("link").s("socket"), socket) && now() >= w.i("until") && !runner_alive(t)) else { continue };
-            let allowance = w.s("reason") == "allowance";
+            let allowance = for_allowance(w);
             if !(allowance && busy) && resume_cut(t.s("id")) { busy |= allowance; }
         }
     }

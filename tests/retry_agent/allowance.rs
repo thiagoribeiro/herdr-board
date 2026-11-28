@@ -93,3 +93,21 @@ fn tasks_paused_for_the_same_reset_are_resumed_one_at_a_time() {
     assert_eq!(sent(&w, other).len(), 2);
     assert_eq!(settle(other).s("stage"), "approval");
 }
+
+#[test]
+fn tasks_whose_programs_exited_while_paused_are_still_started_again_one_at_a_time_with_the_resumed_notice() {
+    let w = cut_world("30", json!({ "worker.concurrency": 2 }));
+    sw::clock::set(Some(local(11, 27, 20, 0)));
+    w.script(json!({ "worker": [{ "ends": LIMIT, "exit": true }, { "ends": LIMIT, "exit": true }] }));
+    let (a, b) = (w.add("First"), w.add("Second"));
+    delegate(&a); delegate(&b);
+    settle(&a); settle(&b);
+    assert!(waiting_of(&task(&a)).is_some() && waiting_of(&task(&b)).is_some());
+    sw::clock::set(Some(local(11, 28, 3, 3)));
+    keep(&w);
+    keep(&w); // the one started again has not ended its turn: the other still waits, and the first one's notice is sent
+    let resumed: Vec<&String> = [&a, &b].into_iter().filter(|id| !task(id).b("waiting")).collect();
+    assert_eq!(resumed.len(), 1, "one of them only");
+    let t = task(resumed[0]);
+    assert_eq!((t.s("stage"), t.at("cutRetry").s("reason"), t.at("notice").s("event")), ("working", "allowance", "resumed"));
+}

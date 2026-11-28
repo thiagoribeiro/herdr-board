@@ -55,7 +55,8 @@ It waits, as the retry does above, but until the reset plus two minutes.
 - The row stays under `working` and says `Waiting for allowance · resumes 03:02` (with the date when it is more than a day
   away). It does not count as needing you; the task panel says `Out of allowance`.
 - At that time the housekeeping pass (the board, or the keeper after a restart: the wait is saved on the task) tells the agent
-  to carry on, with the same words as the retry. **One task at a time**: the next one is resumed once the first one's turn
+  to carry on, with the same words as the retry; a program that exited meanwhile is started again in the same
+  conversation, with those words. **One task at a time**: the next one is resumed once the first one's turn
   has ended. A reply, `Ctrl+R` or `Ctrl+L` does it right away.
 - A short notice (`board.notify`) says `waiting for allowance` when it pauses and `resumed` when it resumes.
 - The time is read as this machine's own: a zone in parentheses is not read. A reset that is already past, or words

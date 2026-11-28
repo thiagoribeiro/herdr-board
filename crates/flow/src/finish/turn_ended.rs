@@ -23,7 +23,7 @@ use crate::store::files::{dir_of, marker, marker_alive};
 use crate::store::handovers::{allowance_back, fresh_list, when, why_of};
 use crate::store::marks::{count_mark, pending_events};
 use crate::store::repos::cwd_of;
-use crate::store::retries::{gave_up, retry_waits};
+use crate::store::retries::{gave_up, retry_waits, ALLOWANCE};
 use crate::store::tasks::{get, one_line, update_wait, Change, Task};
 use crate::submit::pending_sent;
 use std::path::Path;
@@ -195,9 +195,8 @@ fn finish_steps(id: &str, g: &mut Guard, mut t: Task, ev: Option<Value>, force: 
         let keep_intent = (wake.b("keepIntent") || t.at("cutRetry").b("keepIntent")) && t.b("mergeIntent");
         if x.passing && tries < waits_ms.len() as i64 {
             if let Some((limit, used)) = tokens_over(id, "agent") { stop_at(id, "tokens", &limit, used, StopHow::default()); return Ok(()); }
-            let mut f = failure("agent", "Agent cut off", &format!("{why}\n\nThe {}. That passes by itself: the board tells the agent to carry on, up to {} times with growing waits.", gave_up("agent", &x.reason, 1), waits_ms.len()), &format!("Nothing: the board tells the agent to continue by itself. Reply or press {} to do it now.", key_name("sendBack")));
-            f.put("auth", false); f.put("agentCanFix", true);
-            wait_agent(g, &f, &format!("Agent stopped: {}", one_line(&why, 200)), keep_intent, json!({ "reason": x.reason, "error": one_line(&why, 400), "until": now() + waits_ms[tries as usize], "tries": tries + 1 }))?;
+            let f = failure("agent", "Agent cut off", &format!("{why}\n\nThe {}. That passes by itself: the board tells the agent to carry on, up to {} times with growing waits.", gave_up("agent", &x.reason, 1), waits_ms.len()), &format!("Nothing: the board tells the agent to continue by itself. Reply or press {} to do it now.", key_name("sendBack")));
+            wait_agent(g, f, &format!("Agent stopped: {}", one_line(&why, 200)), keep_intent, json!({ "reason": x.reason, "error": one_line(&why, 400), "until": now() + waits_ms[tries as usize], "tries": tries + 1 }))?;
             return Ok(());
         }
         // Its model was refused: the program again on its own default model, once (finish/model_refused.rs).
@@ -211,9 +210,8 @@ fn finish_steps(id: &str, g: &mut Guard, mut t: Task, ev: Option<Value>, force: 
         // Out of allowance until a time that is ahead: nobody can take over, so it waits for the allowance, then carries on.
         if let Some(back) = allowance_back(&why, now()).filter(|_| !x.passing && !x.auth) {
             let until = back + ALLOWANCE_SLACK;
-            let mut f = failure("agent", "Out of allowance", &format!("{why}\n\nThe board tells the agent to continue by itself at {}.", when(until, now())), &format!("Nothing: it resumes by itself. Reply or press {} to do it now.", key_name("sendBack")));
-            f.put("auth", false); f.put("agentCanFix", true);
-            wait_agent(g, &f, "Waiting for allowance", keep_intent, json!({ "reason": "allowance", "error": one_line(&why, 400), "until": until, "tries": 0 }))?;
+            let f = failure("agent", "Out of allowance", &format!("{why}\n\nThe board tells the agent to continue by itself at {}.", when(until, now())), &format!("Nothing: it resumes by itself. Reply or press {} to do it now.", key_name("sendBack")));
+            wait_agent(g, f, "Waiting for allowance", keep_intent, json!({ "reason": ALLOWANCE, "error": one_line(&why, 400), "until": until, "tries": 0 }))?;
             return Ok(());
         }
         if x.passing {
