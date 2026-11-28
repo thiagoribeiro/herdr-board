@@ -15,7 +15,7 @@ use crate::flow::{send::resume_cut, spaces::{sweep_closing, sweep_repo_spaces}, 
 use crate::herdr::{cli::{same_socket, socket_exists}, Herdr};
 use crate::json::*;
 use crate::runner::{inline, runner_alive, spawn_claimed, spawn_runner, start_reaped, user_env, detach, JOBS};
-use crate::store::{files::{bin, data_dir, has_tasks, RUNNER_STAGES}, marks::due, old_suggestions::save_old_suggestions, repos::folder_of, retries::waiting_of, settings::lookup::setting, tasks::{get, list, ListOpts, Task}};
+use crate::store::{files::{bin, data_dir, has_tasks, RUNNER_STAGES}, marks::due, old_suggestions::save_old_suggestions, repos::folder_of, retries::{for_allowance, resumed_from_allowance, waiting_of}, settings::lookup::setting, tasks::{get, list, ListOpts, Task}};
 use crate::sync::{fetch_main, known_target, main_branch, resyncable, tree_of, via_remote};
 use std::collections::HashMap;
 
@@ -70,9 +70,13 @@ fn pass(socket: &str, force: Force) {
         auto_merge_pass(&tasks, socket);
         // Tasks that wait their turn to merge: the next one starts when the one before it is through.
         line_pass(&tasks);
-        // An agent whose turn a passing provider error cut off is told to carry on once its wait is over.
+        // An agent whose turn a passing provider error cut off, or whose allowance ran out, is told to carry on once its
+        // wait is over; allowance waits end together at the reset, so one task is resumed at a time (until its turn ends).
+        let mut busy = every.iter().any(resumed_from_allowance);
         for t in &every {
-            if let Some(w) = waiting_of(t) { if w.s("who") == "agent" && same_socket(t.at("link").s("socket"), socket) && now() >= w.i("until") && !runner_alive(t) { resume_cut(t.s("id")); } }
+            let Some(w) = waiting_of(t).filter(|w| w.s("who") == "agent" && same_socket(t.at("link").s("socket"), socket) && now() >= w.i("until") && !runner_alive(t)) else { continue };
+            let allowance = for_allowance(w);
+            if !(allowance && busy) && resume_cut(t.s("id")) { busy |= allowance; }
         }
     }
     crate::leftovers::sweep::daily(); // what ended tasks left behind, once a day

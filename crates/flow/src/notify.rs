@@ -4,6 +4,7 @@
 use crate::clock::now;
 use crate::json::*;
 use crate::store::attempts::attempts_of;
+use crate::store::retries::{for_allowance, resumed_from_allowance, waiting_of};
 use crate::store::settings::lookup::setting_text;
 use crate::store::tasks::{update, Change};
 
@@ -18,6 +19,8 @@ pub fn event_of(t: &Obj) -> &'static str {
     // Stalled or in conflict (stall.rs), a conflict held as a failure too; main out of reach is only said on its row,
     // the board keeps trying.
     if let Some(x) = crate::stall::stall_of(t, now()).filter(|x| x.event != "unreachable") { return x.event; }
+    if waiting_of(t).is_some_and(for_allowance) { return "waiting for allowance"; }
+    if resumed_from_allowance(t) { return "resumed"; }
     if st == "failed" || st == "nosummary" { return "failed"; }
     if st == "approval" { return "ready to approve"; }
     ""

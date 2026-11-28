@@ -7,7 +7,7 @@ use super::hand_over::hand_over;
 use super::model_refused;
 use super::pipeline::pipeline;
 use super::review::close_reviewer;
-use super::shared::{fail, failure, last_lines, ms, FailHow};
+use super::shared::{fail, failure, last_lines, ms, wait_agent, FailHow};
 use super::waiting::{stay, waits};
 use crate::agents::{adapter, helpers::still_at_work, installed, kinds::kind, read_turn::Turn};
 use crate::board::keys::key_name;
@@ -18,12 +18,12 @@ use crate::herdr::api::read_screen;
 use crate::json::*;
 use crate::limits::reached::{stop_at, tokens_over, StopHow};
 use crate::runner::{is_aborted, release, Guard};
-use crate::store::failures::{failure_patch, is_auth_failure};
+use crate::store::failures::is_auth_failure;
 use crate::store::files::{dir_of, marker, marker_alive};
-use crate::store::handovers::why_of;
+use crate::store::handovers::{allowance_back, when, why_of};
 use crate::store::marks::{count_mark, pending_events};
 use crate::store::repos::cwd_of;
-use crate::store::retries::{gave_up, retry_waits};
+use crate::store::retries::{gave_up, retry_waits, ALLOWANCE};
 use crate::store::tasks::{get, one_line, update_wait, Change, Task};
 use crate::submit::pending_sent;
 use std::path::Path;
@@ -36,6 +36,8 @@ pub fn finish_job(id: &str, force: bool) {
         if !release(id, true) { return; }
     }
 }
+/// How long after the moment a provider says the allowance comes back the board waits, so the first try is not early.
+const ALLOWANCE_SLACK: i64 = 120000;
 const IGNORES: [&str; 6] = ["todo", "progress", "done", "queued", "starting", "setup"];
 fn newer(turn: Option<&Turn>, t: &Task) -> bool { turn.map(|x| x.pos > t.at("handled").i("pos")).unwrap_or(false) }
 /// What the status hook does when the human's turn ended without it seeing the start (hook.rs); typing after a login
@@ -165,7 +167,8 @@ fn finish_steps(id: &str, g: &mut Guard, mut t: Task, ev: Option<Value>, force: 
         "msg": turn.as_ref().map(|x| json!(x.id)).unwrap_or_else(|| t.at("handled").at("msg").clone()), "pos": turn.as_ref().map(|x| json!(x.pos)).unwrap_or_else(|| if t.at("handled").has("pos") { t.at("handled").at("pos").clone() } else { json!(0) }) });
     let ev_session = ev.as_ref().map(|e| e.t("session")).unwrap_or_default();
     let keep = |t: &mut Task| {
-        t.put("handled", handled.clone()); t.put("turnOpen", false); t.put("turnBy", Value::Null);
+        // the turn ended, however: a cut-off retry it carried is over (its tries were read from `t`, the task before this)
+        t.put("handled", handled.clone()); t.put("turnOpen", false); t.put("turnBy", Value::Null); t.put("cutRetry", Value::Null);
         flow::live::see_terminal(t, &text(&term));
         if let Some(x) = &turn {
             if !x.said.is_empty() { t.put("said", x.said.clone()); }
@@ -182,19 +185,11 @@ fn finish_steps(id: &str, g: &mut Guard, mut t: Task, ev: Option<Value>, force: 
         // growing waits, before it gives up. A turn that was itself such a retry counts on from the one before.
         let tries = if wake.s("reason") == "retry" && wake.b("tries") { wake.i("tries") } else { t.at("cutRetry").i("tries") };
         let waits_ms = retry_waits();
+        let keep_intent = (wake.b("keepIntent") || t.at("cutRetry").b("keepIntent")) && t.b("mergeIntent");
         if x.passing && tries < waits_ms.len() as i64 {
             if let Some((limit, used)) = tokens_over(id, "agent") { stop_at(id, "tokens", &limit, used, StopHow::default()); return Ok(()); }
-            let keep_intent = (wake.b("keepIntent") || t.at("cutRetry").b("keepIntent")) && t.b("mergeIntent");
-            let mut f = failure("agent", "Agent cut off", &format!("{why}\n\nThe {}. That passes by itself: the board tells the agent to carry on, up to {} times with growing waits.", gave_up("agent", &x.reason, 1), waits_ms.len()), &format!("Nothing: the board tells the agent to continue by itself. Reply or press {} to do it now.", key_name("sendBack")));
-            f.put("auth", false); f.put("agentCanFix", true);
-            let w = g.set(|t| {
-                t.put("stage", "failed"); t.put("msg", format!("Agent stopped: {}", one_line(&why, 200)));
-                if !keep_intent { t.put("mergeIntent", Value::Null); }
-                for (k, v) in failure_patch(&f) { t.insert(k, v); }
-                let at = t.at("failure").at("at").clone();
-                t.put("waiting", json!({ "who": "agent", "reason": x.reason, "error": one_line(&why, 400), "until": now() + waits_ms[tries as usize], "tries": tries + 1, "keepIntent": keep_intent, "for": at }));
-            })?;
-            flow::sidebar::tell_sidebar(&w);
+            let f = failure("agent", "Agent cut off", &format!("{why}\n\nThe {}. That passes by itself: the board tells the agent to carry on, up to {} times with growing waits.", gave_up("agent", &x.reason, 1), waits_ms.len()), &format!("Nothing: the board tells the agent to continue by itself. Reply or press {} to do it now.", key_name("sendBack")));
+            wait_agent(g, f, &format!("Agent stopped: {}", one_line(&why, 200)), keep_intent, json!({ "reason": x.reason, "error": one_line(&why, 400), "until": now() + waits_ms[tries as usize], "tries": tries + 1 }))?;
             return Ok(());
         }
         // Its model was refused: the program again on its own default model, once (finish/model_refused.rs).
@@ -205,6 +200,13 @@ fn finish_steps(id: &str, g: &mut Guard, mut t: Task, ev: Option<Value>, force: 
         let hw = if let Some(r) = &refused { r.plain.clone() } else if !x.error.is_empty() { why_of(&why, x.auth, x.passing, &x.reason, tries + 1, now()) } else if x.stop == "length" { "it ran out of room (context or output limit)".into() } else { "its model refused to continue".into() };
         if if outage { super::hand_over::unavailable(id, g, &hw)? } else { hand_over(id, g, &hw, "")? } { return Ok(()); }
         if let Some(r) = &refused { return model_refused::fail_refused(g, &t, r, &why); }
+        // Out of allowance until a time that is ahead: nobody can take over, so it waits for the allowance, then carries on.
+        if let Some(back) = allowance_back(&why, now()).filter(|_| !x.passing && !x.auth) {
+            let until = back + ALLOWANCE_SLACK;
+            let f = failure("agent", "Out of allowance", &format!("{why}\n\nThe board tells the agent to continue by itself at {}.", when(until, now())), &format!("Nothing: it resumes by itself. Reply or press {} to do it now.", key_name("sendBack")));
+            wait_agent(g, f, "Waiting for allowance", keep_intent, json!({ "reason": ALLOWANCE, "error": one_line(&why, 400), "until": until, "tries": 0 }))?;
+            return Ok(());
+        }
         if x.passing {
             let gu = format!("{}. ", gave_up("agent", &x.reason, tries + 1));
             let mut f = failure("agent", "Agent stopped", &format!("{}The board told it to carry on each time and has stopped trying.\n\nIts error:\n{why}", crate::text::capital(&gu)), &format!("Wait for the provider to recover (or choose another model), then reply or press {} to tell the agent to continue.", key_name("sendBack")));
@@ -238,7 +240,6 @@ fn finish_steps(id: &str, g: &mut Guard, mut t: Task, ev: Option<Value>, force: 
         g.set(|t| { keep(t); t.put("stage", "nosummary"); t.put("expectedWake", Value::Null); let m = one_line(&last_lines(&screen, 2), 2048); t.put("msg", if asked { super::ask_note::AGAIN.into() } else if m.is_empty() { "Stopped without a summary".into() } else { m }); t.put("screen", screen.clone()); })?;
         return Ok(());
     }
-    if t.b("cutRetry") { g.set(|t| t.put("cutRetry", Value::Null))?; } // the turn ended by itself: a later cut-off counts again
     let said = if finished { turn.as_ref().map(|x| x.said.clone()).unwrap_or_default() } else if let Some(n) = &fresh_note { n.1.clone() } else { t.t("said") };
     if let Some(n) = &fresh_note { let _ = std::fs::write(dir_of(id).join("closing.md"), format!("{}\n", n.1)); }
     let agent_session = a.as_ref().map(|a| a.at("agent_session").t("value")).unwrap_or_default();

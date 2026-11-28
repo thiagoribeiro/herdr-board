@@ -38,6 +38,7 @@ fn the_wait_grows_a_few_times_says_why_and_when_and_holds_only_where_it_was_set(
     assert_eq!(wait_line(&json!({ "who": "reviewer", "reason": "model is at capacity", "until": now + 120000 }), now), "Reviewer's model is at capacity, trying again in 2m");
     assert_eq!(wait_line(&json!({ "who": "agent", "reason": "connection dropped", "until": now + 20000 }), now), "Agent's connection dropped, trying again in 20s");
     assert_eq!(wait_line(&json!({ "who": "agent", "reason": "connection dropped", "until": now - 5 }), now), "Agent's connection dropped, trying again now");
+    assert!(wait_line(&json!({ "who": "agent", "reason": "allowance", "until": now + 3600000 }), now).starts_with("Waiting for allowance · resumes ")); // the time itself: tests/retry_agent/allowance.rs
     assert_eq!(gave_up("reviewer", "model is at capacity", 5), "the reviewer's model is at capacity, still after 5 tries over 15m");
     let rv = json!({ "who": "reviewer", "reason": "model is at capacity", "until": sw::clock::now() + 120000 });
     let t = |v: Value| obj(v);

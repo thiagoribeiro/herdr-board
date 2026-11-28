@@ -11,7 +11,7 @@ use crate::json::*;
 use crate::research::is_research;
 use crate::store::files::{board_env, data_dir, marker_alive, bin};
 use crate::store::inbox::queue_text;
-use crate::store::retries::waiting_of;
+use crate::store::retries::{for_allowance, waiting_of, ALLOWANCE};
 use crate::store::tasks::{get, one_line, update_wait, Change, Task};
 use crate::submit::{hand, note_sent};
 use crate::util::shq;
@@ -78,7 +78,7 @@ pub fn send_own(id: &str, text: &str, reason: &str, keep_intent: bool, patch: Ob
     let w2 = wake.clone();
     let t = update_wait(id, 10000, move |t| {
         for (k, v) in patch { t.insert(k, v); }
-        if w2.s("reason") != "retry" { t.del("chat"); } // the board's own turn is no chat of yours (flow/chat.rs)
+        if !own_retry(w2.s("reason")) { t.del("chat"); } // the board's own turn is no chat of yours (flow/chat.rs)
         t.put("waiting", Value::Null); t.put("expectedWake", w2.clone()); t.put("armedAt", w2.at("at").clone()); t.put("stage", "working"); t.put("turnOpen", false); t.put("msg", ""); t.put("watch", Value::Null);
         let app = if t.b("agent") { t.at("agent").clone() } else { t.at("app").clone() };
         t.put("app", app);
@@ -87,6 +87,8 @@ pub fn send_own(id: &str, text: &str, reason: &str, keep_intent: bool, patch: Ob
     tell_sidebar(&t);
     deliver(&t, &with_tail(&t, text), Some(wake), false)
 }
+/// A turn the board sent after a wait of its own (a passing provider error, an allowance that ran out): not a chat of yours.
+fn own_retry(reason: &str) -> bool { reason == "retry" || reason == ALLOWANCE }
 /// The wait after a working agent's turn was cut off by a passing provider error is over: it is told to carry on, as
 /// the plugin's own turn. Called by the housekeeping pass. An agent that has exited meanwhile is started again first.
 pub fn resume_cut(id: &str) -> bool {
@@ -105,22 +107,24 @@ pub fn resume_cut(id: &str) -> bool {
         Ok(Change::Write)
     });
     let (Ok(_), Some(w)) = (r, w) else { return false };
+    let reason = if for_allowance(&w) { ALLOWANCE } else { "retry" };
     let words = format!("Your last turn was cut off by an error at the model's provider, not by anything you did: {}\n\nContinue the task where you left off.", one_line(&w.t("error"), 300));
     if a.is_none() {
         // The program exited with the error: it is started again in the same conversation, with the words waiting.
         let ok = queue_text(id, &with_tail(&seen, &words), Obj::new()).is_ok() && update_wait(id, 10000, |t| {
             t.put("failure", Value::Null); t.put("stage", "working"); t.put("msg", ""); t.put("watch", Value::Null); t.put("armedAt", now()); t.put("expectedWake", Value::Null);
-            t.put("turnOpen", true); t.put("turnBy", "reply"); t.put("cutRetry", json!({ "tries": w.at("tries"), "keepIntent": w.b("keepIntent") }));
+            t.put("workAt", now()); // a new run, as send_own's wake makes one: limit.time does not count the wait
+            t.put("turnOpen", true); t.put("turnBy", "reply"); t.put("cutRetry", json!({ "tries": w.at("tries"), "keepIntent": w.b("keepIntent"), "reason": reason }));
             Ok(Change::Write)
         }).is_ok();
         if ok { crate::runner::spawn_runner("restart", id, &[]); }
         return ok;
     }
-    match send_own(id, &words, "retry", w.b("keepIntent"), obj(json!({ "failure": null })), w.i("tries")) {
+    match send_own(id, &words, reason, w.b("keepIntent"), obj(json!({ "failure": null })), w.i("tries")) {
         Ok(_) => true,
         Err(_) => {
             // Nothing reached the agent: the task is as it was, and the next pass tries again.
-            if let Some(b) = before { let _ = update_wait(id, 10000, move |t| { if t.at("expectedWake").s("reason") != "retry" || t.s("stage") != "working" { return Ok(Change::Keep); } for (k, v) in b { t.insert(k, v); } Ok(Change::Write) }); }
+            if let Some(b) = before { let _ = update_wait(id, 10000, move |t| { if !own_retry(t.at("expectedWake").s("reason")) || t.s("stage") != "working" { return Ok(Change::Keep); } for (k, v) in b { t.insert(k, v); } Ok(Change::Write) }); }
             false
         }
     }
