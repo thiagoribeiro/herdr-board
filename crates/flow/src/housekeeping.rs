@@ -70,9 +70,13 @@ fn pass(socket: &str, force: Force) {
         auto_merge_pass(&tasks, socket);
         // Tasks that wait their turn to merge: the next one starts when the one before it is through.
         line_pass(&tasks);
-        // An agent whose turn a passing provider error cut off is told to carry on once its wait is over.
+        // An agent whose turn a passing provider error cut off, or whose allowance ran out, is told to carry on once its
+        // wait is over; allowance waits end together at the reset, so one task is resumed at a time (until its turn ends).
+        let mut busy = every.iter().any(|t| t.s("stage") == "working" && t.at("expectedWake").s("reason") == "allowance");
         for t in &every {
-            if let Some(w) = waiting_of(t) { if w.s("who") == "agent" && same_socket(t.at("link").s("socket"), socket) && now() >= w.i("until") && !runner_alive(t) { resume_cut(t.s("id")); } }
+            let Some(w) = waiting_of(t).filter(|w| w.s("who") == "agent" && same_socket(t.at("link").s("socket"), socket) && now() >= w.i("until") && !runner_alive(t)) else { continue };
+            let allowance = w.s("reason") == "allowance";
+            if !(allowance && busy) && resume_cut(t.s("id")) { busy |= allowance; }
         }
     }
     crate::leftovers::sweep::daily(); // what ended tasks left behind, once a day

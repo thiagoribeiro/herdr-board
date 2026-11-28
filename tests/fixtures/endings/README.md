@@ -13,6 +13,7 @@ signatures, request ids and folder names taken out:
 Not recorded, because none could be found or provoked: the files named `-made` are written by hand in the shape of
 a recorded one. `claude-overloaded-made` and `claude-rate-limit-made` have the recorded Claude entry's shape with
 the API's documented 529 and 429 texts; the two `-finished-made` files are an ordinary finished turn.
+- `claude-weekly-limit-made` (tests/retry_agent/allowance.rs): `claude-usage-limit-made` with the weekly limit's words, a date and a zone in them.
 - `claude-review-60k-made`, `claude-review-60k-again-made`, `claude-review-1510-made` (tests/limits_review.rs): a reviewer's
   finished turn that used that many tokens.
 - `codex-helper-running-made`, `claude-helper-running-made`, `claude-helper-back-made` (tests/helpers.rs): a turn that

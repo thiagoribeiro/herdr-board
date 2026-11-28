@@ -42,21 +42,36 @@ an approved merge survive it.
 
 ## Errors that waiting cannot fix
 
-Never retried, and sent to you at once: a login, a model that does not exist or is not offered, a usage limit, a request
-the provider refuses, and any error the board does not recognise. A reviewer that hits one fails the review with "the
+Never retried, and sent to you at once: a login, a model that does not exist or is not offered, a usage limit with no
+reset time to wait for (see below), a request the provider refuses, and any error the board does not recognise. A reviewer that hits one fails the review with "the
 reviewer stopped:" and the error; that, too, is not on the list of reviews.
+
+## A usage limit with a reset time
+
+When the working agent is out of allowance and says when it comes back (`resets Nov 28, 3am (America/Sao_Paulo)`,
+`resets Monday 9am`, `resets 5pm`, `try again in 2 hours`) and no `worker.fallback` can take over, the task does not fail.
+It waits, as the retry does above, but until the reset plus two minutes.
+
+- The row stays under `working` and says `Waiting for allowance · resumes 03:02` (with the date when it is more than a day
+  away). It does not count as needing you; the task panel says `Out of allowance`.
+- At that time the housekeeping pass (the board, or the keeper after a restart: the wait is saved on the task) tells the agent
+  to carry on, with the same words as the retry. **One task at a time**: the next one is resumed once the first one's turn
+  has ended. A reply, `Ctrl+R` or `Ctrl+L` does it right away.
+- A short notice (`board.notify`) says `waiting for allowance` when it pauses and `resumed` when it resumes.
+- The time is read as this machine's own: a zone in parentheses is not read. A reset that is already past, or words
+  with no reset time, go to you as before. If the resumed turn is out of allowance again, it waits again.
 
 ## With a fallback agent
 
 With `worker.fallback` or `reviewer.fallback` set, another agent takes over where the board would otherwise give up or go
 to you: after the last try, for an error that passes; at once, for one that waiting cannot fix. So the order is: **the
-tries first, then the fallback, then you** ([the fallback agent](fallback.md)).
+tries first, then the fallback, then a wait for the reset of an allowance, then you** ([the fallback agent](fallback.md)).
 
 ## Details
 
 The waits are fixed. What was seen in real conversation files is in [checked on Herdr](checked-on-herdr.md).
 
 - `provider_error` in `crates/core/src/agents/provider_error.rs`: which errors pass;
-- `crates/core/src/store/retries.rs`: the wait;
+- `crates/core/src/store/retries.rs`: the wait; `crates/core/src/store/handovers.rs` (`reset_ms`, `allowance_back`): the reset time;
 - `crates/flow/src/finish/turn_ended.rs` and `crates/flow/src/finish/review.rs`: the retries;
-- tests: `tests/retry.rs`, `tests/retry_agent.rs` and `tests/endings.rs`, on recorded endings in `tests/fixtures/endings`.
+- tests: `tests/retry.rs`, `tests/retry_agent.rs`, `tests/retry_agent/allowance.rs` and `tests/endings.rs`, on recorded endings in `tests/fixtures/endings`.

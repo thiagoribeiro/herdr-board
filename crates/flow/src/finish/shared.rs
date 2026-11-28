@@ -44,5 +44,18 @@ pub fn fail(g: &mut Guard, failure: Obj, how: FailHow) -> Res<Task> {
     flow::sidebar::tell_sidebar(&t);
     Ok(t)
 }
+/// Mark the task as failed and waiting for the board to tell the agent to carry on by itself (`waiting`, store/retries.rs:
+/// who, reason, error, until, tries, keepIntent), the failure saved beside it so that anything that moves the task on ends the wait.
+pub fn wait_agent(g: &mut Guard, failure: &Obj, msg: &str, keep_intent: bool, mut waiting: Value) -> Res<Task> {
+    let t = g.set(|t| {
+        t.put("stage", "failed"); t.put("msg", msg);
+        if !keep_intent { t.put("mergeIntent", Value::Null); }
+        for (k, v) in failure_patch(failure) { t.insert(k, v); }
+        waiting["who"] = json!("agent"); waiting["keepIntent"] = json!(keep_intent); waiting["for"] = t.at("failure").at("at").clone();
+        t.put("waiting", waiting.clone());
+    })?;
+    flow::sidebar::tell_sidebar(&t);
+    Ok(t)
+}
 /// A failure from its parts.
 pub fn failure(stage: &str, title: &str, detail: &str, next: &str) -> Obj { obj(json!({ "stage": stage, "title": title, "detail": detail, "next": next })) }

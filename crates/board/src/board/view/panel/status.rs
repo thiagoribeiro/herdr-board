@@ -97,7 +97,8 @@ pub fn status(k: &mut Kit, c: &Ctx, r: &Obj) -> (usize, Top, usize, String) {
     if let Some(f) = failure.as_ref().filter(|_| waiting_of(r).map(|w| w.s("who") == "agent").unwrap_or(false)) {
         told = f.t("detail");
         let w = waiting_of(r).unwrap();
-        k.alert(ink, "Cut off", &format!("Trying again by itself. {note}. A reply, {} or {} tells the agent to continue right away.", key_name("sendBack"), key_name("yes")), &[("Cut off by", if w.b("error") { w.t("error") } else { f.t("detail") })]);
+        let (heading, first) = if w.s("reason") == "allowance" { ("Out of allowance", note.clone()) } else { ("Cut off", format!("Trying again by itself. {note}")) };
+        k.alert(ink, heading, &format!("{first}. A reply, {} or {} tells the agent to continue right away.", key_name("sendBack"), key_name("yes")), &[("Cut off by", if w.b("error") { w.t("error") } else { f.t("detail") })]);
     } else if let Some(f) = &failure {
         told = f.t("detail");
         let heading = if r.s("kind") == "auth" { asks("auth") } else { "Went wrong".into() };

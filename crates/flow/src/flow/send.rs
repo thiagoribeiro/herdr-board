@@ -75,7 +75,7 @@ pub fn send_own(id: &str, text: &str, reason: &str, keep_intent: bool, patch: Ob
     let w2 = wake.clone();
     let t = update_wait(id, 10000, move |t| {
         for (k, v) in patch { t.insert(k, v); }
-        if w2.s("reason") != "retry" { t.del("chat"); } // the board's own turn is no chat of yours (flow/chat.rs)
+        if !own_retry(w2.s("reason")) { t.del("chat"); } // the board's own turn is no chat of yours (flow/chat.rs)
         t.put("waiting", Value::Null); t.put("expectedWake", w2.clone()); t.put("armedAt", w2.at("at").clone()); t.put("stage", "working"); t.put("turnOpen", false); t.put("msg", ""); t.put("watch", Value::Null);
         let app = if t.b("agent") { t.at("agent").clone() } else { t.at("app").clone() };
         t.put("app", app);
@@ -84,6 +84,8 @@ pub fn send_own(id: &str, text: &str, reason: &str, keep_intent: bool, patch: Ob
     tell_sidebar(&t);
     deliver(&t, &with_tail(&t, text), Some(wake), false)
 }
+/// A turn the board sent after a wait of its own (a passing provider error, an allowance that ran out): not a chat of yours.
+fn own_retry(reason: &str) -> bool { reason == "retry" || reason == "allowance" }
 /// The wait after a working agent's turn was cut off by a passing provider error is over: it is told to carry on, as
 /// the plugin's own turn. Called by the housekeeping pass. An agent that has exited meanwhile is started again first.
 pub fn resume_cut(id: &str) -> bool {
@@ -113,11 +115,11 @@ pub fn resume_cut(id: &str) -> bool {
         if ok { crate::runner::spawn_runner("restart", id, &[]); }
         return ok;
     }
-    match send_own(id, &words, "retry", w.b("keepIntent"), obj(json!({ "failure": null })), w.i("tries")) {
+    match send_own(id, &words, if w.s("reason") == "allowance" { "allowance" } else { "retry" }, w.b("keepIntent"), obj(json!({ "failure": null })), w.i("tries")) {
         Ok(_) => true,
         Err(_) => {
             // Nothing reached the agent: the task is as it was, and the next pass tries again.
-            if let Some(b) = before { let _ = update_wait(id, 10000, move |t| { if t.at("expectedWake").s("reason") != "retry" || t.s("stage") != "working" { return Ok(Change::Keep); } for (k, v) in b { t.insert(k, v); } Ok(Change::Write) }); }
+            if let Some(b) = before { let _ = update_wait(id, 10000, move |t| { if !own_retry(t.at("expectedWake").s("reason")) || t.s("stage") != "working" { return Ok(Change::Keep); } for (k, v) in b { t.insert(k, v); } Ok(Change::Write) }); }
             false
         }
     }

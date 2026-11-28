@@ -40,7 +40,8 @@ The working agent **cannot go on** in three cases:
    the entry it escalates to ([catalog and routing](models.md#escalation)).
 
 So for one turn that ends badly, the order is: **the board's own tries (only for an error that passes) → the next agent
-on `worker.fallback` → you.**
+on `worker.fallback` → a wait for the allowance's reset, when the limit names one
+([provider errors](provider-errors.md#a-usage-limit-with-a-reset-time)) → you.**
 
 **Not handed over**, as before: when the agent stops and says it waits for you, when it stops without a summary, when you
 stop it, for a conflict with main or feedback on its pull request, or while a merge you approved is being repaired.

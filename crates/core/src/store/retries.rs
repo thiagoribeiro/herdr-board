@@ -1,5 +1,6 @@
 //! A turn cut off by a passing provider error: the board waits, then tries again by itself
 //! (docs/how-work-gets-done.md). What "passing" means is decided where the agent's conversation is read.
+use super::handovers::when;
 use super::tasks::Task;
 use crate::json::*;
 
@@ -22,6 +23,7 @@ pub fn waiting_of(t: &Task) -> Option<&Value> {
 fn span(ms: i64) -> String { if ms >= 60000 { format!("{}m", (ms as f64 / 60000.0).round() as i64) } else { format!("{}s", ((ms as f64 / 1000.0).round() as i64).max(1)) } }
 /// What the row says meanwhile: "Reviewer's model is at capacity, trying again in 2m".
 pub fn wait_line(w: &Value, now: i64) -> String {
+    if w.s("reason") == "allowance" { return format!("Waiting for allowance · resumes {}", when(w.i("until"), now)); }
     let left = w.i("until") - now;
     format!("{}'s {}, trying again {}", if w.s("who") == "reviewer" { "Reviewer" } else { "Agent" }, w.s("reason"), if left > 0 { format!("in {}", span(left)) } else { "now".into() })
 }

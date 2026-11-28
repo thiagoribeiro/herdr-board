@@ -86,7 +86,8 @@ fn a_fallback_that_cannot_be_started_changes_nothing() {
     patch(&id, |t| { t.put("reviewRounds", 2); t.put("checkFails", 1); });
     let t = settle(&id);
     assert_eq!(t.s("stage"), "failed");
-    assert!(t.s("msg").starts_with("Agent stopped: You've hit your session limit"), "{}", t.s("msg"));
+    // nobody could take over, and the limit names its reset: the task waits for it (retry_agent/allowance.rs) instead of failing
+    assert_eq!((t.s("msg"), t.at("waiting").s("reason")), ("Waiting for allowance".into(), "allowance".into()), "{}", t.at("failure"));
     assert_eq!((t.s("agent"), t.at("on").is_null(), handovers(&t).len(), t.i("reviewRounds"), t.i("checkFails")), ("claude", true, 0, 2, 1));
     assert!(t.at("fallbacks").s("worker").starts_with("worker.fallback: nobody left to take over (codex could not be started ("), "{}", t.at("fallbacks"));
 }

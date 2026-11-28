@@ -9,6 +9,9 @@ use sw::json::*;
 use sw::store::retries::waiting_of;
 use sw::store::tasks::patch;
 
+/// An agent out of allowance, waiting for the reset.
+mod allowance;
+
 fn work() -> Value { json!({ "files": { "f.txt": "v1\n" }, "commit": "v1", "note": "Did v1." }) }
 fn pass() -> Value { json!({ "verdict": { "meets": true, "findings": [], "text": "Looks right." } }) }
 /// The wait of a working agent is over: time is moved on, not slept through.
