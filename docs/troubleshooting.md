@@ -106,7 +106,7 @@ Find what its row says:
 | `Has not started yet: pressing enter again` | the task's text sits in the agent's box | wait a moment: the board presses enter again |
 | `Not started: its instructions sit unsent in its box` | the text never went in | `Ctrl+L` (retry), or go into the agent and press enter ([handing over](handing-over.md)) |
 | `Finishing` for a long time, with the agent at rest | the board missed the end of its turn | `Ctrl+L`, or `herdr-board finish <id>` |
-| `Stopped without a summary` | the agent stopped twice without a closing note, the second time after the board asked for one | `Ctrl+R` tells it to go on; `Ctrl+L` takes the work as it is |
+| `Stopped without a summary` | the agent stopped without a closing note twice, the second time after the board asked for one; once is enough when its program exited or you typed that turn in its terminal yourself | `Ctrl+R` tells it to go on; `Ctrl+L` takes the work as it is |
 | `Agent's connection dropped, trying again in 2m` | the provider cut the turn off | nothing: the board retries by itself ([a turn cut off by the provider](provider-errors.md)) |
 | `Agent stopped: The agent's program exited. …` | its program quit in the middle of its turn, with no error that passes by itself | read its last words in the panel; `Ctrl+R` (`herdr-board retry <id>`) starts it again ([below](#a-task-is-stalled)) |
 | `Agent stopped` | an error waiting cannot fix: a usage limit, a refusal | read the reason in the panel; reply, or `Ctrl+R` |

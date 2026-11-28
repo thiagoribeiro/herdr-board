@@ -20,7 +20,7 @@ use crate::limits::reached::{stop_at, tokens_over, StopHow};
 use crate::runner::{is_aborted, release, Guard};
 use crate::store::failures::{failure_patch, is_auth_failure};
 use crate::store::files::{dir_of, marker, marker_alive};
-use crate::store::handovers::{fresh_list, why_of};
+use crate::store::handovers::why_of;
 use crate::store::marks::{count_mark, pending_events};
 use crate::store::repos::cwd_of;
 use crate::store::retries::{gave_up, retry_waits};
@@ -38,18 +38,10 @@ pub fn finish_job(id: &str, force: bool) {
 }
 const IGNORES: [&str; 6] = ["todo", "progress", "done", "queued", "starting", "setup"];
 fn newer(turn: Option<&Turn>, t: &Task) -> bool { turn.map(|x| x.pos > t.at("handled").i("pos")).unwrap_or(false) }
-/// What the status hook does when the human's turn ended without it seeing the start: the old approval, review and
-/// counters no longer describe the work.
+/// What the status hook does when the human's turn ended without it seeing the start (hook.rs); typing after a login
+/// problem is how "fixed" is said.
 fn human_turn(t: &mut Task) {
-    flow::chat::begin(t, "", false);
-    if t.b("mergeIntent") || t.s("stage") == "approval" { t.put("requireApproval", true); }
-    t.put("mergeIntent", Value::Null);
-    if t.at("review").is_object() && !t.at("review").b("stale") { t.obj_mut("review").put("stale", true); }
-    for k in ["checkFails", "reviewRounds", "prRounds", "syncRepairs"] { t.put(k, 0); }
-    fresh_list(t);
-    let armed = if t.at("handled").b("at") { t.at("handled").i("at") } else { t.i("armedAt") };
-    t.put("armedAt", armed); t.put("expectedWake", Value::Null); t.put("turnOpen", false);
-    t.put("stage", "working"); t.put("msg", ""); t.del("kind"); t.put("mergeFailed", false); t.put("turnBy", "typed");
+    crate::hook::human_turn_ended(t);
     if t.at("failure").b("auth") { t.put("failure", Value::Null); }
 }
 /// Has this task's agent begun on anything since its program was started?
