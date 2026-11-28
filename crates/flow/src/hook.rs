@@ -19,7 +19,7 @@ use crate::json::*;
 use crate::limits::run::granted;
 use crate::runner::{runner_alive, spawn_runner};
 use crate::store::settings::lookup::setting;
-use crate::store::{failures::failure_patch, files::{data_dir, has_tasks}, handovers::fresh_list, inbox::{pending_text, take_text, untake_text}, repos::cwd_of, tasks::{get, list, update_wait, Change, ListOpts, Task}};
+use crate::store::{failures::failure_patch, files::{data_dir, has_tasks, marker_alive}, handovers::fresh_list, inbox::{pending_text, take_text, untake_text}, repos::cwd_of, tasks::{get, list, update_wait, Change, ListOpts, Task}};
 use crate::submit::{hand, not_started, note_sent, rest, took, unconfirmed::taken};
 use std::path::Path;
 
@@ -115,7 +115,7 @@ pub fn apply(id: &str, a: &Value, api: &Herdr) {
             if status != "working" { if seq > t.i("stopSeq") { t.put("sawIdleAfterStop", true); } return Ok(Change::Write); }
             if !(seq > t.i("stopSeq") && t.b("sawIdleAfterStop")) { return Ok(Change::Write); }
         }
-        if ["todo", "progress", "done", "queued", "starting", "setup"].contains(&t.s("stage")) { return Ok(Change::Write); }
+        if ["todo", "progress", "done", "queued", "starting", "setup"].contains(&t.s("stage")) || marker_alive(t.at("launching")) { return Ok(Change::Write); } // a program still being started (delegate/launch.rs) has had no turn
         if status == "working" {
             if t.b("selfBlocked") { return Ok(Change::Write); } // it reported itself blocked and has not stopped yet: still that same turn
             if t.b("expectedWake") { if t.s("stage") != "working" && !runner_alive(t) { t.put("stage", "working"); } return Ok(Change::Write); } // the plugin's own turn: flaps change nothing

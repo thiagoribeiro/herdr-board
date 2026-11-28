@@ -8,13 +8,13 @@ use crate::flow;
 use crate::json::*;
 use crate::plan;
 use crate::runner::Guard;
-use crate::store::files::dir_of;
+use crate::store::files::{dir_of, marker};
 use crate::store::inbox::queue_text;
 use crate::store::marks::set_token;
 use crate::store::repos::{cwd_of, folder_of};
 use crate::store::settings::lookup::{setting_text, work};
 use crate::store::settings::values::agent_of;
-use crate::store::tasks::{get, Task};
+use crate::store::tasks::{get, update_wait, Change, Task};
 use std::path::{Path, PathBuf};
 
 /// `sw-` + the repo name (lower-case, anything outside [a-z0-9] as `-`, 16 characters) + `-<n>`. Always matches
@@ -41,8 +41,16 @@ pub fn launch_extras(t: &Task, role: &str, kind: &str, round: i64, standing: &st
     let rules = if !standing.is_empty() && adapter::has_standing(kind) { adapter::standing(kind, standing, &dir_of(t.s("id")))? } else { vec![] };
     Ok(Extras { hooked: hook.is_some(), hook: hook.unwrap_or_default(), rules, session, version: installed::version_of(kind) })
 }
-/// Used by a first delegation and by restarting an exited agent. The pane must be at its shell prompt.
+/// Used by a first delegation, a hand-over and restarting an exited agent. The pane must be at its shell prompt. Until
+/// the program is up and armed, the task says it is being started (`launching`, this process): herdr's readings of a
+/// program drawing its first screen are no turn of anybody's (hook.rs), even in a task that stands in "working".
 pub fn start_agent(id: &str, g: &mut Guard, prompt: &str, resume: Option<&str>) -> Res<&'static str> {
+    g.set(|t| t.put("launching", marker()))?;
+    let r = launch(id, g, prompt, resume);
+    if r.is_err() { let _ = update_wait(id, 10000, |t| { t.del("launching"); Ok(Change::Write) }); }
+    r
+}
+fn launch(id: &str, g: &mut Guard, prompt: &str, resume: Option<&str>) -> Res<&'static str> {
     let t = get(id).ok_or("the task is gone")?;
     crate::budget::admission::task(&t, "agent")?;
     let api = flow::task::h(&t);
@@ -93,7 +101,7 @@ pub fn start_agent(id: &str, g: &mut Guard, prompt: &str, resume: Option<&str>) 
     // The send time arms the pipeline: nothing older than this counts as the turn's end.
     let (session, version, boxed) = (resume.map(String::from).or(x.session.clone()), x.version.clone(), plan::sandbox::boxed(&t));
     let t = g.set(|t| {
-        t.put("stage", "working"); t.put("armedAt", now()); t.put("expectedWake", Value::Null); t.put("turnOpen", true); t.put("turnBy", "start"); t.put("msg", "");
+        t.put("stage", "working"); t.put("armedAt", now()); t.put("expectedWake", Value::Null); t.put("turnOpen", true); t.put("turnBy", "start"); t.put("msg", ""); t.del("launching");
         t.obj_mut("link").put("agent", name.clone());
         if !(t.i("workAt") >= t.i("since") && t.has("workAt")) { t.put("workAt", now()); }
         t.put("startedAgentAt", now()); t.put("exitedAt", Value::Null); t.put("tmp", tmp.display().to_string());
