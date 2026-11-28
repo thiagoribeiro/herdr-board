@@ -27,41 +27,42 @@ fn head(s: &str) -> String { norm(s).chars().take(HEAD).collect() }
 /// The whole text, as one number (FNV-1a: the same on every machine and every build).
 fn sum(s: &str) -> String { format!("{:016x}", norm(s).bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ b as u64).wrapping_mul(0x100000001b3))) }
 #[derive(Clone)]
-struct Noted { by: String, head: String, sum: String, at: i64, typed: bool }
+struct Noted { by: String, head: String, sum: String, at: i64, typed: bool, text: String }
 /// Oldest first.
 fn noted(id: &str) -> Vec<Noted> {
     let all = read_lines(&file(id));
     let from = all.len().saturating_sub(KEEP);
-    all[from..].iter().map(|e| Noted { by: e.t("by"), head: e.t("head"), sum: e.t("sum"), at: e.i("at"), typed: e.b("typed") }).filter(|n| !n.head.is_empty()).collect()
+    all[from..].iter().map(|e| Noted { by: e.t("by"), head: e.t("head"), sum: e.t("sum"), at: e.i("at"), typed: e.b("typed"), text: e.t("text") }).filter(|n| !n.head.is_empty()).collect()
 }
-fn note(id: &str, by: &str, text: &str, typed: bool) {
+/// `whole`: a person's own words, kept whole as well (not their words inside the board's).
+fn note(id: &str, by: &str, text: &str, typed: bool, whole: bool) {
     let h = head(text);
     if h.is_empty() { return; }
     let mut e = json!({ "by": by, "head": h, "sum": sum(text), "at": now() });
-    if typed { e["typed"] = json!(true); } else if by != BOARD { e["text"] = json!(crate::text::cut(text.trim(), TEXT)); }
+    if typed { e["typed"] = json!(true); }
+    if whole { e["text"] = json!(crate::text::cut(text.trim(), TEXT)); }
     let _ = append_line(&file(id), &e);
 }
-/// What the human and the Coordinator told the task's agent, oldest first: (by, words, when). An entry kept before
-/// the whole words were has its first words.
+/// What the human and the Coordinator told the task's agent, oldest first: (by, words, when). Each text once, in their
+/// own words (not inside the board's, as a plan sent back with them); one noted before the words were kept whole is
+/// left out.
 pub fn people(id: &str) -> Vec<(String, String, i64)> {
-    let all = read_lines(&file(id));
-    all[all.len().saturating_sub(KEEP)..].iter().filter(|e| !e.b("typed") && e.s("by") != BOARD)
-        .map(|e| (e.t("by"), if e.b("text") { e.t("text") } else { e.t("head") }, e.i("at"))).collect()
+    noted(id).into_iter().filter(|n| !n.text.is_empty()).map(|n| (n.by, n.text, n.at)).collect()
 }
 /// Words a person typed for the task's agent: `by` is "you" or "coordinator".
-pub fn note_person(id: &str, by: &str, text: &str) { note(id, by, text, false); }
+pub fn note_person(id: &str, by: &str, text: &str) { note(id, by, text, false, true); }
 /// A person's words, as they go on: to another task (an attempt of it), or inside the board's own words (a plan sent
 /// back with them). Whoever typed `typed` for `from` typed `words` for `to`.
 pub fn carry(from: &str, typed: &str, to: &str, words: &str) {
     let s = sum(typed);
-    if let Some(n) = noted(from).into_iter().rev().find(|n| !n.typed && n.by != BOARD && n.sum == s) { note(to, &n.by, words, false); }
+    if let Some(n) = noted(from).into_iter().rev().find(|n| !n.typed && n.by != BOARD && n.sum == s) { note(to, &n.by, words, false, sum(words) == s); }
 }
 /// Text the board typed into the box of the task's agent or reviewer. Where it starts with what a person typed since
 /// the board last typed anything, it is their words on their way in, and stays theirs.
 pub fn note_board(id: &str, text: &str) {
     let n = norm(text);
     let theirs = noted(id).into_iter().rev().take_while(|e| !e.typed).find(|e| n.starts_with(e.head.as_str())).map(|e| e.by);
-    note(id, theirs.as_deref().unwrap_or(BOARD), text, true);
+    note(id, theirs.as_deref().unwrap_or(BOARD), text, true, false);
 }
 /// Who typed what was sent to a task's agent or reviewer, read once for a whole conversation.
 pub struct Senders { id: String, noted: Vec<Noted> }

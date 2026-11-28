@@ -60,7 +60,8 @@ program that cannot go on is ended, and the next one starts where it was. It is 
   - **checked by the board**: the commits on the branch, whether changes lie uncommitted, the board's check that passed
     and on which commit, a review that passed;
   - **noted by the agent before it**: the steps it verified, each noted with
-    `herdr-board report <id> --state working --msg "<step: result, evidence>"` (the last 15), and its last message;
+    `herdr-board report <id> --state working --msg "<step: result, evidence>"` (the last 15, gone with the task's
+    worktree once it is cleaned up), and its last message;
   - **still open**: what the last review found, when that review failed, or the failed check's output;
   - **next**: the action it may take, and that it does not do again what the record shows done, nor ask you for what
     the record already says.
