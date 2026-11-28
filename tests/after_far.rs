@@ -72,10 +72,11 @@ fn a_machine_that_does_not_answer_keeps_it_waiting_and_says_since_when() {
     assert_eq!((row(&id).s("state"), row(&id).s("note")), ("working", line.as_str()));
     let d = sw::actions::finish_line::details(&id).unwrap();
     assert_eq!(d.at("after").s("notReachable"), format!("waiting for vm-str: not reachable since {}", sw::after::far::clock(at)));
-    // Still not answering later: the time it first did not stays.
+    // Still not answering later: the time it first did not stays (said with its day once that day is over: the hour
+    // later may be past midnight).
     sw::clock::advance(3_600_000);
     ask_and_pass(&w);
-    assert_eq!(task(&id).s("msg"), line);
+    assert_eq!(task(&id).s("msg"), format!("queued after vm-str:ELA-3 · waiting for vm-str: not reachable since {}", sw::after::far::clock(at)));
     // It answers again: the usual line.
     answers(&far, json!([ela("open", "", json!([]))]));
     ask_and_pass(&w);
