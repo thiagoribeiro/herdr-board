@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.5.1 (2026-11-29)
+
+- Split the test module list in tests/main.rs (#24).
+- Drop stale 'still running' notes from done rows (#25).
+- Keep the approval across a clean merge of main (#26).
+- Remove a merged task's worktree when nothing is left in it (#27).
+- Make a release with one script (#28).
+
 ## 1.5.0 (2026-11-29)
 
 - Open a task's diff in an external tool pane (#14).
