@@ -1,23 +1,38 @@
-//! Drops from a shown task what its line says still runs but no longer does: the "Still running, end it yourself"
-//! sentence (and `stillRunning`) names processes as they were when the clean-up or archive looked, and they end by
-//! themselves later. Checked each time the line is shown, so nothing new is saved.
-use super::ends::Ended;
+//! Drops from a shown task what its line says still runs but no longer does: each "Still running, end it yourself"
+//! sentence in `msg` (and `stillRunning`) names processes as they were when the clean-up or archive looked, and they end
+//! by themselves later. Checked each time the line is shown, so nothing new is saved.
+use super::ends::STILL;
 use crate::json::*;
 
-/// The pid in a process in words (`node …/x.js (pid 812), in /srv`). None: the words name no pid, so it stays.
-fn pid_of(w: &str) -> Option<i64> {
-    let from = w.find("(pid ")? + 5;
-    w[from..].split(')').next()?.parse().ok()
+/// Does a process in words (`node …/x.js (pid 812), in /srv`) still run? Words that name no pid stay.
+fn runs(w: &str) -> bool {
+    let pid = w.find("(pid ").and_then(|i| w[i + 5..].split(')').next()?.parse().ok());
+    pid.map_or(true, crate::herdr::procs::running)
 }
 
-/// Keep, of what `stillRunning` names, only what still runs; the sentence in `msg` follows, and goes when none is left.
+/// `msg` with every "Still running" sentence naming only what still runs, and gone when none is left. None: no change.
+fn said_now(msg: &str) -> Option<String> {
+    let (mut out, mut rest, mut changed) = (String::new(), msg, false);
+    while let Some(at) = rest.find(STILL) {
+        let tail = &rest[at + STILL.len()..];
+        let end = tail.find(". ").map_or(tail.len(), |i| i + 1);
+        let named: Vec<&str> = tail[..end].trim_end_matches('.').split("; ").collect();
+        let left: Vec<&str> = named.iter().copied().filter(|w| runs(w)).collect();
+        out.push_str(&rest[..at]);
+        if left.len() == named.len() { out.push_str(&rest[at..at + STILL.len() + end]); }
+        else if left.is_empty() { out.truncate(out.trim_end().len()); changed = true; }
+        else { out.push_str(&format!("{STILL}{}.", left.join("; "))); changed = true; }
+        rest = &tail[end..];
+    }
+    out.push_str(rest);
+    changed.then(|| out.trim().to_string())
+}
+
+/// Keep, of what `stillRunning` and the sentences in `msg` name, only what still runs.
 pub fn drop_gone(t: &mut Obj) {
-    let left = strings(t.at("stillRunning"));
-    let alive: Vec<String> = left.iter().filter(|w| pid_of(w).map_or(true, crate::herdr::procs::running)).cloned().collect();
-    if alive.len() == left.len() { return; }
-    let said = |v: &[String]| Ended { ended: vec![], left: v.to_vec() }.said();
-    let (old, new) = (said(&left), said(&alive));
-    let msg = t.t("msg");
-    t.put("msg", if new.is_empty() { msg.replace(&format!(" {old}"), "").replace(&old, "").trim().to_string() } else { msg.replace(&old, &new) });
-    if alive.is_empty() { t.del("stillRunning"); } else { t.put("stillRunning", alive); }
+    if !t.s("msg").contains(STILL) && !t.b("stillRunning") { return; }
+    let named = strings(t.at("stillRunning"));
+    let left: Vec<String> = named.iter().filter(|w| runs(w)).cloned().collect();
+    if left.is_empty() { t.del("stillRunning"); } else if left.len() < named.len() { t.put("stillRunning", left); }
+    if let Some(m) = said_now(t.s("msg")) { t.put("msg", m); }
 }

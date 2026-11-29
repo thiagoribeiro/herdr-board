@@ -78,23 +78,23 @@ fn a_worktree_kept_for_its_uncommitted_changes_ends_nothing_and_archive_names_wh
 
 #[test]
 fn what_a_line_says_still_runs_names_only_what_still_does() {
+    // archived, restored and archived again: two sentences, and `stillRunning` holds only the last one's (fake pids 2, 3)
     let w = world_with(Opts { repo: true, settings: json!({ "review.when": "never" }), ..Default::default() });
     let id = to_approval(&w, "Kept");
-    let t = task(&id);
-    std::fs::write(Path::new(t.s("worktree")).join("unsaved.txt"), "x\n").unwrap();
-    let (mut a, mut b) = (sleep_in(Path::new(t.s("worktree"))), sleep_in(Path::new(t.s("worktree"))));
-    filing::report(&id, filing::Report { state: "done".into(), ..Default::default() }).unwrap();
-    settle(&id);
-    archive::archive(&id).unwrap();
-    let says = || { let (s, d) = (sw::flow::live::saved(&task(&id)), finish_line::details(&id).unwrap()); (s.t("msg"), s.t("note"), d.at("stillRunning").clone(), d.at("task").t("msg")) };
-    let (msg, note, left, detail) = says();
-    assert!(msg.contains(&format!("(pid {})", a.id())) && msg.contains(&format!("(pid {})", b.id())) && note == msg && detail == msg && left.as_array().unwrap().len() == 2, "{msg}");
-    done_with(&mut a);
-    let (msg, note, left, detail) = says();
-    assert!(!msg.contains(&format!("(pid {})", a.id())) && msg.contains(&format!("(pid {})", b.id())) && msg.contains("Still running, end it yourself: sleep 60"), "{msg}");
-    assert!(note == msg && detail == msg && left.as_array().unwrap().len() == 1, "{note} / {detail} / {left}");
-    done_with(&mut b);
-    let (msg, note, left, detail) = says();
-    assert!(!msg.contains("Still running") && !msg.contains("pid") && !msg.contains("  ") && !msg.ends_with(' ') && note == msg && detail == msg && left.is_null(), "{msg:?} {left}");
+    let msg = "Merged. Still running, end it yourself: sleep 60 (pid 3), in /x; vim (pid 999991), in /x. Still running, end it yourself: node a.js (pid 2), in /x; sleep 600, which would not end.";
+    sw::store::tasks::update(&id, |t| { t.put("msg", msg); t.put("stillRunning", json!(["node a.js (pid 2), in /x", "sleep 600, which would not end"])); Ok(sw::store::tasks::Change::Write) }).unwrap();
+    let says = || {
+        let row = sw::flow::live::board(true).into_iter().find(|r| r.s("id") == id).unwrap();
+        let (s, d) = (sw::flow::live::saved(&task(&id)), finish_line::details(&id).unwrap());
+        assert!(s.t("msg") == row.t("msg") && d.at("task").t("msg") == row.t("msg") && s.at("stillRunning") == d.at("stillRunning"), "{row:?}");
+        (row.t("msg"), d.at("stillRunning").clone())
+    };
+    assert_eq!(says(), ("Merged. Still running, end it yourself: sleep 60 (pid 3), in /x. Still running, end it yourself: node a.js (pid 2), in /x; sleep 600, which would not end.".into(), json!(["node a.js (pid 2), in /x", "sleep 600, which would not end"])));
+    sw::herdr::procs::signal(3, 15);
+    assert_eq!(says(), ("Merged. Still running, end it yourself: node a.js (pid 2), in /x; sleep 600, which would not end.".into(), json!(["node a.js (pid 2), in /x", "sleep 600, which would not end"])));
+    sw::herdr::procs::signal(2, 15);
+    assert_eq!(says(), ("Merged. Still running, end it yourself: sleep 600, which would not end.".into(), json!(["sleep 600, which would not end"])));
+    sw::store::tasks::update(&id, |t| { t.put("msg", "Still running, end it yourself: vim (pid 999991), in /x. Merged."); t.put("stillRunning", json!(["vim (pid 999991), in /x"])); Ok(sw::store::tasks::Change::Write) }).unwrap();
+    assert_eq!(says(), ("Merged.".into(), Value::Null));
     assert!(task(&id).t("msg").contains("Still running"), "what is saved is left as it was");
 }
