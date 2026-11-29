@@ -19,5 +19,5 @@ fn a_test_file_the_one_test_program_does_not_name_is_a_problem() {
     let files: Vec<String> = ["tests/main.rs", "tests/a.rs", "tests/b_more.rs", "tests/common/mod.rs", "src/x.rs"].iter().map(|s| s.to_string()).collect();
     let bad = sw::docs::guard::tests_left_out(&files, "//! The one test program.\nmod common;\nmod a;\n");
     assert_eq!(bad.len(), 1, "{bad:?}");
-    assert!(bad[0].starts_with("tests/b_more.rs is not in the one test program") && bad[0].contains("add `mod b_more;` to tests/main.rs"), "{}", bad[0]);
+    assert!(bad[0].starts_with("tests/b_more.rs is not in the one test program") && bad[0].contains("add `mod b_more;` to the group of its area in tests/main/"), "{}", bad[0]);
 }

@@ -7,8 +7,9 @@ pub const MAX_LINES: usize = 300;
 const KEYS_FILE: &str = "crates/flow/src/board/keys.rs";
 /// The text box's own editing keys (the chords every text box has) are its own table.
 const BOX_KEYS: &str = "crates/board/src/board/textbox/keys.rs";
-/// The one test program: every file in tests/ is a module of it.
+/// The one test program: every file in tests/ is a module of it, its `mod` lines in tests/main.rs or, by area, in tests/main/.
 const TESTS_MAIN: &str = "tests/main.rs";
+const TESTS_GROUPS: &str = "tests/main/";
 /// A file made by a script (herdr's palette) is as long as what it is made from.
 fn made(text: &str) -> bool { text.lines().take(3).any(|l| l.contains("Do not edit: run the script")) }
 
@@ -31,16 +32,17 @@ pub fn problems() -> Vec<String> {
             if !in_tests && chord.is_match(code) { out.push(format!("{f}:{} names a key by its chord: use keys::is(p, K::…) and key_name(\"…\") from {KEYS_FILE}, where every key is defined once", n + 1)); }
         }
     }
-    out.extend(tests_left_out(&files, &super::read(TESTS_MAIN)));
+    let mods: String = files.iter().filter(|f| f.as_str() == TESTS_MAIN || f.starts_with(TESTS_GROUPS)).map(|f| super::read(f)).collect::<Vec<_>>().join("\n");
+    out.extend(tests_left_out(&files, &mods));
     let old = super::tables::stale();
     if !old.is_empty() { out.push(format!("{} {} out of date: run `npm run check` (or `herdr-board docs`) and commit what it writes (never edit a made table by hand)", old.join(", "), if old.len() > 1 { "are" } else { "is" })); }
     out
 }
 
-/// The test files the one test program does not name as a module: cargo never builds or runs them.
+/// The test files the one test program does not name as a module (in `mods`, tests/main.rs and tests/main/ together): cargo never builds or runs them.
 pub fn tests_left_out(files: &[String], main: &str) -> Vec<String> {
     files.iter().filter(|f| f.as_str() != TESTS_MAIN).filter_map(|f| f.strip_prefix("tests/")?.strip_suffix(".rs").filter(|m| !m.contains('/')).map(|m| (f, m)))
         .filter(|(_, m)| !main.lines().any(|l| l.trim() == format!("mod {m};")))
-        .map(|(f, m)| format!("{f} is not in the one test program, so it is never built or run: add `mod {m};` to {TESTS_MAIN}, in its place in the list"))
+        .map(|(f, m)| format!("{f} is not in the one test program, so it is never built or run: add `mod {m};` to the group of its area in {TESTS_GROUPS}, in its place in the list"))
         .collect()
 }

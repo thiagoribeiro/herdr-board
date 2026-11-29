@@ -125,7 +125,7 @@ fn herdr_must_run_the_plugin_enabled_from_a_folder_that_is_there() {
 #[test]
 fn each_program_must_be_installed_new_enough_and_signed_in() {
     let _w = world();
-    use agents::Sign;
+    use sw::doctor::agents::Sign;
     let p = |k: &str, found: bool, v: &str, sign: Sign| agents::Prog { kind: k.into(), named_by: vec!["worker.agent".into()], found, version: v.into(), sign, ..Default::default() };
     let f = agents::check(&[p("claude", true, "2.1.301", Sign::In), p("pi", true, "1.1.0", Sign::Unknown)]);
     assert_eq!(f.iter().map(|f| f.what.as_str()).collect::<Vec<_>>(), ["claude 2.1.301, signed in (worker.agent)", "pi 1.1.0 (worker.agent)"]);

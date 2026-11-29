@@ -9,7 +9,7 @@ holds what, so that two tasks do not edit the same file.
   that folder.
 - It is also a page in your own folder, `docs/where-things-live.md`, written by the workspace setup and by
   `npm run check`. It is not in git: never commit it. The tests are one file per area (`ls tests`), all of them
-  modules of one test program, `tests/main.rs`.
+  modules of one test program, `tests/main.rs` (its `mod` lines are in `tests/main/`).
 
 The program is Rust, one native program: `Cargo.toml` at the root, the command in `src/main.rs`. Its code is five
 crates, one on top of the other, so that a change builds again only its own crate and those on top of it: sw-core
@@ -80,7 +80,7 @@ board: asked again, it answers at once.
 - A failed test is the only thing to fix.
 - The check writes the made tables (`docs/keys.md`, `docs/settings.md`) when they are out of date and says so: commit
   them. `--fresh` runs again what already passed; you rarely need it.
-- A new test file is a module of the one test program: one `mod` line in `tests/main.rs`, in its place in the list
+- A new test file is a module of the one test program: one `mod` line in the group of its area, `tests/main/<area>.rs`, in its place in the list
   (the check fails a file left out), and `use crate::common;` in it, never `mod common;`.
 - New tests are the light kind: they call the code in the test's own process. `world()` in `tests/common/mod.rs`
   gives a test a board folder of its own, a git repo, a fake herdr that answers in the test's own thread and agents
