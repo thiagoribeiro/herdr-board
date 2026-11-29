@@ -75,3 +75,26 @@ fn a_worktree_kept_for_its_uncommitted_changes_ends_nothing_and_archive_names_wh
     assert_eq!(finish_line::details(&id).unwrap().at("stillRunning"), a.at("stillRunning"));
     done_with(&mut server);
 }
+
+#[test]
+fn what_a_line_says_still_runs_names_only_what_still_does() {
+    let w = world_with(Opts { repo: true, settings: json!({ "review.when": "never" }), ..Default::default() });
+    let id = to_approval(&w, "Kept");
+    let t = task(&id);
+    std::fs::write(Path::new(t.s("worktree")).join("unsaved.txt"), "x\n").unwrap();
+    let (mut a, mut b) = (sleep_in(Path::new(t.s("worktree"))), sleep_in(Path::new(t.s("worktree"))));
+    filing::report(&id, filing::Report { state: "done".into(), ..Default::default() }).unwrap();
+    settle(&id);
+    archive::archive(&id).unwrap();
+    let says = || { let (s, d) = (sw::flow::live::saved(&task(&id)), finish_line::details(&id).unwrap()); (s.t("msg"), s.t("note"), d.at("stillRunning").clone(), d.at("task").t("msg")) };
+    let (msg, note, left, detail) = says();
+    assert!(msg.contains(&format!("(pid {})", a.id())) && msg.contains(&format!("(pid {})", b.id())) && note == msg && detail == msg && left.as_array().unwrap().len() == 2, "{msg}");
+    done_with(&mut a);
+    let (msg, note, left, detail) = says();
+    assert!(!msg.contains(&format!("(pid {})", a.id())) && msg.contains(&format!("(pid {})", b.id())) && msg.contains("Still running, end it yourself: sleep 60"), "{msg}");
+    assert!(note == msg && detail == msg && left.as_array().unwrap().len() == 1, "{note} / {detail} / {left}");
+    done_with(&mut b);
+    let (msg, note, left, detail) = says();
+    assert!(!msg.contains("Still running") && !msg.contains("pid") && !msg.contains("  ") && !msg.ends_with(' ') && note == msg && detail == msg && left.is_null(), "{msg:?} {left}");
+    assert!(task(&id).t("msg").contains("Still running"), "what is saved is left as it was");
+}
