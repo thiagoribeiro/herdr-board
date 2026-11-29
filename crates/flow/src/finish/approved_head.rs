@@ -13,6 +13,10 @@ use std::path::Path;
 pub fn changed_since(t: &Obj, tree: &str, head: &str, review: Option<&Value>) -> Option<String> {
     let (approved, main) = (t.at("mergeIntent").s("verifiedHead"), t.s("syncedTo"));
     if tree.is_empty() || approved.is_empty() || head.is_empty() || approved == head { return None; }
+    // A review kept since the commit you approved means no commit of the task's own (sync::merge_only): with no
+    // conflict resolved either, your yes stands, and git is not asked.
+    let kept = review.map(|r| r.at("kept")).filter(|k| k.s("from") == approved);
+    if kept.is_some_and(|k| k.arr("resolved").is_empty()) { return None; }
     let dir = Path::new(tree);
     let lines = |args: &[&str]| -> Vec<String> { git_out(dir, args).unwrap_or_default().lines().map(String::from).collect() };
     let files = lines(&["diff", "--name-only", approved, head]);
@@ -21,9 +25,7 @@ pub fn changed_since(t: &Obj, tree: &str, head: &str, review: Option<&Value>) ->
     let mut args = vec!["log", "--no-merges", "--format=%h %s", range.as_str()];
     if !main.is_empty() { args.extend(["--not", main]); }
     let own = lines(&args);
-    let kept = review.map(|r| r.at("kept")).filter(|k| k.s("from") == approved);
     let resolved: Vec<String> = kept.map(|k| k.arr("resolved").iter().filter_map(|f| f.as_str().map(String::from)).collect()).unwrap_or_default();
-    if kept.is_some() && resolved.is_empty() && own.is_empty() { return None; }
     let what = if !own.is_empty() { format!("{}: {}", many(own.len(), "new commit"), list(&own)) }
         else if kept.is_some() { format!("only {} was merged in, resolving conflicts in {} ({})", main_word(t), many(resolved.len(), "file"), list(&resolved)) }
         else { format!("{} was merged in", main_word(t)) };

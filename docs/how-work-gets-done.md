@@ -276,8 +276,9 @@ own worktree:
   really land;
 - **whenever main moves** (another task merged, a merge on GitHub, your own push; the remote is asked every two minutes):
   every task waiting for your approval is updated, and a task under review the moment its review ends;
-- **after you approve**, once more, as the last safety net. It should rarely find anything; when it merges main in, the
-  task asks for your yes again ([your yes is for the commit you saw](#your-yes-is-for-the-commit-you-saw)).
+- **after you approve**, once more, as the last safety net. It should rarely find anything; a clean merge of main is
+  checked again and lands on the yes you gave, while a merge that resolved a conflict asks for your yes again
+  ([your yes is for the commit you saw](#your-yes-is-for-the-commit-you-saw)).
 
 **Fewer merges while it waits: `merge.sync approve`.** In a busy repo, merging main on every move gives a waiting
 pull request a merge commit, a CI run and a round of bot reviews each time, and only the last merge before landing
