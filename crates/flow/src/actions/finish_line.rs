@@ -250,7 +250,8 @@ pub fn take_approve(socket: &str, me: &str) -> String {
 }
 /// Everything about one task, for `details`.
 pub fn details(id: &str) -> Res<Value> {
-    let t = find(id)?;
+    let mut t = find(id)?;
+    crate::leftovers::gone::drop_gone(&mut t);
     let plan = if t.at("plan").is_object() { let mut p = t.o("plan").cloned().unwrap_or_default(); p.del("home"); p.put("text", crate::plan::read_plan(&t)); Value::Object(p) } else { Value::Null };
     let mut out = obj(json!({
         "task": { "id": t.at("id"), "title": t.at("title"), "stage": t.at("stage"), "msg": t.at("msg"), "description": t.at("description") },

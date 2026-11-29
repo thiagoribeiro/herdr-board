@@ -10,6 +10,8 @@ use crate::herdr::Herdr;
 use crate::json::*;
 use std::path::PathBuf;
 
+/// How a line starts to name what still runs (`said`), so that it can be found again when it is shown (gone.rs).
+pub const STILL: &str = "Still running, end it yourself: ";
 /// What was ended, and what still runs, each in words.
 #[derive(Default, Debug)]
 pub struct Ended { pub ended: Vec<String>, pub left: Vec<String> }
@@ -22,7 +24,7 @@ impl Ended {
         let few = |v: &[String], sep: &str| if v.len() > 6 { format!("{}{sep}and {} more", v[..5].join(sep), v.len() - 5) } else { v.join(sep) };
         let mut s = vec![];
         if !self.ended.is_empty() { s.push(format!("Ended what it started: {}.", few(&self.ended, ", "))); }
-        if !self.left.is_empty() { s.push(format!("Still running, end it yourself: {}.", self.left.join("; "))); } // every one, to end by name
+        if !self.left.is_empty() { s.push(format!("{STILL}{}.", self.left.join("; "))); } // every one, to end by name
         s.join(" ")
     }
     /// End these, each said as ended, or as left when it would not end.

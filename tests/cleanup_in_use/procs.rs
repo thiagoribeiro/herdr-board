@@ -75,3 +75,26 @@ fn a_worktree_kept_for_its_uncommitted_changes_ends_nothing_and_archive_names_wh
     assert_eq!(finish_line::details(&id).unwrap().at("stillRunning"), a.at("stillRunning"));
     done_with(&mut server);
 }
+
+#[test]
+fn what_a_line_says_still_runs_names_only_what_still_does() {
+    // archived, restored and archived again: two sentences, and `stillRunning` holds only the last one's (fake pids 2, 3)
+    let w = world_with(Opts { repo: true, settings: json!({ "review.when": "never" }), ..Default::default() });
+    let id = to_approval(&w, "Kept");
+    let msg = "Merged. Still running, end it yourself: sleep 60 (pid 3), in /x; vim (pid 999991), in /x. Still running, end it yourself: node a.js (pid 2), in /x; sleep 600, which would not end.";
+    sw::store::tasks::update(&id, |t| { t.put("msg", msg); t.put("stillRunning", json!(["node a.js (pid 2), in /x", "sleep 600, which would not end"])); Ok(sw::store::tasks::Change::Write) }).unwrap();
+    let says = || {
+        let row = sw::flow::live::board(true).into_iter().find(|r| r.s("id") == id).unwrap();
+        let (s, d) = (sw::flow::live::saved(&task(&id)), finish_line::details(&id).unwrap());
+        assert!(s.t("msg") == row.t("msg") && d.at("task").t("msg") == row.t("msg") && s.at("stillRunning") == d.at("stillRunning"), "{row:?}");
+        (row.t("msg"), d.at("stillRunning").clone())
+    };
+    assert_eq!(says(), ("Merged. Still running, end it yourself: sleep 60 (pid 3), in /x. Still running, end it yourself: node a.js (pid 2), in /x; sleep 600, which would not end.".into(), json!(["node a.js (pid 2), in /x", "sleep 600, which would not end"])));
+    sw::herdr::procs::signal(3, 15);
+    assert_eq!(says(), ("Merged. Still running, end it yourself: node a.js (pid 2), in /x; sleep 600, which would not end.".into(), json!(["node a.js (pid 2), in /x", "sleep 600, which would not end"])));
+    sw::herdr::procs::signal(2, 15);
+    assert_eq!(says(), ("Merged. Still running, end it yourself: sleep 600, which would not end.".into(), json!(["sleep 600, which would not end"])));
+    sw::store::tasks::update(&id, |t| { t.put("msg", "Still running, end it yourself: vim (pid 999991), in /x. Merged."); t.put("stillRunning", json!(["vim (pid 999991), in /x"])); Ok(sw::store::tasks::Change::Write) }).unwrap();
+    assert_eq!(says(), ("Merged.".into(), Value::Null));
+    assert!(task(&id).t("msg").contains("Still running"), "what is saved is left as it was");
+}

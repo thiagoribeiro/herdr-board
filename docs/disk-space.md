@@ -43,8 +43,9 @@ Merged into main. Ended what it started: node …/vite.js (pid 81234). Still run
 (pid 81240), in /home/me/wt/proj/work-12-x, from another of its panes.
 ```
 
-`herdr-board details <id>` lists what still runs under `stillRunning`. Removing a task (`clear`) says the same in
-its answer. A worktree that is kept ends nothing. Archive keeps everything, so it ends nothing either: its line only
+`herdr-board details <id>` lists what still runs under `stillRunning`. The line, the sidebar and `details` name only
+what still runs when they are shown: a process that has ended since is dropped, and the sentence with it when none is
+left. Removing a task (`clear`) says the same in its answer. A worktree that is kept ends nothing. Archive keeps everything, so it ends nothing either: its line only
 names what still runs from the worktree it keeps (`Still running, end it yourself: node …/vite.js (pid 81234), in …`).
 
 ## The sweep
