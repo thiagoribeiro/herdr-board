@@ -54,9 +54,20 @@ program that cannot go on is ended, and the next one starts where it was. It is 
 
 - the task, exactly as the first agent got it (title, description, the board's rules);
 - that it takes over, from whom and why, and to look at what is there and carry on, not start over;
-- **what was done so far**: the commits on the branch, whether changes lie uncommitted, and the last message of the agent
-  before it;
-- **the open findings**: what the last review found, when that review failed, or the failed check's output.
+- **where the task stands**, a short brief built only from what the board recorded, so it does not depend on the
+  program before it:
+  - **decided**: what you and the Coordinator told the agent, oldest first (the last 8);
+  - **checked by the board**: the commits on the branch, whether changes lie uncommitted, the board's check that passed
+    and on which commit, a review that passed;
+  - **noted by the agent before it**: the steps it verified, each noted with
+    `herdr-board report <id> --state working --msg "<step: result, evidence>"` (the last 15, gone with the task's
+    worktree once it is cleaned up), and its last message;
+  - **still open**: what the last review found, when that review failed, or the failed check's output;
+  - **next**: the action it may take, and that it does not do again what the record shows done, nor ask you for what
+    the record already says.
+
+An agent started again that cannot resume its conversation gets the same brief. Each hand-over records how long its
+prompt was, in characters (`chars` on its entry in `handovers`, which `herdr-board details <id>` shows).
 
 The new agent:
 

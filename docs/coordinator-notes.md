@@ -26,6 +26,13 @@ herdr-board set coordinator.notesWrite Agents/herdr-board     # inside the vault
 - Like the other `coordinator.` settings, they can be set for one coordinator only (`--main-coordinator`,
   `--machine-coordinator`, `--project-coordinator <repo>`).
 
+**For a task's agent:**
+
+- With `coordinator.notes` set, the Coordinator passes the notes a task's agent needs, the project's map first, with
+  `--worker.notes` ([a task's notes](task-notes.md)).
+- With `coordinator.notesWrite` set, it folds the "Learned" list of a task's closing note into the one note of that
+  project in its own folder ([a task's notes](task-notes.md#lessons-to-keep)).
+
 **On autopilot:** without `coordinator.notesWrite`, the board is a coordinator's only memory and it writes no notes
 anywhere. With it, its own folder is the one other place it may keep them.
 

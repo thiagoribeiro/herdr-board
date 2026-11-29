@@ -31,6 +31,7 @@ pub fn rules(t: &Obj) -> String {
     } else { String::new() };
     let lines: Vec<String> = vec![
         if planner { plan::planner_rule(t) } else { OWN_WORK_RULE.into() },
+        crate::delegate::notes::rule(&w),
         if plan::open(t) && !planner { plan::plan_rule(t) } else { String::new() },
         if chat && !planner { c::chat_rule(t) } else if research && !planner { r::research_rule(t) } else { String::new() },
         tree,
@@ -39,6 +40,7 @@ pub fn rules(t: &Obj) -> String {
         if planner { String::new() } else if chat { c::CHAT_STOP.into() } else { "Do not stop until the work is finished and you have checked that it works. Stopping means it is finished and goes to review. End with a short summary: result, requirements met, checks actually run, limitations and open questions. Distinguish claims from verified evidence; name the commit and evidence references. Do not paste raw logs.".into() },
         format!("If you cannot continue without the human, run this and then stop: {cmd} report {} --state blocked --kind <question|permission|auth> --msg \"<why, in one line>\"  (question: the human must type an answer; permission: you need approval to do something; auth: a login, token or credential is missing). Write the reason like these: \"Need a GitHub login to open the PR\", \"Should the old settings file be removed\", \"Need your OK to delete the test data\".{}", t.s("id"), if chat { "" } else { " Do not end with a question otherwise." }),
         if chat { c::CHAT_WAIT.into() } else { WAIT_RULE.into() },
+        if chat || planner { String::new() } else { format!("After each step you have verified (a test or check run and its result, a commit), note it with the report command: {cmd} report {} --state working --msg \"<the step: its result, its evidence (the commit, the file, the command)>\". It changes nothing on the task. If another agent must take over before you finish, these notes are what it is handed.", t.s("id")) },
         if chat { "Work that should be done (a follow-up, a bug you come across) you suggest in words in your answer: do not do it and do not add it as a task. Nothing else is done with it.".into() } else {
         format!("If you come across unrelated work that should be done (a bug elsewhere, a follow-up), do not do it and do not add it as a task: mention it in a short \"Also noticed\" list at the end of your closing note{}, one line each with the file it is in, and carry on. Nothing else is done with it. There is no command for suggesting a task any more: where this task's description asks for \"suggestions on this task\", that list is what it gets.", if research { " (your result)" } else { " (and of your report, if you write one)" }) },
         agent_board_rule(),

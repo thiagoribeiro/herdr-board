@@ -141,8 +141,7 @@ pub fn resumable(t: &Task) -> bool {
 /// The prompt for an agent that is started again on a task it worked on before: (resume, prompt).
 pub fn again_prompt(t: &Task, waiting: &[String]) -> (Option<String>, String) {
     if resumable(t) { return (Some(t.t("session")), flow::send::with_tail(t, &if waiting.is_empty() { "Continue where you left off.".into() } else { waiting.join("\n\n") })); }
-    let said = if t.b("said") { format!("Your last message was:\n{}", t.s("said")) } else { String::new() };
-    (None, [first_prompt(t), said, "You were working on this before and your session ended. Continue from the state of this branch.".into(), waiting.join("\n\n")].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join("\n\n"))
+    (None, [first_prompt(t), crate::delegate::brief::brief(t, ""), "You were working on this before and your session ended. Continue from the state of this branch.".into(), waiting.join("\n\n")].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join("\n\n"))
 }
 /// Text the agent never started on goes in again, word for word, once its program has been started anew.
 pub fn unsent_prompt(t: &Task, waiting: &[String]) -> (Option<String>, String) {

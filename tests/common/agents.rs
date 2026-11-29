@@ -1,6 +1,6 @@
 //! The fake herdr's agents: started in a pane, prompted, sent keys, read. Each prompt plays the next step of the
 //! script for its role (worker, reviewer for a name ending in -r, picker for -pick, the Coordinator): it writes files,
-//! commits, writes the closing note, the plan, the verdict or the comparison where the board tells an agent to, and
+//! commits, notes the steps it verified, writes the closing note, the plan, the verdict or the comparison where the board tells an agent to, and
 //! may end its turn with a recorded ending (tests/fixtures/endings) and run the agent's own turn-end report, or close
 //! its terminal (`closed`). A step's `then` is a step of the same turn played later: on the board's `after`-th look at
 //! the agent (3; 0: never), or by `go_on`.
@@ -164,6 +164,11 @@ fn run(f: &F, pi: usize, prompt: &str, step: Value) {
         // The note is written once its turn has really ended: between the board's jobs, after the one that armed the turn
         // (herdr.rs: notes), as a real agent writes it well after the prompt went in.
         if step.at("note").is_string() { let file = match &mine { Some(m) if !step.b("oldNote") => m.join("closing-note.md"), _ => dir.join(".herdr-board").join(format!("closing-{}.md", regex::Regex::new(r"-(\d+[a-e]?)(?:-[0-9a-f]{4})?(?:-r(?:-\d+)?|-pick(?:-\d+)?)?$").unwrap().captures(&name).map(|c| c[1].to_string()).unwrap_or_default())) }; arr(&mut f.st.borrow_mut(), "pendingNotes").push(json!([file.display().to_string(), step.s("note"), told(&first).unwrap_or_default()])); }
+        // `step`: what it verified, noted as its own agent notes it (`report --state working`): one, or a list.
+        if let (false, Some(id)) = (step.at("step").is_null(), told(&first)) {
+            let all = if step.at("step").is_array() { step.arr("step").to_vec() } else { vec![step.at("step").clone()] };
+            for m in all { sw::actions::filing::report(&id, sw::actions::filing::Report { state: "working".into(), msg: text(&m), own: "agent", ..Default::default() }).unwrap(); }
+        }
         if let (true, Some(m)) = (step.b("plan"), &mine) { write(&m.join("artifacts").join("plan").join("plan.md"), step.s("plan")); }
         if !step.at("comparison").is_null() { let id = told(prompt).unwrap_or_else(|| "x/0".into()); let c = step.at("comparison"); write(&task_dir(&id).join("compare").join("comparison.json"), &if c.is_string() { text(c) } else { c.to_string() }); }
         if let (true, Some(id)) = (step.b("report"), told(&first)) { let mut p = sw::store::files::reports_dir(); for part in id.split('/') { p.push(part); } write(&p.join("report.md"), step.s("report")); }
