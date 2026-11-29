@@ -98,6 +98,12 @@ fn head_file(dir: &Path) -> String {
 }
 pub fn head_of(dir: &Path) -> String { let k = head_file(dir); if !k.is_empty() { k } else { git_out(dir, &["rev-parse", "HEAD"]).unwrap_or_default() } }
 pub fn dirty(dir: &Path) -> String { git_out(dir, &["status", "--porcelain"]).unwrap_or_default() }
+/// Merging `tip` into `onto` would change none of onto's files: what the branch did is there already, whatever the hashes
+/// (a squash or a rebase merge, a cherry-pick), even when `onto` has moved on since. A conflict or an error is false.
+pub fn brings_nothing(dir: &Path, tip: &str, onto: &str) -> bool {
+    let tree = |r: &str| git_out(dir, &["rev-parse", &format!("{r}^{{tree}}")]);
+    match (git_out(dir, &["merge-tree", "--write-tree", onto, tip]), tree(onto)) { (Ok(m), Ok(t)) => m.lines().next() == Some(t.as_str()), _ => false }
+}
 /// The board's own comments on a pull request are posted as the logged-in user: each ends with this mark.
 pub const BOARD_COMMENT: &str = "\n\n<!-- herdr-board -->";
 pub fn board_comment(body: &str) -> bool { body.contains("<!-- herdr-board -->") || { let b = body.trim_start(); b.starts_with("**Review ·") || (b.starts_with("**Review ") && b[9..].split(' ').next().map(|n| n.bytes().all(|c| c.is_ascii_digit())).unwrap_or(false) && b.contains(" · ")) } }

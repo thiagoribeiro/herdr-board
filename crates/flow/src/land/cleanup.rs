@@ -130,9 +130,9 @@ pub fn cleanup_with(t: &Task, o: Opts) -> Cleanup {
     if still && api.is_none() && !sock.is_empty() && (link.b("pane") || link.b("workspace")) { return later(vec![format!("{} (its herdr session cannot be reached)", tilde(&cwd_of(t).display().to_string()))]); }
     if in_use() { return used(); }
     let moved = || tip_of() != tip || o.still.map(|f| !f()).unwrap_or(false);
-    // Nothing on the branch that your checkout or the commit it started from does not already have.
-    let landed = || tip.is_empty() || ["HEAD", t.s("baseSha"), t.s("from")].iter().filter(|r| !r.is_empty()).any(|r| git_out(&root, &["merge-base", "--is-ancestor", &tip, r]).is_ok());
-    let spent = o.keep_unmerged && t.b("branch") && landed();
+    // Nothing on the branch that your checkout or the commit it started from does not already have, by hash or by content.
+    let landed = || tip.is_empty() || ["HEAD", t.s("baseSha"), t.s("from")].iter().filter(|r| !r.is_empty()).any(|r| git_out(&root, &["merge-base", "--is-ancestor", &tip, r]).is_ok() || flow::git::brings_nothing(&root, &tip, r));
+    let spent = t.b("branch") && o.delete_branch != "always" && landed();
     let wt = t.s("worktree");
     let wt_short = tilde(wt);
     let mut ends = Ended::default();
