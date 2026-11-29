@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.5.0 (2026-11-29)
+
+- Open a task's diff in an external tool pane (#14).
+- Shared token budgets and provider fallbacks that pick up where the agent stopped (#15).
+- Agent discovery and coordinator retries recover in background environments (#16).
+- A replacement agent gets the task's instruction once, and its start-up screen no longer ends its hand-over
+  turn (#17).
+- A local event journal and `herdr-board metrics`: what tasks cost and how long they take (#18).
+- An agent that ends its turn without a closing note is asked once for it, by the board, before the task waits for
+  you; tasks queued after it no longer fail meanwhile (#19).
+- Out of allowance with a reset time ("resets Nov 28, 3am"): the task waits for it and resumes by itself, one at a
+  time, instead of failing (#20).
+- A working agent's line comes from its own conversation (Claude, Codex, pi) when that is clear, with fewer Watcher
+  calls; the panel says where the line came from and how old it is (#21).
+- Hand-overs and restarts carry a brief of where the task stands (decisions, checked work, progress notes, what is
+  open, the next step); `worker.notes` hands a task's agent notes from your vault, and agents can propose lessons to
+  keep (#22).
+
 ## 1.4.1 (2026-11-25)
 
 - The board opens once when herdr starts, and its key brings it back from anywhere (#9).
