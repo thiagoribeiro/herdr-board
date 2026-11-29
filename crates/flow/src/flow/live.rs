@@ -70,6 +70,7 @@ pub fn shown(t: &Task, session: &Session, here: &str, seen: &mut BTreeMap<String
     let pending = is_agent_task(t) && !pending_text(t.s("id")).is_empty();
     let tries: Option<Vec<Value>> = (!t.arr("attempts").is_empty() && !t.b("attemptOf")).then(|| attempts_of(t).iter().map(|c| Value::Object(shown(c, session, here, seen))).collect());
     let mut out = t.clone();
+    crate::leftovers::gone::drop_gone(&mut out);
     out.put("live", live.clone());
     if let Some(tr) = tries { out.put("tries", tr); }
     // The show is of the task with its attempts and whether text waits in its inbox: the row as it is so far (the show
@@ -86,7 +87,8 @@ pub fn shown(t: &Task, session: &Session, here: &str, seen: &mut BTreeMap<String
 /// The same from what was saved alone, with no look at herdr: for whoever just changed a task and says so at once.
 pub fn saved(t: &Task) -> Obj {
     let mut out = t.clone();
-    let mut probe = t.clone();
+    crate::leftovers::gone::drop_gone(&mut out);
+    let mut probe = out.clone();
     probe.put("pendingText", false);
     pick(&mut out, &show(&probe, &Value::Null, crate::clock::now()));
     if let Some(n) = queue_place(t) { out.put("queuePlace", n); }
