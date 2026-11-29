@@ -167,15 +167,18 @@ unsaved files is never forced. Merging without your yes: [merging by itself](gat
 
 The board records the commit you approved (with `herdr-board approve`, the yes key or the web board: the commit its
 review looked at). If the branch is at any other commit when it would merge, your yes no longer counts: an agent's commit
-after the review, the repair of a conflict or of failed GitHub checks, or main merged in by the last sync. The new commit
-is checked and reviewed by the usual rules, nothing merges, and the task waits for your yes again, saying what changed:
+after the review, the repair of a conflict or of failed GitHub checks, or a merge of main that resolved a conflict. The
+new commit is checked and reviewed by the usual rules, nothing merges, and the task waits for your yes again, saying
+what changed. The one exception is a clean merge of main:
 
 - `Changed since your approval (1a2b3c4 → 5d6e7f8): 1 new commit: 5d6e7f8 Fix the parser; 2 files (src/a.rs, src/b.rs).`
-- `Changed since your approval (1a2b3c4 → 9e8d7c6): only main was merged in; 4 files (…).` A merge of main (or of the
-  branch it started from) that only brings it in keeps its review
-  ([the rule](#a-review-that-passed-is-not-repeated-for-a-merge-of-main)): the check runs on it, and the same message
-  says the review still stands. A clean merge does not prove the result means the same, so you confirm it. A merge of
-  main the rule does not keep the review for is reviewed, and says `main was merged in`.
+- **Main merged in with no conflict** (by the last sync or at your yes) keeps your yes. The branch's diff against main,
+  leaving out what came from main, is the one you saw, and its review stands
+  ([the rule](#a-review-that-passed-is-not-repeated-for-a-merge-of-main)). The check runs again on the result and, if
+  it passes, the merge goes on by itself. If it fails, the repair comes back as any other commit does.
+- `Changed since your approval (1a2b3c4 → 9e8d7c6): only main was merged in, resolving conflicts in 1 file (src/a.rs); 4 files (…).`
+  A merge of main that resolved a conflict keeps its review when nothing else changed, but not your yes: you confirm it.
+  A merge of main the review rule does not keep the review for is reviewed, and says `main was merged in`.
 
 Approve again and the commit you now see merges. With nothing changed since your yes, it merges at once. A merge the
 board makes by itself (`merge.by itself`) has no yes of yours to lose and goes on as before.
@@ -281,8 +284,9 @@ pull request a merge commit, a CI run and a round of bot reviews each time, and 
 matters. With `herdr-board set merge.sync approve` (for a task, a repo or all), main is merged in before review and
 after your yes only. While the task waits, the board makes a test merge in memory (`git merge-tree`), which changes
 nothing in its worktree, branch or pull request: a conflict is handled as a real one (below), so you know before you
-approve; a clean one changes nothing. After your yes, main is merged and checked again; if that changed the commit, the
-task asks for your yes to it once more, then lands.
+approve; a clean one changes nothing. After your yes, main is merged and checked again; if that merge resolved a
+conflict or the check found more to repair, the task asks for your yes to it once more; a clean merge lands on the yes
+you gave.
 `always` (built in) is the behaviour described above.
 
 **A clean update is silent.** If it changed the commit, the check runs again on the result. The review is not repeated

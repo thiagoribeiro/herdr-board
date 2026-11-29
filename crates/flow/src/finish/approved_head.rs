@@ -1,14 +1,15 @@
 //! Your yes is for the commit you were shown: what the branch did since that commit, in words, when an approved merge
-//! comes back to you instead of landing a commit you never saw (finish/pipeline_end.rs).
+//! comes back to you instead of landing a commit you never saw (finish/pipeline_end.rs). A clean merge of main is not one.
 use crate::json::*;
 use crate::store::repos::git_out;
 use crate::sync::main_word;
 use crate::text::many;
 use std::path::Path;
 
-/// None: `head` is the commit you approved (its `mergeIntent`'s, or none was recorded), and your yes stands. Else what
-/// changed since, ending in what to do. `review`: the one the new commit has. One kept since the commit you approved
-/// (finish/pipeline.rs, by sync::merge_only's rule) already says that main merged in is all that changed, and how.
+/// None: `head` is the commit you approved (its `mergeIntent`'s, or none was recorded), or only main was merged in
+/// with no conflict resolved, and your yes stands. Else what changed since, ending in what to do. `review`: the one the
+/// new commit has. One kept since the commit you approved (finish/pipeline.rs, by sync::merge_only's rule) says that main
+/// merged in is all that changed, and which conflicts the merge resolved.
 pub fn changed_since(t: &Obj, tree: &str, head: &str, review: Option<&Value>) -> Option<String> {
     let (approved, main) = (t.at("mergeIntent").s("verifiedHead"), t.s("syncedTo"));
     if tree.is_empty() || approved.is_empty() || head.is_empty() || approved == head { return None; }
@@ -20,8 +21,12 @@ pub fn changed_since(t: &Obj, tree: &str, head: &str, review: Option<&Value>) ->
     let mut args = vec!["log", "--no-merges", "--format=%h %s", range.as_str()];
     if !main.is_empty() { args.extend(["--not", main]); }
     let own = lines(&args);
-    let only_main = review.map(|r| r.at("kept").s("from") == approved).unwrap_or(false);
-    let what = if !own.is_empty() { format!("{}: {}", many(own.len(), "new commit"), list(&own)) } else { format!("{}{} was merged in", if only_main { "only " } else { "" }, main_word(t)) };
+    let kept = review.map(|r| r.at("kept")).filter(|k| k.s("from") == approved);
+    let resolved: Vec<String> = kept.map(|k| k.arr("resolved").iter().filter_map(|f| f.as_str().map(String::from)).collect()).unwrap_or_default();
+    if kept.is_some() && resolved.is_empty() && own.is_empty() { return None; }
+    let what = if !own.is_empty() { format!("{}: {}", many(own.len(), "new commit"), list(&own)) }
+        else if kept.is_some() { format!("only {} was merged in, resolving conflicts in {} ({})", main_word(t), many(resolved.len(), "file"), list(&resolved)) }
+        else { format!("{} was merged in", main_word(t)) };
     Some(format!("Changed since your approval ({} → {}): {what}; {}{}. Approve again to merge it as it is now.",
         short(approved), short(head), many(files.len(), "file"), if files.is_empty() { String::new() } else { format!(" ({})", list(&files)) }))
 }
