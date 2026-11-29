@@ -143,8 +143,9 @@ pub fn after_review(c: Ctx, g: &mut Guard) -> Res<()> {
             fail(g, f, FailHow::default())?;
             return Ok(());
         }
-        // Your yes is for the commit you approved: any other one (a new commit, main merged in) comes back to you,
-        // checked and reviewed (or its review kept), with what changed since. The board's own merge has no yes to lose.
+        // Your yes is for the commit you approved: any other one (a new commit, a conflict resolved merging main) comes
+        // back to you, checked and reviewed (or its review kept), with what changed since; a clean merge of main does
+        // not. The board's own merge has no yes to lose.
         let lapsed = if t.at("mergeIntent").b("auto") { None } else { super::approved_head::changed_since(&t, c.tree, &head, review.as_ref()) };
         let stat = change.as_ref().map(|x| x.at("stat").clone()).unwrap_or(Value::Null);
         let approved = t.at("mergeIntent").at("verifiedHead").clone(); // read before it moves on to the new commit
