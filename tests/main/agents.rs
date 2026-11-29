@@ -1,5 +1,5 @@
 //! The agents, attempts, auto-merge, automations and the autopilot: one `mod` line for each of its test files.
-macro_rules! agents_tests {
+macro_rules! agents {
     () => {
         mod after;
         mod after_far;

@@ -107,8 +107,9 @@ library again, and about 2.3 GB of programs in every worktree.)
 - What the files share (`common`, `far`, `review_kit`, `move_home`) is declared once in `tests/main.rs`. A file reaches it
   as `use crate::common;`.
 - **A new test file is one `mod` line in the group of its area, `tests/main/<area>.rs`**, in its place in the list (a
-  group is a `macro_rules!` that `tests/main.rs` runs, so the modules stay at the root of the program and keep their
-  names). The guard fails a file left out, which would never be built or run.
+  group is a `macro_rules!` that the `groups!(…)` line of `tests/main.rs` runs, so the modules stay at the root of the
+  program and keep their names; a new group is one more name in that line). The guard fails a file left out, also one
+  whose group that line does not name: it would never be built or run.
 
 All the tests run side by side in that one process, so whatever a test changes of the process is everyone's: the
 environment (a world takes its turn, below; a test that sets it without a world takes the same turn,

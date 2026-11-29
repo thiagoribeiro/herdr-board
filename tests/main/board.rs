@@ -1,5 +1,5 @@
 //! The board's screen: its actions, chat, colours, keys, list, panel, rows, size and text box: one `mod` line for each of its test files.
-macro_rules! board_tests {
+macro_rules! board {
     () => {
         mod board_actions;
         mod board_actions_rest;

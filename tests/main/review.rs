@@ -1,5 +1,5 @@
 //! Pull requests, rearm and remerge, remote boards, research, retry, settings, store, submit, sync and take over: one `mod` line for each of its test files.
-macro_rules! review_tests {
+macro_rules! review {
     () => {
         mod pull_requests;
         mod pull_requests_actions_only;

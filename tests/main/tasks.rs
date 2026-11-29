@@ -1,5 +1,5 @@
 //! The life of a task: its ending, fallback, finish, flow, gate, install, journal and lifecycle: one `mod` line for each of its test files.
-macro_rules! tasks_tests {
+macro_rules! tasks {
     () => {
         mod endings;
         mod fallback;

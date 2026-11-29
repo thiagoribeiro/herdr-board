@@ -21,3 +21,9 @@ fn a_test_file_the_one_test_program_does_not_name_is_a_problem() {
     assert_eq!(bad.len(), 1, "{bad:?}");
     assert!(bad[0].starts_with("tests/b_more.rs is not in the one test program") && bad[0].contains("add `mod b_more;` to the group of its area in tests/main/"), "{}", bad[0]);
 }
+#[test]
+fn only_the_groups_the_groups_line_of_tests_main_names_are_read() {
+    let main = "//! The one test program.\n/// a `groups!(…)` line\nmacro_rules! groups { ($($g:ident),*) => {}; }\ngroups!(agents, board ,talk);\n";
+    assert_eq!(sw::docs::guard::groups(main).collect::<Vec<_>>(), ["agents", "board", "talk"]);
+    assert_eq!(sw::docs::guard::groups("mod a;\n").count(), 0);
+}

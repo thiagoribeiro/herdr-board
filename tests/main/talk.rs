@@ -1,5 +1,5 @@
 //! Talk, tasks and their numbers, themes, titles, turns, voice, waiting, the watcher, the web board and workspaces: one `mod` line for each of its test files.
-macro_rules! talk_tests {
+macro_rules! talk {
     () => {
         mod talk;
         mod talk_commands;

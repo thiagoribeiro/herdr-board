@@ -1,5 +1,5 @@
 //! Limits and linking, the login environment, merge, notifications and plan mode: one `mod` line for each of its test files.
-macro_rules! limits_tests {
+macro_rules! limits {
     () => {
         mod limits;
         mod limits_more;

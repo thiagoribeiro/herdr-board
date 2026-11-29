@@ -1,5 +1,5 @@
 //! Chat, the check script, cleanup, the command line, the coordinator, disk space and the doctor: one `mod` line for each of its test files.
-macro_rules! checks_tests {
+macro_rules! checks {
     () => {
         mod chat_only;
         mod chat_review;

@@ -80,8 +80,9 @@ board: asked again, it answers at once.
 - A failed test is the only thing to fix.
 - The check writes the made tables (`docs/keys.md`, `docs/settings.md`) when they are out of date and says so: commit
   them. `--fresh` runs again what already passed; you rarely need it.
-- A new test file is a module of the one test program: one `mod` line in the group of its area, `tests/main/<area>.rs`, in its place in the list
-  (the check fails a file left out), and `use crate::common;` in it, never `mod common;`.
+- A new test file is a module of the one test program: one `mod` line in the group of its area,
+  `tests/main/<area>.rs`, in its place in the list (the check fails a file left out), and `use crate::common;` in it,
+  never `mod common;`.
 - New tests are the light kind: they call the code in the test's own process. `world()` in `tests/common/mod.rs`
   gives a test a board folder of its own, a git repo, a fake herdr that answers in the test's own thread and agents
   that play a script (`w.script(json!({"worker": [step, …]}))`); `settle(id)` runs what would have been the board's
