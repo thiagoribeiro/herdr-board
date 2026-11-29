@@ -143,12 +143,12 @@ fn merged_at(w: &World, id: &str) -> String {
     let line = log.lines().find(|l| l.starts_with("pr merge ")).unwrap_or_else(|| panic!("never merged: {log}"));
     line.rsplit(' ').next().unwrap().to_string()
 }
-/// Approved after main moved: what was merged in is pushed, then merges.
+/// Approved after main moved: what was merged in is pushed, then merges on the yes you gave.
 fn approved_after_main_moved(w: &World, id: &str, reviewed: &str) {
     let main = main_moves(w, "other.txt", "main\n");
     sw::actions::finish_line::approve(id, None, false).unwrap();
-    settle(id);
-    approve_again(id, "main was merged in; 1 file (other.txt)"); // your yes was for the commit before main came in
+    let t = settle(id);
+    assert_eq!(t.s("stage"), "done", "{} {}", t.s("msg"), t.at("failure")); // a clean merge of main keeps your yes
     let head = merged_at(w, id);
     assert_ne!(head, reviewed); assert!(holds(w, &head, &main) && holds(w, &head, reviewed), "the reviewed work with main merged in");
     assert!(!gh_log(w).contains("Head branch was modified"));
