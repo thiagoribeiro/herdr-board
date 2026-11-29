@@ -10,6 +10,7 @@ macro_rules! checks {
         mod check_script;
         mod check_script_since;
         mod cleanup_in_use;
+        mod cleanup_landed;
         mod cleanup_late;
         mod cleanup_owed;
         mod cleanup_retry;
