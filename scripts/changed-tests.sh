@@ -20,7 +20,7 @@ by_text() { grep -lF -- "$1" tests/*.rs 2>/dev/null | while read -r t; do pick "
 for f in $changed; do
   before=$(count)
   case "$f" in
-    tests/main.rs|tests/common/*|tests/fixtures/*) all "$f is shared by every test." ;;
+    tests/main.rs|tests/main/*|tests/common/*|tests/fixtures/*) all "$f is shared by every test." ;;
     tests/frames/*) pick board_frames ;;
     tests/*/*) d=${f#tests/}; d=${d%%/*}; by_text "crate::$d" ;;
     tests/*.rs) pick "$(basename "$f" .rs)" ;;

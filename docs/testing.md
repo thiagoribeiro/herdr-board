@@ -85,8 +85,8 @@ files. `scripts/changed-tests.sh <commit>` picks them, for each file changed:
 | a file of the program (`crates/flow/src/sync/conflict.rs`) | those whose names hold its name or its folder's as a word (`sync_conflict`, `sync`, `sync_behind`), and those that write its module's path (`sync::conflict`); a `mod.rs` goes by its folder |
 | a page (`docs/keys.md`, `README.md`) | those that write its name, and `guard` |
 
-**Every test runs** (it says why: `Every test runs: …`) when it cannot tell: for `tests/main.rs`, `tests/common/` and
-`tests/fixtures/` (every test uses them); `src/lib.rs`, `src/main.rs` and the crates' root files (`src/sw_*.rs`); a file
+**Every test runs** (it says why: `Every test runs: …`) when it cannot tell: for `tests/main.rs`, `tests/main/`, `tests/common/`
+and `tests/fixtures/` (every test uses them); `src/lib.rs`, `src/main.rs` and the crates' root files (`src/sw_*.rs`); a file
 of the program that no test file is named by or writes the path of; any other file (`Cargo.toml`, `crates/`, `scripts/`,
 `.github/`); a commit that is not on the branch; and a change that reaches every test file anyway.
 
@@ -106,8 +106,10 @@ library again, and about 2.3 GB of programs in every worktree.)
 - A test file is still the file of one area.
 - What the files share (`common`, `far`, `review_kit`, `move_home`) is declared once in `tests/main.rs`. A file reaches it
   as `use crate::common;`.
-- **A new test file is one `mod` line in `tests/main.rs`**, in its place in the list. The guard fails a file left out,
-  which would never be built or run.
+- **A new test file is one `mod` line in the group of its area, `tests/main/<area>.rs`**, in its place in the list (a
+  group is a `macro_rules!` that the `groups!(…)` line of `tests/main.rs` runs, so the modules stay at the root of the
+  program and keep their names; a new group is one more name in that line). The guard fails a file left out, also one
+  whose group that line does not name: it would never be built or run.
 
 All the tests run side by side in that one process, so whatever a test changes of the process is everyone's: the
 environment (a world takes its turn, below; a test that sets it without a world takes the same turn,

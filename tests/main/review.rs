@@ -1,0 +1,51 @@
+//! Pull requests, rearm and remerge, remote boards, research, retry, settings, store, submit, sync and take over: one `mod` line for each of its test files.
+macro_rules! review {
+    () => {
+        mod pull_requests;
+        mod pull_requests_actions_only;
+        mod pull_requests_already;
+        mod pull_requests_checks;
+        mod pull_requests_expected;
+        mod pull_requests_merge;
+        mod pull_requests_no_checks_permission;
+        mod push_timeout;
+        mod real_terminal;
+        mod rearm;
+        mod rearm_stuck;
+        mod remerge;
+        mod remote;
+        mod remote_board;
+        mod remote_files;
+        mod remote_more;
+        mod remote_open;
+        mod remote_why;
+        mod research;
+        mod research_more;
+        mod research_rest;
+        mod research_setting;
+        mod research_start;
+        mod retry;
+        mod retry_agent;
+        mod review_timeout;
+        mod settings;
+        mod settings_more;
+        mod settings_move;
+        mod start_together;
+        mod status_kept;
+        mod status_kept_board;
+        mod store;
+        mod store_rest;
+        mod submit;
+        mod submit_coordinator;
+        mod submit_more;
+        mod submit_turns;
+        mod sync;
+        mod sync_behind;
+        mod sync_conflict;
+        mod sync_many;
+        mod sync_remote;
+        mod tabs;
+        mod take_over;
+        mod take_over_more;
+    };
+}
