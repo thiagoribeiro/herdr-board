@@ -39,6 +39,14 @@ pub fn free_ended(t: &Task) -> u64 { match agent_now(t) { Agent::Gone => super::
 fn at_rest(t: &Task) -> bool { ended(t) && !crate::runner::runner_alive(t) && !t.at("tidy").is_object() }
 /// Nothing changed on the task for an hour: its open agent is not talked to.
 fn quiet(t: &Task) -> bool { super::changed_at(&crate::store::files::dir_of(t.s("id")).join("task.json")).map(|at| crate::clock::now() - at >= HOUR_MS).unwrap_or(false) }
+/// A done task whose worktree was kept for its unmerged work, clean now, and whose branch main has since taken in (by
+/// hash or by content): its clean-up is tried again, so the worktree and the branch go.
+fn unkept(t: &Task) -> bool {
+    let wt = std::path::Path::new(t.s("worktree"));
+    t.s("stage") == "done" && !t.b("archivedAt") && t.b("branch") && wt.is_dir() && crate::store::settings::lookup::setting("workspace.cleanup", Some(t)) == json!(true)
+        && strings(t.at("kept")).iter().any(|k| k.contains(crate::land::cleanup::UNMERGED)) && crate::flow::git::dirty(wt).is_empty()
+        && crate::land::cleanup::landed(t, &crate::store::repos::folder_of(t.s("id")), &crate::flow::git::head_of(wt))
+}
 /// The folders of tasks at work, and your repos: never a leftover.
 fn working(tasks: &[Task]) -> Vec<PathBuf> {
     let mut v: Vec<PathBuf> = tasks.iter().filter(|t| !ended(t)).flat_map(|t| [cwd_of(t), PathBuf::from(t.s("worktree"))]).filter(|p| !p.as_os_str().is_empty()).collect();
@@ -57,6 +65,7 @@ pub fn sweep_with(dry: bool) -> Value {
         for t in &tasks {
             let there: Vec<PathBuf> = super::places_of(t).into_iter().filter(|p| p.is_dir()).collect();
             if (there.is_empty() && !std::path::Path::new(t.s("worktree")).is_dir()) || !at_rest(t) { continue; } // herdr is asked only where there is something
+            if !dry && unkept(t) { crate::runner::spawn_runner("cleanup", t.s("id"), &["--merged"]); continue; }
             let shell = match agent_now(t) {
                 Agent::Gone => { for p in there { let n = remove(&p); add("temporary files of an ended task", &p, n); } None }
                 // Open at rest (`workspace.cleanup` off): all but its program's own folders, once nobody talked to it for an hour.

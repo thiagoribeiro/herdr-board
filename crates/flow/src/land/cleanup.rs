@@ -33,6 +33,13 @@ fn still_ms() -> i64 { std::env::var("HERDR_BOARD_STILL_MS").ok().and_then(|v| v
 fn settle_ms() -> i64 { std::env::var("HERDR_BOARD_SETTLE_MS").ok().and_then(|v| v.parse().ok()).unwrap_or(5000) }
 #[derive(Clone, Copy)]
 struct AgentNow { busy: bool, unknown: bool, why: Why }
+/// What a worktree kept for the work on its branch says (the sweep looks for it to try again).
+pub const UNMERGED: &str = "(unmerged work on ";
+/// Nothing on the branch at `tip` that your checkout or the commit it started from does not already have, by hash or by
+/// content.
+pub fn landed(t: &Task, root: &Path, tip: &str) -> bool {
+    tip.is_empty() || ["HEAD", t.s("baseSha"), t.s("from")].iter().filter(|r| !r.is_empty()).any(|r| git_out(root, &["merge-base", "--is-ancestor", tip, r]).is_ok() || flow::git::brings_nothing(root, tip, r))
+}
 pub fn cleanup_with(t: &Task, o: Opts) -> Cleanup {
     let root = folder_of(t.s("id"));
     let link = t.at("link");
@@ -130,9 +137,7 @@ pub fn cleanup_with(t: &Task, o: Opts) -> Cleanup {
     if still && api.is_none() && !sock.is_empty() && (link.b("pane") || link.b("workspace")) { return later(vec![format!("{} (its herdr session cannot be reached)", tilde(&cwd_of(t).display().to_string()))]); }
     if in_use() { return used(); }
     let moved = || tip_of() != tip || o.still.map(|f| !f()).unwrap_or(false);
-    // Nothing on the branch that your checkout or the commit it started from does not already have.
-    let landed = || tip.is_empty() || ["HEAD", t.s("baseSha"), t.s("from")].iter().filter(|r| !r.is_empty()).any(|r| git_out(&root, &["merge-base", "--is-ancestor", &tip, r]).is_ok());
-    let spent = o.keep_unmerged && t.b("branch") && landed();
+    let spent = t.b("branch") && o.delete_branch != "always" && landed(t, &root, &tip);
     let wt = t.s("worktree");
     let wt_short = tilde(wt);
     let mut ends = Ended::default();
@@ -140,7 +145,7 @@ pub fn cleanup_with(t: &Task, o: Opts) -> Cleanup {
         if t.at("plan").b("locked") { crate::plan::lock::unlock(t); } // read-only while its plan waited: a worktree that cannot be written cannot be removed
         if !flow::git::dirty(Path::new(wt)).is_empty() { return keep(format!("{wt_short} (uncommitted changes)")); }
         if moved() { return keep(format!("{wt_short} (new work arrived during clean-up)")); }
-        if o.keep_unmerged && t.b("branch") && !spent { return keep(format!("{wt_short} (unmerged work on {})", t.s("branch"))); }
+        if o.keep_unmerged && t.b("branch") && !spent { return keep(format!("{wt_short} {UNMERGED}{})", t.s("branch"))); }
         let teardown = command_of(&setting("workspace.teardown", Some(t)));
         if !teardown.is_empty() {
             let env = vec![("HERDR_BOARD_ID".to_string(), t.t("id")), ("HERDR_BOARD_WORKTREE".into(), wt.into()), ("HERDR_BOARD_REPO".into(), root.display().to_string())];
@@ -202,7 +207,8 @@ pub fn tidy(id: &str, delete_branch: &str) {
     let mut left = false;
     let _ = update_wait(id, 10000, |t| {
         if !same(t) { return Ok(Change::Keep); }
-        let msg = prev.as_ref().filter(|p| p.has("msg")).map(|p| p.t("msg")).unwrap_or_else(|| t.t("msg"));
+        // Tried again after it was kept (the sweep): what it said it kept then is not said again.
+        let msg = prev.as_ref().filter(|p| p.has("msg")).map(|p| p.t("msg")).unwrap_or_else(|| { let k = strings(t.at("kept")); if k.is_empty() { t.t("msg") } else { t.s("msg").replacen(&format!(" Kept: {}", k.join(", ")), "", 1) } });
         // In use: tried again by the housekeeping pass, and after a turn of the agent only once it has been quiet a while.
         // What kept it in use, every thing, is kept with it for `details`.
         let quiet_from = if kept.turn { now() } else { prev.as_ref().map(|p| p.i("quietFrom")).unwrap_or(0) };
