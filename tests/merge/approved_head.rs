@@ -1,5 +1,6 @@
-//! Your yes is for the commit you approved: a new commit after it, or main merged in (whose review the gate keeps),
-//! waits for your yes again and says what changed since; with nothing changed the approved commit merges as it is.
+//! Your yes is for the commit you approved: a new commit after it, or main merged in with a conflict resolved, waits for
+//! your yes again and says what changed since; a clean merge of main (whose review the gate keeps) and nothing changed
+//! both merge on the yes you gave.
 use crate::common;
 use common::*;
 use serde_json::{json, Value};
@@ -46,21 +47,58 @@ fn a_new_commit_after_your_yes_is_checked_and_reviewed_then_waits_for_your_yes_a
 }
 
 #[test]
-fn main_merged_in_after_your_yes_keeps_its_review_and_is_shown_as_only_main_and_you_confirm_again() {
+fn a_clean_merge_of_main_after_your_yes_keeps_the_yes_the_check_runs_again_and_it_merges_by_itself() {
+    let w = world();
+    let id = approval(&w);
+    commit(&w.root, "g.txt", "main moves"); // main moves; your yes catches the branch up with it
+    finish_line::approve(&id, None, false).unwrap();
+    let t = settle(&id);
+    assert_eq!(t.s("stage"), "done", "{} {}", t.s("msg"), t.at("failure")); assert!(!t.s("msg").contains("Changed since"), "{}", t.s("msg"));
+    assert!(w.root.join("f.txt").exists() && w.root.join("g.txt").exists());
+    assert_eq!((checks(&w), review_history(&t).len()), (2, 1), "the check runs on the merged result, the review is not repeated");
+}
+
+#[test]
+fn a_merge_of_main_with_a_resolved_conflict_after_your_yes_still_waits_for_your_yes_again() {
     let w = world();
     let id = approval(&w);
     let approved = task(&id).t("reviewedHead");
-    commit(&w.root, "g.txt", "main moves"); // main moves; your yes catches the branch up with it
+    commit(&w.root, "f.txt", "main moves f"); // the task's own file: the merge conflicts
+    let main = git(&w.root, &["rev-parse", "HEAD"]);
+    w.script(json!({ "worker": [{ "merge": main, "files": { "f.txt": "merged\n" }, "commit": "resolve", "note": "Resolved." }] }));
     finish_line::approve(&id, None, false).unwrap();
     settle(&id);
-    let t = back_to_you(&w, &id, &approved);
-    assert!(t.s("msg").contains("only main was merged in; 1 file (g.txt)."), "{}", t.s("msg"));
-    // the gate that keeps a review after a clean merge of main still does: the check runs, the review is not repeated
-    assert!(t.s("msg").contains("review 1 still stands"), "{}", t.s("msg"));
-    assert!(t.at("review").b("keptAt")); assert_eq!((checks(&w), review_history(&t).len()), (2, 1));
-    let t = approve_again(&id, "only main was merged in");
+    let t = task(&id);
+    assert!(t.s("msg").contains("only main was merged in, resolving conflicts in 1 file (f.txt)"), "{}", t.s("msg"));
+    assert!(t.at("review").b("keptAt")); assert_eq!(review_history(&t).len(), 1);
+    assert_eq!(read(&w.root.join("f.txt")), "new\n", "nothing merged");
+    assert_eq!(t.s("stage"), "approval", "{}", t.at("failure")); assert!(!t.b("mergeIntent"));
+    assert_ne!(t.t("reviewedHead"), approved);
+    let t = approve_again(&id, "resolving conflicts in 1 file");
     assert_eq!(t.s("stage"), "done", "{}", t.at("failure"));
-    assert!(w.root.join("f.txt").exists()); assert_eq!(checks(&w), 2);
+    assert_eq!(read(&w.root.join("f.txt")), "merged\n");
+}
+
+#[test]
+fn a_clean_merge_of_main_on_the_tasks_own_file_after_one_while_it_waited_still_keeps_your_yes() {
+    let w = world();
+    // One file of 20 lines: the task changes the last, main the first, then the tenth; every merge is clean.
+    let lines = |first: &str, tenth: &str, last: &str| (1..=20).map(|i| match i { 1 => first.to_string(), 10 => tenth.to_string(), 20 => last.to_string(), _ => format!("line {i}") }).collect::<Vec<_>>().join("\n") + "\n";
+    let main = |text: String, message: &str| { std::fs::write(w.root.join("big.txt"), text).unwrap(); git(&w.root, &["add", "-A"]); git(&w.root, &["commit", "-qm", message]); };
+    main(lines("line 1", "line 10", "line 20"), "big");
+    let pass = json!({ "verdict": { "meets": true, "text": "Good.", "findings": [] } });
+    w.script(json!({ "worker": [{ "files": { "big.txt": lines("line 1", "line 10", "TASK") }, "commit": "task", "note": "Did." }], "reviewer": [pass.clone(), pass] }));
+    let id = w.add("Chain"); delegate(&id); assert_eq!(settle(&id).s("stage"), "approval");
+    main(lines("MAIN1", "line 10", "line 20"), "main moves while it waits");
+    sw::housekeeping::housekeeping(&w.socket, sw::housekeeping::Force::Yes);
+    let t = settle(&id);
+    assert!(t.at("review").b("keptAt"), "the review is kept for the merge while it waited");
+    main(lines("MAIN1", "MAIN2", "line 20"), "main moves after your yes");
+    finish_line::approve(&id, None, false).unwrap();
+    let t = settle(&id);
+    assert_eq!(t.s("stage"), "done", "{}", t.s("msg"));
+    assert_eq!(read(&w.root.join("big.txt")), lines("MAIN1", "MAIN2", "TASK"));
+    assert_eq!(review_history(&t).len(), 1, "the review is not repeated");
 }
 
 #[test]
