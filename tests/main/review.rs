@@ -12,6 +12,7 @@ macro_rules! review {
         mod real_terminal;
         mod rearm;
         mod rearm_stuck;
+        mod release_script;
         mod remerge;
         mod remote;
         mod remote_board;

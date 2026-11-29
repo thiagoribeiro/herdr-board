@@ -175,4 +175,5 @@ With none, it says what to do and stops at once, so Herdr is never held up.
 - The plugin's build step (`sh bin/run.sh --fetch`) only gets the program, and builds it from source when it cannot
   download it.
 - `HERDR_BOARD_RELEASES` names another place for the releases (a fork, a mirror, a folder as `file:///…`).
-- The release files are built for every version tag by `.github/workflows/release.yml`.
+- The release files are built for every version tag by `.github/workflows/release.yml`; [making a release](release.md)
+  does it all in one script.
