@@ -2,20 +2,25 @@
 //! comes back to you instead of landing a commit you never saw (finish/pipeline_end.rs). A clean merge of main is not one.
 use crate::json::*;
 use crate::store::repos::git_out;
-use crate::sync::main_word;
+use crate::sync::{main_word, merge_only};
 use crate::text::many;
 use std::path::Path;
 
 /// None: `head` is the commit you approved (its `mergeIntent`'s, or none was recorded), or only main was merged in
 /// with no conflict resolved, and your yes stands. Else what changed since, ending in what to do. `review`: the one the
-/// new commit has. One kept since the commit you approved (finish/pipeline.rs, by sync::merge_only's rule) says that main
-/// merged in is all that changed, and which conflicts the merge resolved.
+/// new commit has. One kept (finish/pipeline.rs, by sync::merge_only's rule) says that main merged in is all that
+/// changed, and which conflicts the merges resolved.
 pub fn changed_since(t: &Obj, tree: &str, head: &str, review: Option<&Value>) -> Option<String> {
     let (approved, main) = (t.at("mergeIntent").s("verifiedHead"), t.s("syncedTo"));
     if tree.is_empty() || approved.is_empty() || head.is_empty() || approved == head { return None; }
-    // A review kept since the commit you approved means no commit of the task's own (sync::merge_only): with no
-    // conflict resolved either, your yes stands, and git is not asked.
-    let kept = review.map(|r| r.at("kept")).filter(|k| k.s("from") == approved);
+    // A review kept means only main was merged in since the commit it looked at (sync::merge_only). Kept from the commit
+    // you approved, it says so for your yes as it is; kept from an earlier one (main merged in while it waited), the
+    // merges since your yes are made again to tell. Only main, with no conflict resolved: your yes stands.
+    let again: Value;
+    let kept = match review.map(|r| r.at("kept")).filter(|k| !k.s("from").is_empty()) {
+        Some(k) if k.s("from") != approved => { again = merge_only(tree, approved, main); Some(&again).filter(|m| m.b("ok")) }
+        k => k,
+    };
     if kept.is_some_and(|k| k.arr("resolved").is_empty()) { return None; }
     let dir = Path::new(tree);
     let lines = |args: &[&str]| -> Vec<String> { git_out(dir, args).unwrap_or_default().lines().map(String::from).collect() };

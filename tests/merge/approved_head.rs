@@ -80,6 +80,28 @@ fn a_merge_of_main_with_a_resolved_conflict_after_your_yes_still_waits_for_your_
 }
 
 #[test]
+fn a_clean_merge_of_main_on_the_tasks_own_file_after_one_while_it_waited_still_keeps_your_yes() {
+    let w = world();
+    // One file of 20 lines: the task changes the last, main the first, then the tenth; every merge is clean.
+    let lines = |first: &str, tenth: &str, last: &str| (1..=20).map(|i| match i { 1 => first.to_string(), 10 => tenth.to_string(), 20 => last.to_string(), _ => format!("line {i}") }).collect::<Vec<_>>().join("\n") + "\n";
+    let main = |text: String, message: &str| { std::fs::write(w.root.join("big.txt"), text).unwrap(); git(&w.root, &["add", "-A"]); git(&w.root, &["commit", "-qm", message]); };
+    main(lines("line 1", "line 10", "line 20"), "big");
+    let pass = json!({ "verdict": { "meets": true, "text": "Good.", "findings": [] } });
+    w.script(json!({ "worker": [{ "files": { "big.txt": lines("line 1", "line 10", "TASK") }, "commit": "task", "note": "Did." }], "reviewer": [pass.clone(), pass] }));
+    let id = w.add("Chain"); delegate(&id); assert_eq!(settle(&id).s("stage"), "approval");
+    main(lines("MAIN1", "line 10", "line 20"), "main moves while it waits");
+    sw::housekeeping::housekeeping(&w.socket, sw::housekeeping::Force::Yes);
+    let t = settle(&id);
+    assert!(t.at("review").b("keptAt"), "the review is kept for the merge while it waited");
+    main(lines("MAIN1", "MAIN2", "line 20"), "main moves after your yes");
+    finish_line::approve(&id, None, false).unwrap();
+    let t = settle(&id);
+    assert_eq!(t.s("stage"), "done", "{}", t.s("msg"));
+    assert_eq!(read(&w.root.join("big.txt")), lines("MAIN1", "MAIN2", "TASK"));
+    assert_eq!(review_history(&t).len(), 1, "the review is not repeated");
+}
+
+#[test]
 fn with_nothing_changed_since_your_yes_the_commit_you_approved_merges_at_once() {
     let w = world();
     let id = approval(&w);
