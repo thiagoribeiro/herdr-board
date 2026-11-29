@@ -7,6 +7,15 @@ set -eu
 
 say() { echo "release: $*"; }
 die() { echo "release: $*" >&2; exit 1; }
+# Runs "$@" every 5 s, up to 60 times, until it prints something, and prints that; else stops with message $1.
+wait_for() {
+    what=$1; shift
+    for _ in $(seq 60); do
+        out=$("$@") && [ -n "$out" ] && { echo "$out"; return; }
+        sleep 5
+    done
+    die "$what"
+}
 
 # The CHANGELOG entry of version $1 for the `NUMBER<TAB>TITLE` lines on stdin: by PR number, each ending in one dot after its number.
 entry() {
@@ -32,9 +41,12 @@ tag=v$version branch=release/$version
 [ "$(git branch --show-current)" = main ] || die "not on main: switch to a clean main first"
 [ -z "$(git status --porcelain)" ] || die "the working tree is not clean"
 git fetch -q origin main --tags
-[ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] || die "main is not origin/main: pull or push first"
+base=$(git rev-parse HEAD)
+[ "$base" = "$(git rev-parse origin/main)" ] || die "main is not origin/main: pull or push first"
 git rev-parse -q --verify "refs/tags/$tag" >/dev/null && die "the tag $tag exists already"
-grep -qx "version = \"$version\"" Cargo.toml && die "Cargo.toml is at $version already"
+current=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml)
+[ "$current" != "$version" ] && [ "$(printf '%s\n' "$current" "$version" | sort -V | tail -n 1)" = "$version" ] ||
+    die "$version is not above the current version $current"
 
 last=$(git describe --tags --abbrev=0 --match 'v*') || die "no earlier version tag"
 since=$(git log -1 --format=%cI "$last")
@@ -55,17 +67,25 @@ git switch -q -c "$branch"
 sed -i "s/^version = \".*\"$/version = \"$version\"/" Cargo.toml herdr-plugin.toml
 sed -i "0,/\"version\": \".*\"/s//\"version\": \"$version\"/" package.json
 cargo update --workspace --offline
-{ sed -n 1,2p CHANGELOG.md; echo "$draft"; echo; sed -n '3,$p' CHANGELOG.md; } > CHANGELOG.md.new && mv CHANGELOG.md.new CHANGELOG.md
-grep -qx "version = \"$version\"" Cargo.toml || die "Cargo.toml was not bumped"
-grep -qx "version = \"$version\"" herdr-plugin.toml || die "herdr-plugin.toml was not bumped"
+DRAFT=$draft awk '{ print } /^# Changelog$/ && !done { print ""; print ENVIRON["DRAFT"]; done = 1 }' CHANGELOG.md > CHANGELOG.md.new
+mv CHANGELOG.md.new CHANGELOG.md
+for f in Cargo.toml herdr-plugin.toml; do grep -qx "version = \"$version\"" $f || die "$f was not bumped"; done
 grep -q "\"version\": \"$version\"" package.json || die "package.json was not bumped"
+grep -q "^## $version " CHANGELOG.md || die "CHANGELOG.md has no '# Changelog' line to put the entry under"
 
 say "opening the PR"
 git commit -qam "release: $version"
 git push -q -u origin "$branch"
 gh pr create --base main --head "$branch" --title "release: $version" --body "$draft"
 say "waiting for CI"
+# Right after the PR is opened GitHub may not list its checks yet, and `gh pr checks` would fail with "no checks reported".
+wait_for "no CI check started on $branch" \
+    gh pr view "$branch" --json statusCheckRollup --jq '.statusCheckRollup | length | select(. > 0)' >/dev/null
 gh pr checks "$branch" --watch --fail-fast
+# A PR merged into main meanwhile would be in this release but in no CHANGELOG entry.
+git fetch -q origin main
+[ "$(git rev-parse origin/main)" = "$base" ] ||
+    die "main moved while CI ran: close the PR, delete $branch here and on origin, switch to main and run again"
 gh pr merge "$branch" --merge --delete-branch
 
 say "tagging the merge commit"
@@ -73,17 +93,14 @@ git switch -q main
 git pull -q --ff-only origin main
 merge=$(gh pr view "$branch" --json mergeCommit --jq .mergeCommit.oid)
 [ "$(git rev-parse HEAD)" = "$merge" ] || die "main is not at the merge commit $merge: tag it by hand"
+[ "$(git rev-parse "$merge^1")" = "$base" ] ||
+    die "main moved just before the merge: add its new PRs to the $version entry of CHANGELOG.md, then tag by hand"
 git tag "$tag" "$merge"
 git push -q origin "$tag"
 
 say "waiting for the Release workflow of $tag"
-id=
-for _ in $(seq 60); do
-    id=$(gh run list --workflow release.yml --branch "$tag" --json databaseId --jq '.[0].databaseId // empty')
-    [ -n "$id" ] && break
-    sleep 5
-done
-[ -n "$id" ] || die "the Release workflow did not start for $tag"
+id=$(wait_for "the Release workflow did not start for $tag" \
+    gh run list --workflow release.yml --branch "$tag" --json databaseId --jq '.[0].databaseId // empty')
 gh run watch "$id" --exit-status
 hb=$(command -v herdr-board || echo "${HERDR_BOARD_HOME:-$HOME/.herdr-board}/data/bin/herdr-board")
 [ -x "$hb" ] || die "herdr-board is neither on PATH nor at $hb: run 'herdr-board update $version' by hand"
