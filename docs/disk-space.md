@@ -28,7 +28,8 @@ what it makes after that goes in the sweep once nobody talked to it for an hour.
 touched.
 
 A done task's branch that brings main nothing (its changes are there already, by a squash or a rebase merge: compared by
-files, not by hashes) counts as merged: its worktree and branch go, unless something in the worktree is uncommitted.
+files, not by hashes) counts as merged: its worktree and branch go, unless something in the worktree is uncommitted. A
+worktree kept for its unmerged work goes in the sweep once main has taken that work in.
 
 ### What it left running
 

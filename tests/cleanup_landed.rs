@@ -70,3 +70,20 @@ fn removing_a_squash_merged_task_deletes_its_branch() {
     assert!(kept.is_empty(), "{kept:?}");
     assert!(!Path::new(t.s("worktree")).exists()); assert!(!branch_there(&w, &t));
 }
+
+#[test]
+fn the_sweep_removes_a_kept_worktree_once_main_has_its_work() {
+    let w = world_with(Opts { repo: true, settings: json!({ "review.when": "never" }), ..Default::default() });
+    let t = squashed(&w, 1);
+    let tree = Path::new(t.s("worktree"));
+    std::fs::write(tree.join("new.txt"), "new\n").unwrap(); git(tree, &["add", "-A"]); git(tree, &["commit", "-qm", "new"]);
+    sw::land::cleanup_job(t.s("id"), "merged");
+    assert!(kept(t.s("id")).contains("unmerged work"), "{}", kept(t.s("id")));
+    sw::leftovers::sweep::sweep(); settle(t.s("id"));
+    assert!(tree.exists() && branch_there(&w, &t), "still unmerged: kept");
+    git(&w.root, &["merge", "--squash", t.s("branch")]); git(&w.root, &["commit", "-qm", "squashed new"]);
+    sw::leftovers::sweep::sweep();
+    let c = settle(t.s("id"));
+    assert!(c.b("cleaned") && !c.b("kept") && !c.s("msg").contains("Kept:"), "{}", c.s("msg"));
+    assert!(!tree.exists() && !branch_there(&w, &t));
+}
