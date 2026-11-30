@@ -1,5 +1,5 @@
 id = "herdr-board"
-name = "Projects"
+name = "Herdr Board"
 version = "1.5.1"
 # The oldest herdr this plugin was actually verified on.
 min_herdr_version = "0.9.3"
