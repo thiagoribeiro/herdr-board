@@ -13,6 +13,7 @@ herdr plugin install thiagoribeiro/herdr-board
 - Herdr 0.9.3 or newer. Your **running** Herdr server must be 0.9.3 or newer too: an older one refuses the plugin until
   it is restarted.
 - `git`, and `curl` or `wget` to download the program.
+- On macOS, Rust and Cargo (no release file is made for macOS, so the board is built from source).
 - Optional: `gh` (pull requests) and `tailscale` (private review links).
 
 No Node, no npm: the board is one program.
@@ -158,8 +159,8 @@ front door ([the board in the web UI (Ovis)](web-ui.md)).
 
 ## Details: which program runs
 
-The program is one file per platform: `herdr-board-linux-x86_64`, `-linux-aarch64`, `-macos-x86_64`,
-`-macos-aarch64`. The Linux ones run on any Linux.
+Releases hold two files, `herdr-board-linux-x86_64` and `herdr-board-linux-aarch64`, which run on any Linux. On macOS
+there is no release file: the program is built from source with Cargo ([rustup.rs](https://rustup.rs)).
 
 Every command Herdr runs for the plugin goes through `bin/run.sh`, which runs the first of these it finds:
 

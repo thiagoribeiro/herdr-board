@@ -8,7 +8,7 @@ anything merges. Your checkout is never touched.
 
 <p align="center"><a href="docs/get-started.md"><img src="assets/buttons/install-herdr-board.svg" alt="Install herdr-board" /></a></p>
 
-<p align="center"><sub>✓&nbsp;Free,&nbsp;MIT&nbsp;licensed &nbsp; ✓&nbsp;Runs&nbsp;on&nbsp;your&nbsp;machines,&nbsp;no&nbsp;hosted&nbsp;service &nbsp; ✓&nbsp;macOS&nbsp;and&nbsp;Linux,&nbsp;Herdr&nbsp;0.9.3+</sub></p>
+<p align="center"><sub>✓&nbsp;Free,&nbsp;MIT&nbsp;licensed &nbsp; ✓&nbsp;Runs&nbsp;on&nbsp;your&nbsp;machines,&nbsp;no&nbsp;hosted&nbsp;service &nbsp; ✓&nbsp;Linux&nbsp;and&nbsp;macOS,&nbsp;Herdr&nbsp;0.9.3+</sub></p>
 
 ## The problem
 
@@ -40,9 +40,11 @@ working agent. A task that needs an answer, a permission or a sign-in shows unde
 
 ## What sets it apart
 
-- **Routing per task.** Every role picks its own program and model, and the setting can be yours, one repo's or one
-  task's, with the nearest value winning: `herdr-board delegate 12 --worker.agent codex/gpt-6.1-sol` for one task,
-  `herdr-board set reviewer.agent claude/opus --repo my-app` for a repo. [Models and effort](docs/models.md) and
+- **Routing per task.** With `route.mode coordinator` the Coordinator picks a model for each task from your own catalog
+  (`models.toml`) and records why. You can also set it by hand: every role picks its own program and model, and the
+  setting can be yours, one repo's or one task's, with the nearest value winning:
+  `herdr-board delegate 12 --worker.agent codex/gpt-6.1-sol` for one task, `herdr-board set reviewer.agent claude/opus --repo my-app` for a repo.
+  [Models and effort](docs/models.md) and
   [agent programs](docs/agents.md) list what each program accepts.
 - **Continuity across agents.** When a working agent cannot go on (out of allowance, logged out, its provider down),
   the next agent in `worker.fallback` takes the task over with a brief built from what the board recorded: where the
@@ -59,10 +61,11 @@ working agent. A task that needs an answer, a permission or a sign-in shows unde
 
 You need:
 
-- [Herdr](https://herdr.dev) 0.9.3 or newer, on macOS or Linux
+- [Herdr](https://herdr.dev) 0.9.3 or newer, on Linux (x86_64 or aarch64) or macOS
 - Git, and `curl` or `wget`
 - An agent CLI the board can start: Claude Code, Codex, pi, or another agent [Herdr supports](docs/agents.md)
-- Optional: `gh` for pull requests, `tailscale` for private review links, Rust/Cargo only if you build the program yourself
+- Optional: `gh` for pull requests, `tailscale` for private review links
+- On macOS, [Rust and Cargo](https://rustup.rs): releases ship Linux programs only, so the plugin builds the board from source there
 
 Install the plugin, then open the board:
 
@@ -71,7 +74,7 @@ herdr plugin install thiagoribeiro/herdr-board
 herdr plugin action invoke open --plugin herdr-board   # or run the plugin's action "Open the work board"
 ```
 
-The plugin downloads one prebuilt program for your platform; there is no Node and no npm. In the board, `Enter` sends
+On Linux the plugin downloads one prebuilt program; on macOS the install step builds the same program with Cargo (a few minutes). There is no Node and no npm. In the board, `Enter` sends
 what you type to the Coordinator, `Ctrl+S` puts an agent on the selected task, and `?` lists every key.
 [Getting started](docs/get-started.md) and [installing](docs/install.md) cover the first run and removing the plugin.
 

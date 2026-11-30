@@ -2,7 +2,7 @@
 #
 # Runs when a tag `v*` is pushed (`git tag v1.3.0 && git push origin v1.3.0`), or by hand with a tag to build the files
 # of an existing release again; by hand with `dry_run` it builds and checks every file but attaches nothing, to test the
-# workflow itself. Each file is `herdr-board-<os>-<arch>` (os linux, arch x86_64|aarch64; this fork builds Linux only) with its `.sha256`
+# workflow itself. Each file is `herdr-board-<os>-<arch>` (os linux, arch x86_64|aarch64; releases are built for Linux only) with its `.sha256`
 # beside it: bin/run.sh and `herdr-board update` download exactly these names. The Linux files are static (musl), so
 # they run on any Linux. The tag must be the version in Cargo.toml and herdr-plugin.toml, or the run fails: run.sh asks
 # for the release named by Cargo.toml's version.
