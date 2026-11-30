@@ -1,92 +1,94 @@
-<p align="center"><img src="https://img.shields.io/badge/Herdr%20Board-work%20board%20for%20Herdr%20agents-2ea44f?style=flat-square&labelColor=24292f" alt="Herdr Board | work board for Herdr agents" /></p>
-
-<h3 align="center">One list for the work your coding agents do in parallel, and the decisions only you can make</h3>
-
-Herdr Board is a terminal work board for [Herdr](https://herdr.dev). You type what needs doing; it starts a coding agent
-for each task in its own worktree and branch, has a second agent review the result, and waits for your yes before
-anything merges. Your checkout is never touched.
+<p align="center"><img src="https://img.shields.io/badge/Herdr%20Board-terminal%20work%20board%20for%20Herdr-2ea44f?style=flat-square&labelColor=24292f" alt="Herdr Board | terminal work board for Herdr" /></p>
 
 <p align="center"><a href="docs/get-started.md"><img src="assets/buttons/install-herdr-board.svg" alt="Install herdr-board" /></a></p>
 
 <p align="center"><sub>✓&nbsp;Free,&nbsp;MIT&nbsp;licensed &nbsp; ✓&nbsp;Runs&nbsp;on&nbsp;your&nbsp;machines,&nbsp;no&nbsp;hosted&nbsp;service &nbsp; ✓&nbsp;Linux&nbsp;and&nbsp;macOS,&nbsp;Herdr&nbsp;0.9.3+</sub></p>
 
-## The problem
+You get back from the coffee machine. In the board's list, one task sits under `needs you`: Claude hit its usage
+limit halfway through the work. Another sits there too: the reviewer found a problem in a change. You want to know
+what each one needs from you, and you don't want to walk through four panes to find out.
 
-Running several agents at once in Herdr works until the bookkeeping takes over. Each agent needs its own brief and
-branch, someone has to notice when one is stuck or waiting for an answer, every finished change needs checking before
-it lands, and you end up re-reading a dozen panes to remember what is where. Herdr Board keeps that bookkeeping in one
-place, so your attention goes to the decisions.
+That is the whole job of Herdr Board. It runs your coding agents in [Herdr](https://herdr.dev), one task per
+worktree and branch, keeps track of where each one stands, and holds the merge until you say yes. Your own checkout
+is never touched.
 
-## What it looks like
+## A task from start to merge
 
-The board is a full-screen Herdr tab. Its list has five groups, in the order they need you: `needs you`,
-`ready to approve`, `working`, `to do` and `done`, and each row shows the task's agent, its review round, its pull
-request and how far it has got. Herdr's sidebar shows a copy of each live agent's row, so you see the same state from
-any space.
-
-Here is a short run, from request to merge (simplified):
+You type the request in the board and press `Enter`. The Coordinator, a small agent that turns requests into tasks,
+makes it task 12. An illustrative run, shortened:
 
 ```
-you      Add CSV export to the reports page                   Enter   → the Coordinator makes task 12
-board    12  working   claude · worker   work/12-csv-export
-board    12  working   finished · checks running · review #1
-board    12  ready to approve   review passed · draft PR #41   Ctrl+L → you say yes
-board    12  done      merged at the reviewed commit · branch and worktree removed
+12  Add CSV export to the reports page      claude · worker     work/12-csv-export
+12  working       claude hit its usage limit after 3 commits
+12  working       codex took over in the same worktree · brief: 3 commits, review finding #1 open
+12  working       finished · checks running · review #2
+12  ready to approve   review passed · draft PR #41              Ctrl+L → you say yes
+12  done          merged at the reviewed commit · branch and worktree removed
 ```
 
-The sequence is always the same: the agent commits its work, the board merges `main` into the branch, the repo's own
-check runs, a draft pull request opens and a second agent reviews it. A failed check or review goes straight back to the
-working agent. A task that needs an answer, a permission or a sign-in shows under `needs you` until you reply.
+The codex agent did not start from scratch. The board gave it the task as you wrote it, your replies so far, the
+commits already on the branch, whether anything was left uncommitted, and the review finding that was still open.
+Codex then worked on top of that, in the same pane and the same branch.
+
+The handover only happens because a fallback is set. Without one, task 12 waits under `needs you` with the limit
+message until you decide what to do. Nothing extra runs in the meantime.
+
+Every finished change goes through the same steps: the agent commits, the board merges `main` into the branch, the
+repo's own check runs, a draft pull request opens, and a second agent reviews it. A failed check or review goes back to
+the working agent. Anything that needs you — an answer, a permission, a sign-in — stays under `needs you` until you
+reply.
 
 ## What sets it apart
 
-- **Routing per task.** With `route.mode coordinator` the Coordinator picks a model for each task from your own catalog
-  (`models.toml`) and records why. You can also set it by hand: every role picks its own program and model, and the
-  setting can be yours, one repo's or one task's, with the nearest value winning:
-  `herdr-board delegate 12 --worker.agent codex/gpt-6.1-sol` for one task, `herdr-board set reviewer.agent claude/opus --repo my-app` for a repo.
-  [Models and effort](docs/models.md) and
+- **Routing per task.** Set `route.mode coordinator` and the Coordinator picks a model for each task from your own
+  catalog (`~/.herdr-board/models.toml`) and records the reason. The default is `none`: every task runs on the agent
+  you set. You can also name a program and model per role, for every task, one repo or one task, and the nearest
+  setting wins: `herdr-board delegate 12 --worker.agent codex/gpt-6.1-sol` for one task, or
+  `herdr-board set reviewer.agent claude/opus --repo my-app` for a repo. [Models and effort](docs/models.md) and
   [agent programs](docs/agents.md) list what each program accepts.
-- **Continuity across agents.** When a working agent cannot go on (out of allowance, logged out, its provider down),
-  the next agent in `worker.fallback` takes the task over with a brief built from what the board recorded: where the
-  task stands, what the review said, what is left. Nothing runs until that moment. [Fallback](docs/fallback.md) and
-  [handing over](docs/handing-over.md) describe it.
-- **Notes per project.** `worker.notes` gives an agent the few Markdown notes that bear on its one task, from a repo's
-  entry or from a single task, and a repo's `.herdr-board.json` holds its setup and check command. The Coordinator reads
-  a folder of your own notes separately ([the Coordinator's notes](docs/coordinator-notes.md)). See [task notes](docs/task-notes.md).
+- **Fallback when an agent cannot go on.** `worker.fallback` is a list of agents tried in order, and it is `none` by
+  default, so nothing changes until you set one. The next agent takes over only when the working agent's provider is
+  down after the board's own retries, when it is out of allowance or logged out, or when its work still fails the
+  review or the check after `review.rounds` tries. A review you have set up with `reviewer.fallback` is handled the same
+  way. Nothing is promised beyond that: a takeover does not fix a bad plan, and when the list runs out the task waits
+  for you. [Fallback](docs/fallback.md) and [handing over](docs/handing-over.md) describe the details.
+- **Notes per project.** `worker.notes` gives an agent only the Markdown notes that bear on its task, from a repo's
+  entry or from one task. A repo's `.herdr-board.json` names its setup and check commands. The Coordinator reads a
+  folder of your own notes separately ([the Coordinator's notes](docs/coordinator-notes.md)); see
+  [task notes](docs/task-notes.md).
 - **Plans, attempts and limits.** Ask for [a plan first](docs/plan.md), [several attempts with one kept](docs/attempts.md),
-  or a cap on [time and tokens](docs/limits.md); [automations](docs/automations.md) add tasks on a schedule or when
+  or a cap on [time and tokens](docs/limits.md). [Automations](docs/automations.md) add tasks on a schedule or when
   something happens on the board.
 
-## Install
+## Try it
 
 You need:
 
 - [Herdr](https://herdr.dev) 0.9.3 or newer, on Linux (x86_64 or aarch64) or macOS
 - Git, and `curl` or `wget`
-- An agent CLI the board can start: Claude Code, Codex, pi, or another agent [Herdr supports](docs/agents.md)
+- An agent CLI the board can start: Claude Code, Codex, pi, or another [agent Herdr supports](docs/agents.md)
 - Optional: `gh` for pull requests, `tailscale` for private review links
-- On macOS, [Rust and Cargo](https://rustup.rs): releases ship Linux programs only, so the plugin builds the board from source there
+- On macOS, [Rust and Cargo](https://rustup.rs). Releases ship Linux programs only, so the plugin builds the board from
+  source there.
 
-Install the plugin, then open the board:
+Install the plugin and open the board:
 
 ```bash
 herdr plugin install thiagoribeiro/herdr-board
-herdr plugin action invoke open --plugin herdr-board   # or run the plugin's action "Open the work board"
+herdr plugin action invoke open --plugin herdr-board   # or run the action "Open the work board" in Herdr
 ```
 
-On Linux the plugin downloads one prebuilt program; on macOS the install step builds the same program with Cargo (a few minutes). There is no Node and no npm. In the board, `Enter` sends
-what you type to the Coordinator, `Ctrl+S` puts an agent on the selected task, and `?` lists every key.
-[Getting started](docs/get-started.md) and [installing](docs/install.md) cover the first run and removing the plugin.
+On Linux the plugin downloads one prebuilt program. On macOS the install builds the same program with Cargo, which
+takes a few minutes. There is no Node and no npm. Then:
 
-Check the setup at any time:
+- Type a small task and press `Enter`: the Coordinator turns it into a task.
+- Press `Ctrl+S` to put an agent on the selected task right away.
+- Press `?` to see every key.
 
-```bash
-herdr-board doctor
-```
-
-It checks the program, the plugin in Herdr, your agent programs and their settings, free disk space and leftover
-worktrees, and exits non-zero when something needs fixing. [Troubleshooting](docs/troubleshooting.md#the-health-check)
-lists every check.
+[Getting started](docs/get-started.md) covers the first run and [installing](docs/install.md) covers removing the plugin.
+Check the setup at any time with `herdr-board doctor`: it checks the program, the plugin, your agent programs, free
+disk space and leftover worktrees, and exits non-zero when something needs fixing.
+[Troubleshooting](docs/troubleshooting.md#the-health-check) lists every check.
 
 To update:
 
@@ -114,7 +116,7 @@ service as usual.
 
 Only the ones it made. Each task works on its own branch `work/<n>-<title>` in its own worktree. It merges only on your
 yes, at the commit that was reviewed, unless you set `merge.by itself`. When a task is done its worktree and branch are
-removed, unless they hold unsaved or unmerged work; `workspace.cleanup false` keeps everything.
+removed, unless they hold unsaved or unmerged work. `workspace.cleanup false` keeps everything.
 
 ### Where do tasks live?
 
@@ -123,8 +125,8 @@ Coordinator's chat, automations and reports. [The home folder](docs/home-folder.
 
 ### Can I run several boards?
 
-One board per machine holds every repo, each task tagged with its repo. Each machine has its own board, and the
-other machines' tasks can be shown beside yours. [Several boards](docs/several-boards.md) has the details.
+One board per machine holds every repo, with each task tagged by its repo. The other machines' tasks can be shown
+beside yours. [Several boards](docs/several-boards.md) has the details.
 
 ### Can I use it in the browser or on my phone?
 
@@ -137,11 +139,11 @@ explains the setup.
 The board is free and [MIT licensed](LICENSE). Your agent CLI's usual usage charges apply: each task is a full agent
 session plus a review, and the Coordinator and the Watcher make small model calls as they work.
 
-### What if the safety settings aren't enough?
+### Are the safety settings enough?
 
-They are soft guards, not a sandbox. By default nothing merges without your yes, and a review that failed is never
-merged by a plain yes. But agents have a shell and full access, a review is a second agent's judgement and not a
-proof, and an automation runs with nobody watching. Use `worker.access ask`, [a plan first](docs/plan.md) and
+They are soft guards, not a sandbox. By default nothing merges without your yes, and a review that failed is not merged
+by a plain yes. But agents have a shell and full access, a review is a second agent's judgement and not a proof, and
+an automation runs with nobody watching. Use `worker.access ask`, [a plan first](docs/plan.md) and
 [limits](docs/limits.md) to tighten it.
 
 ## Documentation
@@ -158,5 +160,5 @@ Herdr Board is released under the [MIT License](LICENSE). Copyright (c) 2026 Eli
 
 ## Acknowledgments
 
-Herdr Board grew out of [herdr-projects](https://github.com/eliasstravik/shepherdr/tree/legacy-herdr-projects) by
-Elias Stravik, the terminal-only board for Herdr this project started from. Thank you for the original design.
+Herdr Board started from [herdr-projects](https://github.com/eliasstravik/shepherdr/tree/legacy-herdr-projects) by
+Elias Stravik, the terminal board for Herdr that this project grew out of. Thank you for the original design.
