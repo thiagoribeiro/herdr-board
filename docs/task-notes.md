@@ -14,6 +14,9 @@ herdr-board add "Share the parser" --repo herdr-board \
 herdr-board set worker.notes ~/Documents/obsidian/Agentes/herdr-board/projetos/herdr-board.md --repo herdr-board
 ```
 
+Commas split the list, and nothing else does: a path keeps its spaces and its letters (`~/Downloads/Plano de
+evolução.md`), and a comma inside a file's name stays in that path.
+
 The nearest value wins, as for every list: the task's own list replaces the repo's. Nothing adds up.
 
 ## How the Coordinator picks them

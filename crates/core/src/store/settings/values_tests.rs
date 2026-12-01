@@ -14,3 +14,12 @@ fn values() {
     assert_eq!(check("repo.key", &json!("hsw"), "").unwrap(), json!("HSW"));
     assert!(check("worker.access", &json!("ask"), "pi").is_err());
 }
+#[test]
+fn a_list_splits_on_commas_only() {
+    // BRD-25: a note's path with spaces, a comma and non-ASCII letters in its name stays one path.
+    let long = "/home/u/Downloads/Herdr Board — Plano de evolução_ planejamento, execução e controle humano.md";
+    assert_eq!(check("worker.notes", &json!(format!("/a/map.md,{long}")), "").unwrap(), json!(["/a/map.md", long]));
+    assert_eq!(check("worker.notes", &json!("~/a.md, ~/b.md"), "").unwrap(), json!(["~/a.md", "~/b.md"]));
+    assert_eq!(check("workspace.include", &json!(".env, .npmrc"), "").unwrap(), json!([".env", ".npmrc"]));
+    assert_eq!(check("workspace.include", &json!("my file.txt"), "").unwrap(), json!(["my file.txt"]));
+}

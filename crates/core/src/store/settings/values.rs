@@ -131,10 +131,20 @@ fn check_agent(e: &Entry, v: &Value) -> Res<Value> {
     Ok(json!(if n.model.is_empty() { k } else { format!("{k}/{}", n.model) }))
 }
 fn split_words(s: &str) -> Vec<String> { s.split(|c: char| c.is_whitespace() || c == ',').filter(|x| !x.is_empty()).map(String::from).collect() }
-fn items_of(v: &Value) -> Option<Vec<String>> {
+/// A list's items: split on commas only, so a path keeps its spaces; a piece after a path that is no path itself is the
+/// rest of that path's name (a comma in a file name), not an item of its own.
+fn list_items(s: &str) -> Vec<String> {
+    let path = |x: &str| x.starts_with('/') || x.starts_with('~');
+    let mut out: Vec<String> = vec![];
+    for piece in s.split(',') {
+        match out.last_mut() { Some(last) if path(last.trim()) && !path(piece.trim()) && !piece.trim().is_empty() => { last.push(','); last.push_str(piece); } _ => out.push(piece.to_string()) }
+    }
+    out
+}
+fn items_of(v: &Value, split: fn(&str) -> Vec<String>) -> Option<Vec<String>> {
     match v {
         Value::Array(a) => if a.iter().all(|x| x.is_string()) { Some(a.iter().map(text).collect()) } else { None },
-        Value::String(s) => Some(split_words(s)),
+        Value::String(s) => Some(split(s)),
         _ => None,
     }
 }
@@ -184,7 +194,7 @@ fn check_ty(e: &Entry, v: &Value) -> Res<Value> {
         Ty::Issues => super::issues::check(name, v),
         Ty::Agents => {
             if let Value::String(s) = v { if s.trim().to_lowercase() == NONE { return Ok(json!(NONE)); } }
-            let Some(items) = items_of(v) else { return refuse(format!("{name} is a list of agents ({}, each with an optional model after a slash), or none.", KIND_NAMES.join(", "))) };
+            let Some(items) = items_of(v, split_words) else { return refuse(format!("{name} is a list of agents ({}, each with an optional model after a slash), or none.", KIND_NAMES.join(", "))) };
             let names: Vec<String> = items.iter().map(|x| x.trim().to_string()).filter(|x| !x.is_empty()).collect();
             if names.is_empty() { return refuse(format!("{name} needs a list of agents ({}, each with an optional model after a slash), or none.", KIND_NAMES.join(", "))); }
             if names.iter().any(|x| x.to_lowercase() == NONE) { return refuse(format!("{name}: none stands alone. Say none, or a list of agents without it.")); }
@@ -209,7 +219,7 @@ fn check_ty(e: &Entry, v: &Value) -> Res<Value> {
         }
         Ty::List => {
             if let Value::String(s) = v { if s.trim().to_lowercase() == NONE { return Ok(json!(NONE)); } }
-            let Some(items) = items_of(v) else { return refuse(format!("{name} is a list of names, or none.")) };
+            let Some(items) = items_of(v, list_items) else { return refuse(format!("{name} is a list of names, or none.")) };
             let out: Vec<String> = items.iter().map(|x| x.trim().to_string()).filter(|x| !x.is_empty()).collect();
             Ok(if out.is_empty() { json!(NONE) } else { json!(out) })
         }

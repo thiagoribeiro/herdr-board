@@ -42,13 +42,18 @@ fn unchanged_delivery_is_reused_but_new_evidence_invalidates_the_cache() {
     sw::digest::run::tick_with(&rows(&id), &run);
     assert_eq!(sw::digest::cached(&task(&id)), body());
     assert_eq!(task(&id).at("digestAttempt").at("usage").i("input_tokens"), 100);
-    patch(&id, |t| { t.put("at", sw::clock::now() + 1000); t.put("prMerged", true); t.put("watch", json!({ "progress": 90 })); }).unwrap();
+    patch(&id, |t| { t.put("at", sw::clock::now() + 1000); t.put("watch", json!({ "progress": 90 })); }).unwrap();
     sw::digest::run::tick_with(&rows(&id), &run);
     assert_eq!(calls.get(), 1, "polls and workflow transitions do not regenerate evidence summaries");
+    // A landing is a fact the board checked: the summary is made again, once.
+    patch(&id, |t| { t.put("pr", "https://github.com/o/r/pull/2"); t.put("prMerged", true); }).unwrap();
+    sw::digest::run::tick_with(&rows(&id), &run);
+    sw::digest::run::tick_with(&rows(&id), &run);
+    assert_eq!(calls.get(), 2);
     patch(&id, |t| { t.put("review", json!({ "head": "abc1234", "meets": false, "text": "A defect remains", "findings": [{ "severity": "major", "subject": "Missing validation" }] })); }).unwrap();
     assert!(sw::digest::cached(&task(&id)).is_null());
     sw::digest::run::tick_with(&rows(&id), &run);
-    assert_eq!(calls.get(), 2);
+    assert_eq!(calls.get(), 3);
     assert!(sw::digest::cached(&task(&id)).arr("observed")[0].as_str().unwrap().contains("Independent review"));
     assert!(task(&id).b("summary"), "original evidence is retained");
 }
