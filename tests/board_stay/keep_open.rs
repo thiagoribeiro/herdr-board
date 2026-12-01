@@ -101,30 +101,27 @@ static CALLS: AtomicUsize = AtomicUsize::new(0);
 fn count(_: &str) { CALLS.fetch_add(1, Ordering::SeqCst); }
 
 #[test]
-fn the_keepers_pass_runs_every_three_seconds_and_one_at_a_time() {
+fn the_keepers_pass_is_due_every_three_seconds_and_runs_one_at_a_time() {
     let w = world();
     let sockets = vec![w.socket.clone()];
+    assert!(sw::keeper::keep_due());
+    assert!(!sw::keeper::keep_due(), "not yet: three seconds");
+    sw::clock::advance(3000);
+    assert!(sw::keeper::keep_due());
     let n = || CALLS.load(Ordering::SeqCst);
     let start = n();
     sw::keeper::keep_pass(&sockets, count);
     assert_eq!(n(), start + 1);
-    sw::keeper::keep_pass(&sockets, count);
-    assert_eq!(n(), start + 1, "not yet: three seconds");
-    sw::clock::advance(3000);
-    sw::keeper::keep_pass(&sockets, count);
-    assert_eq!(n(), start + 2);
     // A pass still running: the next gives way.
-    sw::clock::advance(3000);
     assert!(!sw::keeper::keeping(true));
     sw::keeper::keep_pass(&sockets, count);
-    assert_eq!(n(), start + 2);
+    assert_eq!(n(), start + 1);
     sw::keeper::keeping(false);
     // The real step, handed in: a board seen and gone is opened again on the first pass.
     herdr(&w);
     running(&w);
     keep(&w.socket);
     gone(&w);
-    sw::clock::advance(3000);
     sw::keeper::keep_pass(&sockets, keep);
     assert_eq!(boards(&w).len(), 1);
 }

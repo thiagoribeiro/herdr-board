@@ -52,9 +52,10 @@ pub fn key(s: &mut State, p: &Press, fx: &mut Vec<Effect>) {
         let r = s.current().cloned();
         return super::keys::run(s, pick.id, r.as_ref(), fx);
     }
-    // ? with nothing typed closes it; any other character, and the editing keys, go into the words.
+    // ? with nothing typed closes it; any other character, and the editing keys but a new line, go into the words.
     let typed = p.ch.is_some() && !p.chord.starts_with("ctrl+") && !p.chord.starts_with("alt+");
     if typed && empty && is(p, K::Menu) { s.menu = None; return; }
+    if is(p, K::Newline) { return; } // the words are one line
     if m.words.handle(p) { found(m); }
 }
 /// The words changed: no line picked, from the top.

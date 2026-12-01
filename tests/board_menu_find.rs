@@ -148,3 +148,13 @@ fn behind_main_has_no_yes_line_nor_hint_and_its_key_says_why_undo_shows_after_an
     o.s.sel = third.clone(); o.load(); o.press(&["space"]);
     assert!(!ids(&o).contains(&K::ChatMessage) && !o.screen(120).last().unwrap().contains(&key_name("chatMessage")));
 }
+
+#[test]
+fn a_new_line_is_never_typed_into_the_words() {
+    let w = world();
+    let id = w.add("Add a greeting");
+    let mut b = on(&w, &id);
+    b.press(&["?"]); b.typed("arch"); b.press(&["shift+enter"]); b.typed("x");
+    assert_eq!(words(&b.s), "archx");
+    assert!(b.text().lines().next().unwrap().contains("find: archx▏"));
+}

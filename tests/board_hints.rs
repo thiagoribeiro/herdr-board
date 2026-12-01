@@ -144,3 +144,17 @@ fn the_chats_key_is_on_the_line_only_with_a_message_and_the_chat_unfolded() {
     s.s.chat_folded = true;
     assert!(!sw::board::view::hints::chat_key_on(&s.s, r.as_ref()), "folded: not on the line");
 }
+
+#[test]
+fn talking_to_a_machine_that_runs_an_older_version_its_message_is_the_chats_and_its_key_is_on() {
+    let w = world();
+    let mut s = open(&w.root, 34); s.s.side = false;
+    s.s.remotes.insert("vm-old".into(), sw::board::data::Remote { ok: true, ..Default::default() });
+    s.s.scope = "*".into();
+    // Space on its machine's row: the chat talks to that machine's Coordinator.
+    let head = format!("{}machine\tvm-old", sw::board::update::heads::HEAD);
+    (s.s.sel, s.s.reply, s.s.reply_id) = (head.clone(), true, head);
+    let target = sw::board::update::coords::talking(&s.s).expect("talking to vm-old's Coordinator");
+    assert!(matches!(sw::board::view::coords::source(&s.s, &target), sw::board::view::coords::Source::Muted(_, p) if !p.is_empty()));
+    assert!(sw::board::view::chat::chat_said(&s.s, None), "the chat shows that it runs an older herdr-board");
+}

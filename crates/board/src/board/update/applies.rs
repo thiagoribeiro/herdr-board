@@ -15,9 +15,8 @@ fn of(words: impl Into<String>, cli: Option<String>) -> Option<Line> { Some(Line
 
 /// Key `k`'s line for the row `r` right now; None where it does nothing.
 pub fn line(s: &State, k: K, r: Option<&Obj>) -> Option<Line> {
-    if matches!(k, K::Yes | K::SendBack | K::Stop | K::Archive | K::Pin | K::Call | K::Pilot) {
-        return resolve(s, k, r).filter(|a| a.listed()).map(|a| Line { words: a.words(), cli: a.case().1.and_then(|c| fill(s, k, c, r)) });
-    }
+    // A key resolve.rs answers is its action's; one it answers nothing for has no arm below either.
+    if let Some(a) = resolve(s, k, r) { return a.listed().then(|| Line { words: a.words(), cli: a.case().1.and_then(|c| fill(s, k, c, r)) }); }
     if r.is_none() { if let Some(w) = super::pilot::menu_label(s, k) { return of(w, None); } } // a coordinator's row
     let next_scope = super::remotes::scope_next(s);
     match k {
