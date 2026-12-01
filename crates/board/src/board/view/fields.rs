@@ -127,11 +127,11 @@ pub fn identity(r: &Obj) -> String {
 pub fn updated(r: &Obj) -> Option<(i64, &'static str)> {
     let role = crate::state::role_of(r);
     let w = r.at("watch");
-    let seen = if w.s("role") == role && w.b("at") { Some((w.i("at"), if w.s("from") == crate::status_kept::TRANSCRIPT { "its conversation" } else { "the Watcher" })) } else { None };
-    let agent = (crate::flow::pane_owner::active_role(r) == "agent" && r.at("last").b("at")).then(|| (r.at("last").i("at"), "its agent"));
-    let step = r.arr("steps").last().filter(|x| x.b("at")).map(|x| (x.i("at"), "a step it reported"));
-    let fact = |k: &str, what: &'static str| { let v = if k.contains('.') { let (a, b) = k.split_once('.').unwrap(); r.at(a).i(b) } else { r.i(k) }; (v > 0).then_some((v, what)) };
-    let over = r.arr("handovers").last().filter(|h| h.b("at")).map(|h| (h.i("at"), "a hand-over"));
-    let began = Some((crate::state::began(r, role), "its run starting")).filter(|x| x.0 > 0);
-    [fact("stageSince", "its stage"), fact("blocked.at", "its question"), step, seen, agent, began, over].into_iter().flatten().max_by_key(|x| x.0)
+    let seen = if w.s("role") == role { w.i("at") } else { 0 };
+    let agent = if crate::flow::pane_owner::active_role(r) == "agent" { r.at("last").i("at") } else { 0 };
+    let last = |k: &str| r.arr(k).last().map(|x| x.i("at")).unwrap_or(0);
+    [(r.i("stageSince"), "its stage"), (r.at("blocked").i("at"), "its question"), (last("steps"), "a step it reported"),
+        (seen, if w.s("from") == crate::status_kept::TRANSCRIPT { "its conversation" } else { "the Watcher" }), (agent, "its agent"),
+        (crate::state::began(r, role), "its run starting"), (last("handovers"), "a hand-over")]
+        .into_iter().filter(|x| x.0 > 0).max_by_key(|x| x.0)
 }

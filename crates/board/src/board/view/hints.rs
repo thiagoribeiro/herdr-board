@@ -116,7 +116,7 @@ impl Cand {
 }
 /// What can be done with the task `r` now, the main thing first: from its own row alone, whichever row is selected and
 /// whoever the chat talks to.
-pub fn actions<'a>(s: &State, r: &Obj) -> impl Iterator<Item = Hint> + 'a {
+pub fn actions(s: &State, r: &Obj) -> impl Iterator<Item = Hint> {
     use Cand::*;
     let agent_on = is_agent(r);
     let reply = || if agent_on { Key(K::Talk) } else { Says(K::Talk, "talk about this task") };
