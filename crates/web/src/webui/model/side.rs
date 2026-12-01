@@ -80,9 +80,8 @@ pub fn side_of(s: &mut State, t: &Theme) -> Obj {
     let head = crate::board::update::heads::is_head(&s.sel);
     let actions: Vec<(String, String)> = buttons_of(s, r.as_ref(), who.as_ref(), false).into_iter().filter(|(id, _)| !TERMINAL_ONLY.contains(&id.as_str()) && !CHAT_OWN.contains(&id.as_str()) && !(id == "back" && open) && !(id == "enter" && head)).collect();
     let pick = |id: &str| typing.iter().find(|(i, _)| i == id).map(|(_, l)| l.clone()).unwrap_or_default();
-    // More: only what applies now and is not a button already, in the buttons' own words. A key with no button on the
-    // page (the settings page, yours, the terminal's size) has no entry; yes and send back are buttons when they apply.
-    // Which keys do something now is the board's own decision (update/applies.rs): here only what the page shows otherwise.
+    // More: what applies now, as the board decides it (update/applies.rs), in the buttons' own words. A key with no
+    // button on the page (the settings page, yours, the terminal's size) has no entry; yes and send back are buttons.
     let menu: Vec<Value> = crate::board::update::menu::items(s).into_iter().filter(|i| {
         let id = entry(i.id).name;
         !i.mine && !TERMINAL_ONLY.contains(&id) && entry(i.id).web.is_some() && !["yes", "sendBack"].contains(&id)

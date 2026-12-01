@@ -77,6 +77,10 @@ pub fn preview(r: &Obj) -> Preview {
     let last = k.parts.iter().filter(|p| !p.sent).last().cloned().unwrap_or_default();
     Preview { who: k.who, text: last.text, raw: last.raw, note: last.note }
 }
+/// Has `coord_talk` anything to show, an error aside, without making its parts (the chat's key: chat::chat_said).
+pub fn coord_says(v: &crate::coordinator::look::Look, screen: &str) -> bool {
+    if !v.readable && v.status.is_some() { !screen.is_empty() } else { !v.talk.is_empty() || !v.said.is_empty() || v.state == "blocked" || !v.sent.is_empty() }
+}
 /// The Coordinator's conversation, in the same parts.
 pub fn coord_talk(v: &crate::coordinator::look::Look, screen: &str) -> (Vec<Part>, bool, bool, bool) {
     // An autopilot wake is no words of yours: it stands under its own name, as the board's words do, and says only why
