@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.6.0 (2026-12-01)
+
+- Give Herdr Board its own project identity (#30).
+- Give Herdr Board its own project identity (#31).
+- Evolution plan phase 0: baseline audit and capability matrix (#32).
+- Fix missed turn end, notes path split, stale summaries (#33).
+
 ## 1.5.1 (2026-11-29)
 
 - Split the test module list in tests/main.rs (#24).

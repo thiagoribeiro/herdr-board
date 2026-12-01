@@ -1,6 +1,6 @@
 id = "herdr-board"
 name = "Herdr Board"
-version = "1.5.1"
+version = "1.6.0"
 # The oldest herdr this plugin was actually verified on.
 min_herdr_version = "0.9.3"
 description = "A terminal work board for Herdr: each task runs in its own worktree, a second agent reviews it, and you decide what merges"
