@@ -7,6 +7,7 @@ pub mod from;
 pub mod jobs;
 pub mod launch;
 pub mod notes;
+pub mod open;
 pub mod rules;
 pub mod worktree;
 pub use jobs::{delegate_job, reopen, restart_job};

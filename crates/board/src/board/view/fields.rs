@@ -10,7 +10,7 @@ use crate::research::is_research;
 use crate::shown::ink::{Ink, Inked};
 use crate::shown::queue::queued;
 use crate::shown::row_says::{row_fields, sentence, with_why};
-use crate::shown::states::{board_step, in_review, is_live, reviewer_mark, status_ink};
+use crate::shown::states::{board_step, in_review, is_live, reviewer_mark, reviewer_word, standing, status_ink, under_review};
 
 /// The automations' mark: an arrow going round, where every task's mark is round, a diamond or a sign.
 pub const AUTO_MARK: &str = "⟳";
@@ -108,4 +108,27 @@ pub fn fields(s: &State, t: &Theme, r: &Obj, now: i64) -> F {
     }
     let f = row_fields(r, now);
     F { bar: f.bar, percent: f.percent, eta: f.eta, review: f.review, pr: f.pr, elapsed: f.elapsed, ago: f.ago, ..Default::default() }
+}
+/// Where a task stands, in the words of its row's State: archived, the reviewer's word while it reviews, else its standing.
+pub fn stand(r: &Obj) -> String { if r.b("archivedAt") { "archived".into() } else if under_review(r) { reviewer_word(r).into() } else { standing(r) } }
+/// Who is in its active session, from what was read with the task (shown/session.rs: `onIt`): `reviewer codex ·
+/// default model`. A model not known yet says so; "" for a task with no agent.
+pub fn identity(r: &Obj) -> String {
+    let o = r.at("onIt");
+    if !o.b("program") { return String::new(); }
+    let model = if o.b("model") { o.t("model") } else if o.s("role") == "agent" { "model unknown".into() } else { "default model".into() };
+    format!("{} {} · {model}", o.s("role"), o.s("program"))
+}
+/// The latest fact recorded about the task, and what it was: a step its agent reported, a question it asked, what was
+/// seen of its run, its stage changing, its run starting, a hand-over. None for an old row with none of them.
+pub fn updated(r: &Obj) -> Option<(i64, &'static str)> {
+    let role = crate::state::role_of(r);
+    let w = r.at("watch");
+    let seen = if w.s("role") == role && w.b("at") { Some((w.i("at"), if w.s("from") == crate::status_kept::TRANSCRIPT { "its conversation" } else { "the Watcher" })) } else { None };
+    let agent = (crate::flow::pane_owner::active_role(r) == "agent" && r.at("last").b("at")).then(|| (r.at("last").i("at"), "its agent"));
+    let step = r.arr("steps").last().filter(|x| x.b("at")).map(|x| (x.i("at"), "a step it reported"));
+    let fact = |k: &str, what: &'static str| { let v = if k.contains('.') { let (a, b) = k.split_once('.').unwrap(); r.at(a).i(b) } else { r.i(k) }; (v > 0).then_some((v, what)) };
+    let over = r.arr("handovers").last().filter(|h| h.b("at")).map(|h| (h.i("at"), "a hand-over"));
+    let began = Some((crate::state::began(r, role), "its run starting")).filter(|x| x.0 > 0);
+    [fact("stageSince", "its stage"), fact("blocked.at", "its question"), step, seen, agent, began, over].into_iter().flatten().max_by_key(|x| x.0)
 }

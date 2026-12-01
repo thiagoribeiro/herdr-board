@@ -8,7 +8,7 @@ use crate::limits::shown::{time_line, tokens_line, NEAR};
 use crate::limits::spent::can_count;
 use crate::shown::ink::{Ink, Inked};
 use crate::shown::review_words::{review_note, round_words};
-use crate::shown::states::{failed_review, reviewer_word, reviewing, standing};
+use crate::shown::states::{failed_review, reviewing};
 use crate::shown::words::{age, bar, clean, merged, pr_number, pr_color};
 use crate::status_words::{needs, review_tally};
 use crate::store::retries::{for_allowance, waiting_of};
@@ -37,7 +37,7 @@ pub fn status(k: &mut Kit, c: &Ctx, r: &Obj) -> (usize, Top, usize, String) {
     let when = format!("{}{}{}", if working { "for " } else { "" }, age(c.now - if r.b("at") { r.i("at") } else { c.now }), if working { "" } else { " ago" });
     let mut rows: Vec<(&'static str, Vec<Inked>)> = vec![("head", vec![k.head("Status", None)])];
     let under = crate::shown::states::under_review(r);
-    let stand = if r.b("archivedAt") { "archived".to_string() } else if under { reviewer_word(r).into() } else { standing(r) };
+    let stand = crate::board::view::fields::stand(r);
     let rw = round_words(r);
     rows.push(("state", k.fact("State", k.flow(vec![c.mark.clone().add(Inked::plain(" ")).add(Inked::of(stand.clone(), ink).bold()), if (reviewing(r) || r.s("stage") == "approval") && !rw.is_empty() { Inked::of(rw, ink) } else { Inked::new() }, Kit::dim(when)], None, " · "))));
     // What it waits for, or waited for, before it starts (after.rs): each task, and whether it is done.

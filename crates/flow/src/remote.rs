@@ -213,11 +213,12 @@ pub fn door_with(what: &str, req: &Value, bytes: &[u8]) -> Res<Value> {
                 "stop" => { let s = talk::stop(&id)?; ok(talk::stopped(&format!("{id}: stopped."), &s.msg)) }
                 // Where a task stands, whole, with its closing note: for a coordinator elsewhere that looks after it.
                 "details" => { let mut d = tidy(finish_line::details(&id)?); crate::autopilot::history::with_note(&mut d); Ok(json!({ "ok": true, "msg": "", "details": d })) }
-                // Going into a task from another machine: reopen its space and restart its exited agent here first,
+                // Going into a task from another machine: its active session (the reviewer's while it is under review),
+                // its space reopened and its exited agent restarted here first,
                 // with the same function the local board calls, and answer with the pane to attach to. With `focus`
                 // (a board in a herdr window) this machine's herdr puts it in front, as the local board does.
                 "reopen" => {
-                    let (pane, has, t) = crate::delegate::jobs::reopen(&id, true)?;
+                    let (pane, has, t) = crate::delegate::open::reopen_session(&id, true)?;
                     let mut a = json!({ "ok": true, "msg": "", "pane": pane.at("pane_id"), "workspace": pane.t("workspace_id"), "hasAgent": has });
                     if req.b("focus") {
                         if let Err(e) = crate::delegate::jobs::bring_forward(&crate::flow::task::h(&t), &pane, has) { return Ok(json!({ "ok": false, "msg": format!("{}'s herdr did not go to it: {}", check::hostname(), e.message) })); }

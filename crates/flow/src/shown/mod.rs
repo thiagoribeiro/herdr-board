@@ -4,6 +4,7 @@ pub mod ink;
 pub mod queue;
 pub mod review_words;
 pub mod row_says;
+pub mod session;
 pub mod states;
 pub mod turn;
 pub mod words;
