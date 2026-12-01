@@ -30,9 +30,11 @@ fn esc_hides_but_never_shows_the_chat_and_a_task_with_no_agent_is_talked_about_t
     let chat_key = regex::escape(&key_name("chatMessage"));
     w.script(json!({ "coordinator": [{ "said": "Added proj/1." }, { "said": "Delegated proj/1." }, { "said": "Shorter now." }] }));
     let mut s = open(&w.root, 34);
-    s.rows = 60; s.press(&["?"]); assert!(has(&s.text(), &format!("{chat_key} +hide the chat's latest message")), "{}", s.text()); assert!(!has(&s.text(), "restart the Coordinator|new Coordinator|Coordinator's chat")); s.press(&["esc"]); s.rows = 34;
+    // Nothing said yet: the chat's key has nothing to show, so no line for it.
+    s.rows = 60; s.press(&["?"]); assert!(!has(&s.text(), &format!("{chat_key} +hide the chat's latest message")), "{}", s.text()); assert!(!has(&s.text(), "restart the Coordinator|new Coordinator|Coordinator's chat")); s.press(&["esc"]); s.rows = 34;
     s.typed("build a login page"); s.press(&["enter"]); drain(); s.load();
     assert!(s.text().contains("Added proj/1."));
+    s.rows = 60; s.press(&["?"]); assert!(has(&s.text(), &format!("{chat_key} +hide the chat's latest message")), "{}", s.text()); s.press(&["esc"]); s.rows = 34;
     // Hidden: who you talk to (the box's edge), and the line you type on.
     s.press(&["alt+c"]);
     let top = regex::escape(&crate::board_chat::top_name());

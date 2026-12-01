@@ -34,7 +34,7 @@ fn the_hint_line_names_the_task_once_and_says_what_esc_goes_back_from() {
     sw::store::tasks::update(&id, |t| { t.put("stage", "progress"); Ok(sw::store::tasks::Change::Write) }).unwrap(); s.s.stick = id.clone(); s.load();
     assert_eq!(hints(&mut s, 120), "ctrl+s put an agent on this task · ctrl+x put it back in to do · ? all keys");
     assert_eq!(sw::board::update::menu::items(&s.s).into_iter().find(|i| i.key == "ctrl+x").map(|i| i.label).unwrap_or_default(), "put this task back in to do");
-    s.press(&["?"]); assert_eq!(hints(&mut s, 120), "↑↓ pick a key · enter press it · esc close the menu"); s.press(&["esc"]);
+    s.press(&["?"]); assert_eq!(hints(&mut s, 120), "↑↓ pick a key · enter press it · esc close the menu · type to find"); s.press(&["esc"]);
     let job = sw::store::inbox::new_dispatch("@far fix the build", obj(json!({ "remote": "far" }))).unwrap();
     s.load(); s.s.sel = job.t("id");
     assert_eq!(hints(&mut s, 120), "ctrl+x stop sending this · enter take the words back to change · ? all keys");
@@ -93,4 +93,68 @@ fn while_you_type_the_hint_line_says_who_gets_the_words_and_the_box_edge_names_n
     assert!(last.starts_with("enter send to ") && last.contains("vm-a's coordinator · "), "{text}");
     assert!(!text.contains("To: "), "{text}");
     assert_eq!(hints(&mut s, 32), "enter send");
+}
+
+fn put(id: &str, v: serde_json::Value) { sw::store::tasks::update(id, |t| { for (k, x) in v.as_object().unwrap() { t.put(k, x.clone()); } Ok(sw::store::tasks::Change::Write) }).unwrap(); }
+
+#[test]
+fn yes_and_send_back_are_on_the_hint_line_exactly_where_resolve_shows_them_in_its_words() {
+    use sw::board::keys::{key_name, K};
+    use sw::board::update::resolve::{resolve, Act};
+    let w = world();
+    let fail = |fix: bool, sent: bool| json!({ "title": "Check failed", "detail": "x", "agentCanFix": fix, "next": "Look at it.", "sentAt": if sent { json!(1) } else { json!(null) } });
+    let cases = [
+        json!({ "stage": "approval", "state": "blocked", "kind": "permission", "agent": "claude" }),
+        json!({ "stage": "approval", "state": "blocked", "kind": "permission", "agent": "claude", "syncBlocked": { "why": "a conflict" } }),
+        json!({ "stage": "approval", "state": "blocked", "kind": "permission", "agent": "claude", "mergeFailed": true, "failure": fail(true, false) }),
+        json!({ "stage": "stopped", "state": "idle", "agent": "claude", "limitStop": { "role": "agent" } }),
+        json!({ "stage": "stopped", "state": "idle", "agent": "claude", "limitStop": { "role": "reviewer" } }),
+        json!({ "stage": "nosummary", "state": "error", "agent": "claude" }),
+        json!({ "stage": "failed", "state": "error", "agent": "claude", "failure": fail(true, false) }),
+        json!({ "stage": "working", "state": "working", "agent": "claude", "failure": fail(true, true) }),
+        json!({ "stage": "failed", "state": "error", "agent": "claude", "failure": fail(false, false) }),
+        json!({ "stage": "plan", "state": "blocked", "kind": "permission", "agent": "claude" }),
+        json!({ "stage": "asks", "state": "blocked", "kind": "auth", "agent": "claude" }),
+    ];
+    for c in cases {
+        let id = w.add("Add a greeting");
+        put(&id, c.clone());
+        let mut s = open(&w.root, 34); s.s.side = false; s.s.sel = id.clone(); s.load();
+        let line = hints(&mut s, 400);
+        let r = s.s.current().cloned();
+        for k in [K::Yes, K::SendBack] {
+            let a = resolve(&s.s, k, r.as_ref());
+            let shown = a.as_ref().is_some_and(|a| a.shown());
+            assert_eq!(line.contains(&format!("{} ", key_name(if k == K::Yes { "yes" } else { "sendBack" }))), shown, "{c} {k:?} {a:?}: {line}");
+            let words = a.map(|a| if matches!(a, Act::Again { .. }) && line.contains("retry as it is") { "retry as it is".to_string() } else { a.hint() }).unwrap_or_default();
+            if shown { assert!(line.contains(&words) || line.contains(&words.replace("this task's agent", "the agent")), "{c} {k:?}: {words} in {line}"); }
+        }
+    }
+}
+
+#[test]
+fn the_chats_key_is_on_the_line_only_with_a_message_and_the_chat_unfolded() {
+    let w = world_with(Opts { repo: true, settings: json!({ "review.when": "never" }), ..Default::default() });
+    w.script(json!({ "worker": [{ "status": "working", "said": "Looking at it." }] }));
+    let id = w.add("Add a greeting");
+    delegate(&id); settle(&id);
+    let mut s = open(&w.root, 34); s.s.side = false; s.s.sel = id.clone(); s.load(); s.press(&["space"]);
+    let r = s.s.current().cloned();
+    assert_eq!(sw::board::view::hints::chat_key_on(&s.s, r.as_ref()), sw::board::view::chat::chat_said(&s.s, r.as_ref()));
+    s.s.chat_folded = true;
+    assert!(!sw::board::view::hints::chat_key_on(&s.s, r.as_ref()), "folded: not on the line");
+}
+
+#[test]
+fn talking_to_a_machine_that_runs_an_older_version_its_message_is_the_chats_and_its_key_is_on() {
+    let w = world();
+    let mut s = open(&w.root, 34); s.s.side = false;
+    s.s.remotes.insert("vm-old".into(), sw::board::data::Remote { ok: true, ..Default::default() });
+    s.s.scope = "*".into();
+    // Space on its machine's row: the chat talks to that machine's Coordinator.
+    let head = format!("{}machine\tvm-old", sw::board::update::heads::HEAD);
+    (s.s.sel, s.s.reply, s.s.reply_id) = (head.clone(), true, head);
+    let target = sw::board::update::coords::talking(&s.s).expect("talking to vm-old's Coordinator");
+    assert!(matches!(sw::board::view::coords::source(&s.s, &target), sw::board::view::coords::Source::Muted(_, p) if !p.is_empty()));
+    assert!(sw::board::view::chat::chat_said(&s.s, None), "the chat shows that it runs an older herdr-board");
 }

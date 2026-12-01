@@ -102,26 +102,26 @@
    enter        send what is typed; else fold or unfold a heading
    space        talk to this row's agent, and back to the top row's coordinator
    esc          back, one step at a time (as a popup, the board closes on the last one)
-   ?            this menu
+   ?            this menu; type to find a line
    y  n         answer a question: y yes, n or esc no (enter never confirms)
    /            typed first: pick a skill of whom you talk to
 
  ctrl: does something
-   ctrl+l       yes: approve the merge, say yes, retry, take it as it is
-   ctrl+r       send it back: tell the agent to fix it, or to continue
    ctrl+q       the next task that needs you: answer it
    ctrl+s       put an agent on this task
+                herdr-board delegate proj/5
    ctrl+x       stop this task's agent
+                herdr-board stop proj/5
    ctrl+a       archive this task
+                herdr-board archive proj/5
    ctrl+p       pin this task: a mark on its row, and under Pinned
-   ctrl+e       this task's settings: see and change each one
-                your own settings: what every task starts from
- ↓ 39 more
+                herdr-board pin proj/5
+ ↓ 41 more
 
 ────────────────────────────────────────────────────────────────────────────────────────────────────
 ❯ Add a task
 ────────────────────────────────────────────────────────────────────────────────────────────────────
-  ↑↓ pick a key · enter press it · esc close the menu
+  ↑↓ pick a key · enter press it · esc close the menu · type to find
 == a draft
  herdr-board  proj
  All 18   Coords 0   Needs 5   Working 9   Ready 1   To do 2   Done 1   Autos 0   Pinned 0

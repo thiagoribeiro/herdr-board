@@ -4,6 +4,7 @@
 //! the board, so no shortcut fires in the middle of a draft.
 use super::actions as act;
 use super::list::relist;
+use super::resolve::{resolve, Act};
 use super::Effect;
 use crate::board::job::Job;
 use crate::board::keys::{entry, is, key_name, typed, Press, K};
@@ -35,7 +36,7 @@ fn press(s: &mut State, p: &Press, fx: &mut Vec<Effect>) {
     // ctrl+c while the hint shows closes the board; any other key takes the hint away and does what it always does.
     let again = s.closing.is_some();
     s.closing = None;
-    if again && is(p, K::Close) { fx.push(Effect::Close); return; }
+    if again && is(p, K::Close) { s.by_hand = true; fx.push(Effect::Close); return; } // closed on purpose: the keeper leaves it closed
     if !s.paste_text.is_empty() { return super::paste::key(s, p); }
     let (esc, close, start) = (is(p, K::Back), is(p, K::Close), is(p, K::Delegate));
     // An error stays until esc dismisses it; anything else is gone with the next key.
@@ -94,7 +95,7 @@ fn press(s: &mut State, p: &Press, fx: &mut Vec<Effect>) {
     if s.full && scroll { return act::scroll_panel(s, if is(p, K::Up) { -1 } else { 1 }); }
     if s.full && (is(p, K::PageUp) || is(p, K::PageDown)) { let by = s.panel_height.saturating_sub(1).max(1) as i64; return act::scroll_panel(s, if is(p, K::PageUp) { -by } else { by }); }
     let key = typed(p, |k| has_run(k.id));
-    if let Some(k) = key { if on(s, k, r.as_ref()) { return run_as(s, k, p, r.as_ref(), fx); } }
+    if let Some(k) = key { if super::applies::on(s, k, r.as_ref()) { return run_as(s, k, p, r.as_ref(), fx); } }
     s.input.handle(p);
     if s.mode == Mode::Find { relist(s); }
 }
@@ -112,10 +113,6 @@ fn answer(s: &mut State, p: &Press, esc: bool, close: bool, fx: &mut Vec<Effect>
 }
 /// The keys that do something of their own (the rest is decided above, by the state).
 pub fn has_run(k: K) -> bool { !matches!(k, K::Enter | K::Newline | K::Delegate | K::Back | K::SayYes | K::SayNo | K::PutBack) }
-/// Whether a key is the board's right now; otherwise it goes to the text box.
-pub fn on(s: &State, k: K, r: Option<&Obj>) -> bool {
-    match k { K::NextAttempt => r.map(|r| act::choosing(s, r)).unwrap_or(false), K::Free => s.held.as_ref().map(|h| !s.guest && !h.by.is_empty()).unwrap_or(false), _ => true }
-}
 /// What each key of the list does with the text box empty, and from its line in the ? menu.
 pub fn run(s: &mut State, k: K, r: Option<&Obj>, fx: &mut Vec<Effect>) { run_as(s, k, &Press::chord(&crate::board::keys::chord(k)), r, fx) }
 /// The same, with the press itself where the key reads it (tab and shift+tab go round the filters either way).
@@ -136,8 +133,8 @@ pub fn run_as(s: &mut State, k: K, p: &Press, r: Option<&Obj>, fx: &mut Vec<Effe
         K::SendBack => if let Some(r) = r { act::send_back(s, r, fx) },
         K::NextAttempt => if let Some(r) = r { act::next_attempt(s, r) },
         K::NextNeeds => super::needs::next(s),
-        K::Stop => match r { Some(r) => act::stop(s, r, fx), None => if let Some(t) = super::pilot::keyed(s) { super::pilot::run(s, &t, false, fx) } },
-        K::Pilot => match super::pilot::keyed(s).filter(|_| r.is_none()) { Some(t) => super::pilot::toggle(s, &t, fx), None => s.flash(format!("{} turns a coordinator's autopilot on and off: select a machine's or a project's row.", key_name("autopilot")), Ink::Muted) },
+        K::Stop => match (r, resolve(s, k, r)) { (Some(r), _) => act::stop(s, r, fx), (None, Some(Act::CoordStop(t))) => super::pilot::run(s, &t, false, fx), _ => {} },
+        K::Pilot => match resolve(s, k, r) { Some(Act::PilotOff(t)) => super::pilot::turn_off(s, &t, fx), Some(Act::PilotOn(t)) => super::pilot::turn_on(s, &t, fx), _ => s.flash(format!("{} turns a coordinator's autopilot on and off: select a machine's or a project's row.", key_name("autopilot")), Ink::Muted) },
         K::Archive => match r { Some(r) => act::archive_selected(s, r, fx), None if super::heads::selected(s).is_some() => super::archive_project::key(s, fx), None => s.flash("Select a task to archive or restore.", Ink::Muted) },
         K::Pin => super::pinned::key(s, r, fx),
         K::OpenLink => if let Some(r) = r { super::link::open(s, r, fx) },

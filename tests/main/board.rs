@@ -3,6 +3,7 @@ macro_rules! board {
     () => {
         mod board_actions;
         mod board_actions_rest;
+        mod board_applies;
         mod board_ask_bottom;
         mod board_call;
         mod board_chat;
@@ -20,6 +21,7 @@ macro_rules! board {
         mod board_evidence;
         mod board_frames;
         mod board_hints;
+        mod board_menu_find;
         mod board_keys;
         mod board_keys_rest;
         mod board_keys_yours;

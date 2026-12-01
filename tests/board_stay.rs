@@ -12,9 +12,17 @@ use sw::board::update::{list::relist, update, Effect, Event};
 use sw::json::*;
 /// The board opened at herdr's start, once (ensure-open).
 mod open_at_start;
+/// The board opened again by the keeper when it crashed or its tab closed (board.keepOpen).
+mod keep_open;
 
 fn has(text: &str, re: &str) -> bool { regex::Regex::new(re).unwrap().is_match(text) }
 fn focus(w: &World) -> Vec<String> { w.state().arr("focus").iter().map(text).collect() }
+fn boards(w: &World) -> Vec<String> { w.state().arr("panes").iter().filter(|p| p.s("label") == sw::board::run::ensure::PANE_LABEL).map(|p| p.t("pane_id")).collect() }
+/// herdr with one space and nothing of the board's in it.
+fn herdr(w: &World) {
+    let root = w.root_str();
+    w.patch(|s| { s["workspaces"] = json!([{ "workspace_id": "w1", "label": "home", "cwd": root }]); s["panes"] = json!([{ "pane_id": "w1:p1", "workspace_id": "w1", "tab_id": "w1:t1", "terminal_id": "term_1", "cwd": root, "agent": null, "focused": true }]); s["tabs"] = json!([{ "tab_id": "w1:t1", "workspace_id": "w1", "label": "1" }]); });
+}
 fn view_sel(name: &str) -> String { sw::store::files::read_obj(&sw::store::files::data_dir().join(name)).unwrap_or_default().t("sel") }
 fn set_env(pairs: &[(&str, &str)]) { for k in ["HERDR_ENV", "HERDR_PANE_ID", "HERDR_PLUGIN_ID", "HERDR_PLUGIN_CONTEXT_JSON"] { unsafe { std::env::remove_var(k) } } for (k, v) in pairs { unsafe { std::env::set_var(k, v) } } }
 /// A board opened as `open` does, with the board key it was told.
@@ -192,7 +200,7 @@ fn opening_the_board_from_anywhere_in_herdr_goes_back_to_the_one_that_is_running
     let n = focus(&w).len();
     assert_eq!(main(), 0); assert_eq!(focus(&w)[n], "board", "{:?}", focus(&w));
     // Another board's note is left alone; the board that wrote it takes it away when it ends.
-    write(json!({ "pane": "w9:p1", "pid": 1 })); depart(); assert!(notes[0].exists());
-    set_env(&[("HERDR_ENV", "1"), ("HERDR_PANE_ID", "w9:p1")]); arrive(); depart(); assert!(!notes[0].exists());
+    write(json!({ "pane": "w9:p1", "pid": 1 })); depart(false); assert!(notes[0].exists());
+    set_env(&[("HERDR_ENV", "1"), ("HERDR_PANE_ID", "w9:p1")]); arrive(); depart(false); assert!(!notes[0].exists());
     set_env(&[]);
 }

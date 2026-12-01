@@ -74,3 +74,31 @@ fn no_source_file_but_the_keys_list_writes_a_board_keys_chord_into_its_words() {
     }
     assert!(bad.is_empty(), "say key_name(\"…\") instead of writing the chord:\n{}", bad.join("\n"));
 }
+
+#[test]
+fn every_command_on_a_key_is_one_resolve_names_one_the_cli_has_and_one_docs_keys_md_shows() {
+    use sw::board::update::coords::Target;
+    use sw::board::update::resolve::{Act, Fin};
+    let t = Target::default;
+    // Every action resolve.rs can answer, each once.
+    let acts = vec![Act::Pick("A".into()), Act::Merge { anyway: false, again: false }, Act::Merge { anyway: true, again: false }, Act::Behind(String::new()), Act::Permission,
+        Act::Finish(Fin::Stuck), Act::Again { asks: false }, Act::Plan, Act::CarryOn { reviewer: false }, Act::Continue, Act::Fix { sent: false }, Act::Retry, Act::Review, Act::Needs(String::new()),
+        Act::PutBack, Act::Stop, Act::Remove, Act::CoordStop(t()), Act::Archive, Act::Restore, Act::ArchiveProject, Act::RestoreProject, Act::Pin, Act::Unpin, Act::PinPlace("machine"),
+        Act::UnpinPlace("machine"), Act::HangUp, Act::CallOff, Act::Call, Act::PilotOn(t()), Act::PilotOff(t())];
+    let named: Vec<(K, &str)> = acts.iter().filter_map(|a| { let (k, c) = a.case(); c.map(|c| (k, c)) }).collect();
+    for (k, c) in &named { assert!(sw::board::keys::cli(*k, c).is_some(), "{k:?} {c}: no command in keys.rs"); }
+    // Keys whose line is no action of resolve.rs fill theirs themselves (update/applies.rs).
+    let own = [(K::Delegate, "task"), (K::Settings, "task"), (K::ArchiveView, "open")];
+    let docs = std::fs::read_to_string("docs/keys.md").unwrap();
+    for k in sw::board::keys::KEYS {
+        for (case, template) in k.cli {
+            assert!(named.contains(&(k.id, *case)) || own.contains(&(k.id, *case)), "{} {case}: no action names it", k.name);
+            let verb = template.split(' ').next().unwrap();
+            assert!(regex::Regex::new(&format!(r"herdr-board (\w+\|)*{verb}\b")).unwrap().is_match(sw::cli::help::HELP), "{verb}: not a command of the CLI");
+            assert!(docs.contains(&format!("`herdr-board {template}`")), "docs/keys.md does not show {template}");
+        }
+    }
+    // Another machine's task: only the verbs its door takes reach it.
+    for v in ["approve", "retry", "stop", "archive", "delegate"] { assert!(sw::remote::act::ACTIONS.iter().any(|(c, _)| *c == v), "{v}"); }
+    for v in ["clear", "fix", "review", "finish", "pick", "show"] { assert!(!sw::remote::act::ACTIONS.iter().any(|(c, _)| *c == v), "{v}"); }
+}

@@ -62,18 +62,11 @@ pub fn count(s: &State, live: &[&std::sync::Arc<Obj>]) -> usize {
 pub fn key(s: &mut State, r: Option<&Obj>, fx: &mut Vec<Effect>) {
     if let Some(r) = r { return super::actions::pin(s, r, fx); }
     let Some((host, repo)) = place(&s.sel).filter(|_| !s.archive_view) else { return s.flash(format!("{} pins a task, a project's row or a machine's row: select one.", key_name("pin")), Ink::Muted) };
-    let on = !head_pinned(s, &s.sel);
+    let on = matches!(super::resolve::resolve(s, crate::board::keys::K::Pin, None), Some(super::resolve::Act::PinPlace(_)));
     // Its row says `Pinning…` while it goes, as its coordinator's row says `Starting…` (update/pending.rs).
     let to = super::coords::of_head(s, &s.sel).map(|t| t.to).unwrap_or_else(|| if repo.is_empty() { "machine".into() } else { format!("project:{repo}") });
     if host.is_empty() { return fx.push(Effect::Run(Job::PinPlace { repo, on, to })); }
     let m = s.remotes.get(&host).map(|m| m.machine.clone()).unwrap_or_default();
     let mut req = obj(crate::remote::pins::request(&repo, on)); req.put("to", to);
     fx.push(Effect::Run(Job::Far { machine: m, action: req.t("action"), host, req: Value::Object(req), quiet: true }));
-}
-/// The pin key's line in the ? menu, for the selected row ("" a row it does nothing on).
-pub fn menu_label(s: &State, r: Option<&Obj>) -> String {
-    if let Some(r) = r { return if r.b("pinned") { "unpin this task".into() } else { "pin this task: a mark on its row, and under Pinned".into() }; }
-    let Some((_, repo)) = place(&s.sel).filter(|_| !s.archive_view) else { return String::new() };
-    let what = if repo.is_empty() { "machine" } else { "project" };
-    if head_pinned(s, &s.sel) { format!("unpin this {what}") } else { format!("pin this {what}: a mark on its row, and under Pinned") }
 }

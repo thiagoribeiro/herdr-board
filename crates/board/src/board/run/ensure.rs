@@ -1,6 +1,7 @@
 //! The board opened when herdr starts (`board.openOnStartup`, docs/open-at-start.md): ensure-open, which unlike the
 //! board key never closes a board, never goes back to where you came from and never opens a second one. It asks no
-//! agent anything: herdr only.
+//! agent anything: herdr only. The keeper calls it too, to open again a board that crashed or whose tab closed
+//! (run/keep.rs).
 use super::place::{go_to, open_tab, popup_wanted, running};
 use crate::herdr::cli::{current_socket, session_name};
 use crate::herdr::{busy::runs, Herdr};

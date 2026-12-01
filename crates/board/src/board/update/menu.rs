@@ -1,88 +1,65 @@
-//! The ? menu: every ctrl and alt key as it stands for the selected task right now, each line pickable, which does what
-//! its key does. A key that does nothing right now has no line. It opens with no line picked, so enter right after ?
+//! The ? menu: every ctrl and alt key as it stands for the selected row right now, each line pickable, which does what
+//! its key does, with the command that does the same. A key that does nothing right now has no line (applies.rs).
+//! Typing finds: only the lines that hold every word typed, in their words, their key or their command, and nothing
+//! fires while you type. It opens with no line picked, and a word typed unpicks, so enter right after ? or after a word
 //! does nothing (it once approved a merge).
-use super::actions::{choosing, running};
+use super::applies::{line, MINE};
 use super::Effect;
-use crate::board::keys::{is, name, KEYS, K, Press};
+use crate::board::keys::{built_in, is, name, pair, say, Press, KEYS, K};
 use crate::board::state::{State, Whose};
-use crate::json::*;
 
-/// One line of the menu: the key, its group, and what it does now. `mine`: the line, under a task's settings, that
-/// opens your own settings instead (it has no key of its own there).
+/// One line of the menu: the key, its group, what it does now and the command that does the same. `mine`: the line,
+/// under a task's settings, that opens your own settings instead (it has no key of its own there).
 #[derive(Clone, Debug)]
-pub struct Item { pub id: K, pub group: &'static str, pub key: String, pub label: String, pub mine: bool }
-/// Your own settings, as the menu offers them on a task.
-const MINE: &str = "your own settings: what every task starts from";
-/// A ctrl or alt key's line for this task right now ("" when it does nothing).
-pub fn label(s: &State, k: K, r: Option<&Obj>) -> String {
-    if r.is_none() { if let Some(w) = super::pilot::menu_label(s, k) { return w; } } // a coordinator's row
-    let st = |x: &str| r.map(|r| r.s("stage") == x).unwrap_or(false);
-    let next_scope = super::remotes::scope_next(s);
-    match k {
-        K::Yes => if st("pick") { "yes: keep the selected attempt".into() } else { "yes: approve the merge, say yes, retry, take it as it is".into() },
-        K::SendBack => "send it back: tell the agent to fix it, or to continue".into(),
-        K::Delegate => if r.is_some_and(|r| !r.b("archivedAt")) { "put an agent on this task".into() } else { String::new() },
-        K::NextAttempt => if r.map(|r| choosing(s, r)).unwrap_or(false) { "move to this task's next attempt".into() } else { String::new() },
-        K::NextNeeds => "the next task that needs you: answer it".into(),
-        K::Stop => match r { None => "stop the agent, or remove the task".into(), Some(r) if r.s("stage") == "progress" => "put this task back in to do".into(), Some(r) if running(r) => "stop this task's agent".into(), _ => "remove this task".into() },
-        K::Archive => match (r, super::archive_project::says(s)) {
-            (None, w) if !w.is_empty() => if s.archive_view { format!("{w}, with its tasks as they were") } else { "archive this project with its tasks (after a yes when one works, waits or is to do)".into() },
-            _ => if r.map(|r| r.b("archivedAt")).unwrap_or(false) { "restore this task".into() } else { "archive this task".into() },
-        },
-        K::Pin => super::pinned::menu_label(s, r),
-        K::OpenLink => r.and_then(super::link::of).map(|(what, _)| format!("open its {what} in the browser")).unwrap_or_default(),
-        K::Diff => if r.is_some() { "its change in your diff tool, beside the board".into() } else { String::new() },
-        K::Settings => match (&s.editing, r) {
-            (Some(e), _) if e.whose.mine() => "back from your settings".into(),
-            (Some(_), _) => "back from this task's settings".into(),
-            (None, Some(_)) => "this task's settings: see and change each one".into(),
-            (None, None) => match super::edit::whose_here(s) { Ok(Whose::Repo(repo)) => format!("your settings for {}: what its tasks start from", crate::shown::words::repo_label(&repo)), Ok(_) => MINE.into(), Err(why) => why },
-        },
-        K::Undo => if s.draft_away.is_some() { "undo: bring back what you typed".into() } else if s.archive_undo.is_some() { "undo the archive".into() } else { "undo".into() },
-        K::Find => "find: show only the tasks that match".into(),
-        K::Free => if super::keys::on(s, K::Free, r) { "end the remote view that holds this pane at another size".into() } else { String::new() },
-        K::Close => "twice: close the board".into(),
-        K::Call => if s.data.call.is_some() { "hang up the call".into() } else if !crate::voice::calls_on() { "voice calls are off (voice.calls)".into() } else { "a voice call with whoever the chat talks to".into() },
-        K::ChatMessage => format!("{} the chat's latest message", if s.chat_open { "hide" } else { "show" }),
-        K::ChatScrollUp => "scroll the chat's message up".into(),
-        K::ChatScrollDown => "scroll the chat's message down".into(),
-        K::Side => format!("{} the side panel: this task, beside the list", if s.side { "hide" } else { "show" }),
-        K::Panel => if s.full { "back to the list".into() } else { "show the whole task, full screen".into() },
-        K::ArchiveView => format!("{} the archive", if s.archive_view { "hide" } else { "show" }),
-        K::ByRepo => if s.by_machine { "group by status".into() } else if s.by_repo { "group by machine: each machine's tasks under its name".into() } else { "group by repo: see which repo each task is in".into() },
-        K::AllDone => if s.all_done { "hide the done tasks".into() } else { "show all done".into() },
-        K::Scope => {
-            let to = if super::remotes::seeks(s) { "look for other machines".to_string() } else if next_scope.is_empty() { "show this machine's tasks only".to_string() } else if next_scope == "*" { "show every machine's tasks".into() } else { format!("show only {next_scope}'s tasks") };
-            let now = if s.scope.is_empty() { "this machine".to_string() } else if s.scope == "*" { "every machine".into() } else { format!("only {}", s.scope) };
-            format!("{to} (now: {now})")
-        }
-        _ => String::new(),
-    }
-}
+pub struct Item { pub id: K, pub group: &'static str, pub key: String, pub label: String, pub cli: Option<String>, pub mine: bool }
+/// The words typed in the menu ("" none, or no menu).
+pub fn words(s: &State) -> String { s.menu.as_ref().map(|m| m.words.text()).unwrap_or_default() }
+/// Every typed word, in any case, is in one of these.
+pub fn hit(words: &str, of: &[&str]) -> bool { let hay = of.join(" ").to_lowercase(); words.to_lowercase().split_whitespace().all(|w| hay.contains(w)) }
+fn finish(s: &State, list: Vec<Item>) -> Vec<Item> { let w = words(s); list.into_iter().filter(|i| hit(&w, &[&i.label, &i.key, i.cli.as_deref().unwrap_or("")])).collect() }
+/// The pickable lines: the ctrl and alt keys that do something now.
 pub fn items(s: &State) -> Vec<Item> {
-    if let Some(a) = s.auto().cloned() { return super::autos::menu_items(s, &a); }
+    if let Some(a) = s.auto().cloned() { return finish(s, super::autos::menu_items(s, &a)); }
     let r = s.current().cloned();
-    let mut list: Vec<Item> = KEYS.iter().filter(|k| k.group == Some("ctrl") || k.group == Some("alt")).map(|k| Item { id: k.id, group: k.group.unwrap(), key: name(k.id), label: label(s, k.id, r.as_ref()), mine: false }).filter(|i| !i.label.is_empty()).collect();
-    if r.is_some() && s.editing.is_none() { if let Some(n) = list.iter().position(|i| i.id == K::Settings) { list.insert(n + 1, Item { id: K::Settings, group: "ctrl", key: String::new(), label: MINE.into(), mine: true }); } }
-    list
+    let mut list: Vec<Item> = KEYS.iter().filter(|k| k.group == Some("ctrl") || k.group == Some("alt"))
+        .filter_map(|k| line(s, k.id, r.as_ref()).map(|l| Item { id: k.id, group: k.group.unwrap(), key: name(k.id), label: l.words, cli: l.cli, mine: false })).collect();
+    if r.is_some() && s.editing.is_none() { if let Some(n) = list.iter().position(|i| i.id == K::Settings) { list.insert(n + 1, Item { id: K::Settings, group: "ctrl", key: String::new(), label: MINE.into(), cli: None, mine: true }); } }
+    finish(s, list)
+}
+/// The plain keys' lines, pressed and not picked (on an automation's row in its words), and the skill list's.
+pub fn plain(s: &State) -> Vec<(String, String)> {
+    let auto = s.auto().is_some();
+    let mut v: Vec<(String, String)> = KEYS.iter().filter(|k| k.group == Some("plain") && k.help.is_some()).map(|k| (pair(k.id), say(auto.then(|| super::autos::auto_help(k.id)).flatten().unwrap_or(k.help.unwrap())))).collect();
+    // Not a key of the board: typed first in the text box, it lists the skills of whom the chat talks to (skills.rs).
+    v.push(("/".into(), "typed first: pick a skill of whom you talk to".into()));
+    let w = words(s);
+    v.into_iter().filter(|(k, d)| hit(&w, &[k, d])).collect()
 }
 pub fn key(s: &mut State, p: &Press, fx: &mut Vec<Effect>) {
-    let list = items(s);
-    if is(p, K::Back) || is(p, K::Close) || is(p, K::Menu) { s.menu = None; return; }
+    if is(p, K::Close) { s.menu = None; return; }
     let m = s.menu.as_mut().unwrap();
-    if is(p, K::Up) { step(s, -1, list.len()); }
-    else if is(p, K::Down) { step(s, 1, list.len()); }
-    else if is(p, K::PageUp) || is(p, K::PageDown) { m.top = (m.top as i64 + if is(p, K::PageUp) { -8 } else { 8 }).clamp(0, m.max_top as i64) as usize; m.over = 0; m.follow = false; }
-    else if is(p, K::Enter) {
-        let Some(pick) = usize::try_from(m.at).ok().and_then(|n| list.get(n)).cloned() else { return };
+    let empty = m.words.is_empty();
+    if is(p, K::Back) { if empty { s.menu = None; } else { m.words.set_text(""); found(m); } return; }
+    // Moving and picking first, by your chord or the built-in one, so no letter you moved them to is typed.
+    let nav = |k: K| is(p, k) || built_in(p, k);
+    if nav(K::PageUp) || nav(K::PageDown) { m.top = (m.top as i64 + if nav(K::PageUp) { -8 } else { 8 }).clamp(0, m.max_top as i64) as usize; m.over = 0; m.follow = false; return; }
+    if nav(K::Up) || nav(K::Down) { let n = items(s).len(); return step(s, if nav(K::Up) { -1 } else { 1 }, n); }
+    if nav(K::Enter) {
+        let Some(pick) = usize::try_from(m.at).ok().and_then(|n| items(s).get(n).cloned()) else { return };
         s.menu = None;
         if s.auto().is_some() { return super::autos::run_menu(s, pick.id, fx); }
         if pick.mine { return super::edit::open_mine(s, Whose::You, fx); }
         let r = s.current().cloned();
-        super::keys::run(s, pick.id, r.as_ref(), fx);
+        return super::keys::run(s, pick.id, r.as_ref(), fx);
     }
-    // any other key is neither swallowed into an action nor closes the menu
+    // ? with nothing typed closes it; any other character, and the editing keys but a new line, go into the words.
+    let typed = p.ch.is_some() && !p.chord.starts_with("ctrl+") && !p.chord.starts_with("alt+");
+    if typed && empty && is(p, K::Menu) { s.menu = None; return; }
+    if is(p, K::Newline) { return; } // the words are one line
+    if m.words.handle(p) { found(m); }
 }
+/// The words changed: no line picked, from the top.
+fn found(m: &mut crate::board::state::Menu) { m.at = -1; m.top = 0; m.over = 0; m.follow = false; }
 /// One line up (-1) or down (1): the pick moves and stays in view; past the last line, or above the first, what is
 /// cut there scrolls into view a line at a time, and scrolls back the way it came before the pick moves again.
 pub fn step(s: &mut State, d: i64, count: usize) {

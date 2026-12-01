@@ -5,6 +5,7 @@ pub mod draw;
 pub mod ensure;
 pub mod held;
 pub mod input;
+pub mod keep;
 pub mod mouse;
 pub mod place;
 pub mod prefs;
@@ -120,7 +121,7 @@ pub fn open_board(folder: &std::path::Path) -> i32 {
         if close || reload { break; }
     }
     prefs::save(&s);
-    place::depart();
+    place::depart(s.by_hand && !reload);
     if reload {
         term::leave(true);
         start::reload();

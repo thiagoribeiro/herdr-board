@@ -37,7 +37,7 @@ fn who_of(s: &mut State, t: &Theme, r: Option<&Obj>) -> Option<Who> {
         let starts = !r.b("host") && !is_agent(r) && ["todo", "progress"].contains(&r.s("stage"));
         let status = if r.b("archivedAt") { "archived: read-only".to_string() } else if to_agent { let x = crate::board::update::pending::said(r.at("pending")).unwrap_or_else(|| crate::shown::row_says::sentence(r)).text(); if x.is_empty() { word.clone() } else { x } }
             else if starts { "no agent yet: your message starts one".into() } else if s.data.can_dispatch || r.b("host") { format!("no agent on it: your message goes to {}, about this task", crate::board::update::top::top(s).map(|t| t.name).unwrap_or_else(|| "the coordinator".into())) } else { "no agent on it: your message is added to its description".into() };
-        let said = to_agent && !r.b("archivedAt");
+        let said = task_said(r);
         let k = if said { Some(talk(r)) } else { None };
         // A dialog on its screen, or a review of its work, outranks your own words.
         let mine = if said && !k.as_ref().unwrap().dialog && !reviewing(r) { sent_to(s, r) } else { String::new() };
@@ -70,6 +70,30 @@ fn who_of(s: &mut State, t: &Theme, r: Option<&Obj>) -> Option<Who> {
     c.always = !v.error.is_empty() && s.err_hid != v.error;
     Some(c)
 }
+/// Is there a message the chat's own key shows or hides (the hint line and the ? menu): what `who_of` draws, read with
+/// the same builders from the board's state alone (its `said` and a box with words in it).
+pub fn chat_said(s: &State, r: Option<&Obj>) -> bool {
+    use super::coords::{source, Source};
+    use crate::board::update::coords::{far_top, talking};
+    if s.mode == Mode::Find { return false; }
+    let says = |v: &crate::coordinator::look::Look, screen: &str| !parts_text(&coord_parts(v, screen).0).is_empty();
+    // Yours on their way show in its box too (coords::with_sent).
+    let sent = |key: String| s.just_sent.contains_key(&key);
+    if let Some(c) = talking(s) { return match source(s, &c) { Source::Muted(_, parts) => !parts.is_empty(), Source::Look(v, screen) => sent(c.key()) || says(&v, &screen) }; }
+    if let (true, Some(r)) = (s.reply, r) { return task_said(r) && (sent(r.t("id")) || !parts_text(&talk(r).parts).is_empty()); }
+    if let Some(t) = far_top(s) { return far_look(s, &t.host).is_some_and(|v| sent(t.key()) || says(&v, "")); }
+    s.data.can_dispatch && says(&s.data.coord, &s.data.coord_screen)
+}
+/// What a Coordinator's box holds: why it could not start, else its conversation; whether it is its screen, and yours.
+pub fn coord_parts(v: &crate::coordinator::look::Look, screen: &str) -> (Vec<Part>, bool, bool) {
+    if v.error.is_empty() { let (p, raw, mine, _) = coord_talk(v, screen); return (p, raw, mine); }
+    (vec![Part { text: if v.error == COORDINATOR_UNSENT { format!("Not sent: {}", v.error) } else { format!("It could not be started: {}", v.error) }, tone: "red".into(), ..Default::default() }], false, false)
+}
+/// A task's agent speaks in the chat: one is on it, and it is not archived (its box then always holds something, if
+/// only that it has said nothing yet: view/talk.rs).
+pub fn task_said(r: &Obj) -> bool { has_agent(r) && !r.b("archivedAt") }
+/// The Coordinator of the machine whose board shows, as that machine sent it with its tasks (None: an older version).
+fn far_look(s: &State, far: &str) -> Option<crate::coordinator::look::Look> { crate::coordinator::far::read(&s.remotes[far].coord) }
 /// A Coordinator as the chat shows it, this machine's or another's (`fresh`: it said something you have not seen).
 pub fn coord_who(t: &Theme, v: &crate::coordinator::look::Look, screen: &str, fresh: bool) -> Who {
     let color = if fresh { Ink::Green } else { match v.state.as_str() { "working" | "starting" => Ink::Yellow, "blocked" => Ink::Red, "idle" => Ink::Green, _ => Ink::Muted } };
@@ -77,14 +101,14 @@ pub fn coord_who(t: &Theme, v: &crate::coordinator::look::Look, screen: &str, fr
     let word = if !err && fresh { "new reply".to_string() } else { coordinator_stands(&v.state, &v.error) };
     let m = t.mark(if err { "error" } else if ["working", "starting"].contains(&v.state.as_str()) { "working" } else if v.state == "blocked" { "blocked" } else if v.state == "idle" { "idle" } else { "unknown" }, "");
     let note = if v.stale { format!("your default is now {}: herdr-board coordinator new starts a new one on it", crate::coordinator::who::describe(v.def.as_ref())) } else { String::new() };
-    let (parts, raw, mine) = if err { (vec![Part { text: if v.error == COORDINATOR_UNSENT { format!("Not sent: {}", v.error) } else { format!("It could not be started: {}", v.error) }, tone: "red".into(), ..Default::default() }], false, false) } else { let (p, raw, mine, _) = coord_talk(v, screen); (p, raw, mine) };
+    let (parts, raw, mine) = coord_parts(v, screen);
     Who { mark: Inked::of(m, if err { Ink::Red } else { color }), name: "Coordinator".into(), status: coordinator_status(&word, v.queue), text: parts_text(&parts), parts, raw, mine, note, said: true,
         turn: v.turn.as_ref().map(|x| x.id.clone()).unwrap_or_default(), ink: if err { Ink::Red } else { color }, ..Default::default() }
 }
 /// The Coordinator of the machine whose board shows: what that machine sent of it with its tasks (coordinator/far.rs).
 fn far_who(s: &mut State, t: &Theme, far: &str) -> Who {
     let name = format!("Coordinator on {far}");
-    if let Some(v) = crate::coordinator::far::read(&s.remotes[far].coord) {
+    if let Some(v) = far_look(s, far) {
         let turn = v.talk.last().map(|x| x.text.clone()).unwrap_or_default();
         let target = crate::board::update::coords::Target { host: far.into(), to: String::new(), name: name.clone() };
         let w = Who { name, turn, ..coord_who(t, &v, "", false) };

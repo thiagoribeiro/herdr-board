@@ -161,32 +161,34 @@
    enter        send what is typed; else fold or unfold a heading
    space        talk to this row's agent, and back to the top row's coordinator
    esc          back, one step at a time (as a popup, the board closes on the last one)
-   ?            this menu
+   ?            this menu; type to find a line
    y  n         answer a question: y yes, n or esc no (enter never confirms)
    /            typed first: pick a skill of whom you talk to
 
  ctrl: does something
-   ctrl+l       yes: approve the merge, say yes, retry, take it as it is
-   ctrl+r       send it back: tell the agent to fix it, or to continue
    ctrl+q       the next task that needs you: answer it
    ctrl+s       put an agent on this task
+                herdr-board delegate proj/5
    ctrl+x       stop this task's agent
+                herdr-board stop proj/5
    ctrl+a       archive this task
+                herdr-board archive proj/5
    ctrl+p       pin this task: a mark on its row, and under Pinned
+                herdr-board pin proj/5
    ctrl+e       this task's settings: see and change each one
+                herdr-board show proj/5
                 your own settings: what every task starts from
-   ctrl+z       undo
    ctrl+f       find: show only the tasks that match
    ctrl+c       twice: close the board
    ctrl+t       a voice call with whoever the chat talks to
 
  alt: only shows or hides
-   alt+c        hide the chat's latest message
    alt+k        scroll the chat's message up
    alt+j        scroll the chat's message down
    alt+p        show the side panel: this task, beside the list
    alt+t        show the whole task, full screen
    alt+a        show the archive
+                herdr-board list --archived
    alt+s        group by repo: see which repo each task is in
    alt+d        show all done
    alt+g        its change in your diff tool, beside the board
@@ -194,14 +196,12 @@
 
  on a row
    ◐            an agent works
-   ◑            its reviewer works
-   ◇            the board's own step (it checks, waits for GitHub, merges)
- ↓ 15 more
+ ↓ 17 more
 
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 ❯ Add a task
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-  ↑↓ pick a key · enter press it · esc close the menu
+  ↑↓ pick a key · enter press it · esc close the menu · type to find
 == a draft
  herdr-board  proj
  All 18   Coordinators 0   Needs you 5   Working 9   Ready 1   To do 2   Done 1   Automations 0   Pinned 0
