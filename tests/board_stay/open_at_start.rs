@@ -7,13 +7,7 @@ use serde_json::json;
 use sw::board::run::ensure::{ensure, look, PANE_LABEL};
 use sw::json::*;
 
-fn boards(w: &World) -> Vec<String> { w.state().arr("panes").iter().filter(|p| p.s("label") == PANE_LABEL).map(|p| p.t("pane_id")).collect() }
-fn focus(w: &World) -> Vec<String> { w.state().arr("focus").iter().map(text).collect() }
-/// herdr with one space and nothing of the board's in it.
-fn herdr(w: &World) {
-    let root = w.root_str();
-    w.patch(|s| { s["workspaces"] = json!([{ "workspace_id": "w1", "label": "home", "cwd": root }]); s["panes"] = json!([{ "pane_id": "w1:p1", "workspace_id": "w1", "tab_id": "w1:t1", "terminal_id": "term_1", "cwd": root, "agent": null, "focused": true }]); s["tabs"] = json!([{ "tab_id": "w1:t1", "workspace_id": "w1", "label": "1" }]); });
-}
+use super::{boards, focus, herdr};
 fn note(pane: &str, pid: i64) { sw::store::files::write_json(&sw::store::files::data_dir().join("board-pane-default.json"), &json!({ "pane": pane, "pid": pid })).unwrap(); }
 
 #[test]

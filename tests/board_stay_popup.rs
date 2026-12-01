@@ -118,8 +118,8 @@ fn with_the_popup_chosen_the_key_opens_the_board_in_herdrs_popup_closes_it_when_
     sw::store::files::write_json(&note_file("popup"), &json!({ "tab": "w9:t2", "pid": 1i64 << 30 })).unwrap(); w.patch(|s| s["popup"] = Value::Null);
     assert_eq!(press_key("w9:p2", "w9:t2", false), "popup"); assert!(!up(&w).is_null()); assert_eq!(note("popup").i("pid"), 0);
     // Only the board that wrote the note takes it away.
-    sw::store::files::write_json(&note_file("popup"), &json!({ "tab": "w9:t2", "pid": 1 })).unwrap(); depart(); assert!(!note("popup").is_null());
-    arrive_popup("w9:t2"); depart(); assert!(note("popup").is_null());
+    sw::store::files::write_json(&note_file("popup"), &json!({ "tab": "w9:t2", "pid": 1 })).unwrap(); depart(false); assert!(!note("popup").is_null());
+    arrive_popup("w9:t2"); depart(false); assert!(note("popup").is_null());
 }
 
 #[test]

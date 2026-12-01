@@ -167,7 +167,18 @@ pub fn refresh_said(rows: &[Obj], now_ms: i64) {
         });
     }
 }
-pub fn keeper_work() -> i32 {
+/// One reopening pass at a time in this keeper: a pass whose reopening is slow is still running when the next is due.
+static KEEPING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// The board kept open (`keep`: board/run/keep.rs, handed in from above), every three seconds, for each live herdr.
+pub fn keep_pass(sockets: &[String], keep: fn(&str)) {
+    use std::sync::atomic::Ordering::SeqCst;
+    if KEEPING.swap(true, SeqCst) { return; }
+    if due("board-keep", 3000) { for s in sockets { keep(s); } }
+    KEEPING.store(false, SeqCst);
+}
+/// Is a pass running now (a test holds it to see the next one give way).
+pub fn keeping(on: bool) -> bool { KEEPING.swap(on, std::sync::atomic::Ordering::SeqCst) }
+pub fn keeper_work(keep: fn(&str)) -> i32 {
     let mut fails: HashMap<String, u32> = HashMap::new(); // socket -> failed calls in a row
     let first = current_socket();
     loop {
@@ -181,6 +192,9 @@ pub fn keeper_work() -> i32 {
             if *f < 3 { live += 1; }
             if ok { tick_once(socket, true); }
         }
+        // A board that crashed or whose tab closed is opened again, off the tick: a reopening may wait on herdr.
+        let up: Vec<String> = sockets.iter().filter(|s| fails.get(*s).copied().unwrap_or(0) == 0).cloned().collect();
+        std::thread::spawn(move || keep_pass(&up, keep));
         // The board inside the herdr web UI: its front door is seen to here, every half minute (webui/keep.rs).
         if due("front-door", 30000) { crate::webui::keep::ensure_door(); }
         // On the computer you sit at: the helper that takes a call the terminal board on another machine starts.

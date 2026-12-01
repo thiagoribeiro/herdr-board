@@ -80,7 +80,7 @@ fn run(cmd: &str, a: &Args) -> Res<i32> {
         "plan-written" => { if let Some(j) = crate::plan::presented::presented(&flag("id"), &flag("token"), stdin_json()) { println!("{j}"); } return Ok(0); }
         "hook" => { crate::hook::hook_main(); return Ok(0); }
         "keeper" => { crate::keeper::keeper_main(); return Ok(0); }
-        "keeper-work" => return Ok(crate::keeper::keeper_work()),
+        "keeper-work" => return Ok(crate::keeper::keeper_work(crate::board::run::keep::keep)),
         "run" => {
             let mut extra: Vec<String> = a.pos.iter().skip(3).cloned().collect();
             if a.flags.b("force") { extra.push("--force".into()); }

@@ -35,7 +35,7 @@ fn press(s: &mut State, p: &Press, fx: &mut Vec<Effect>) {
     // ctrl+c while the hint shows closes the board; any other key takes the hint away and does what it always does.
     let again = s.closing.is_some();
     s.closing = None;
-    if again && is(p, K::Close) { fx.push(Effect::Close); return; }
+    if again && is(p, K::Close) { s.by_hand = true; fx.push(Effect::Close); return; } // closed on purpose: the keeper leaves it closed
     if !s.paste_text.is_empty() { return super::paste::key(s, p); }
     let (esc, close, start) = (is(p, K::Back), is(p, K::Close), is(p, K::Delegate));
     // An error stays until esc dismisses it; anything else is gone with the next key.

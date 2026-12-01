@@ -31,11 +31,25 @@ a handoff) stays as it is, and so does the keyboard. With `board.focusOnStartup`
 gives a new tab the keyboard, and it goes back to the pane that had it. Except where it was on the shell herdr brought
 back in the board's place: there the new board takes it, as that shell goes.
 
+## Kept open
+
+**A board that crashed, or whose tab was closed, comes back by itself.** With `board.keepOpen` on (the default) the
+keeper looks every three seconds: a board it has seen running this session that runs no more is opened again, through
+the same step as at herdr's start, so it is never opened twice and never takes the keyboard (it opens behind, and the
+keyboard stays where it was). A board the keeper never saw is left to herdr's start.
+
+- **Closed on purpose stays closed.** Closing the board with its own close key (twice) writes that down, and the
+  keeper leaves it closed until a board opens again (the board key, or herdr's next start).
+- **It backs off.** A board that will not come back is tried again after 5 s, then 10, 20 and so on, five minutes at
+  most; once a board has run a minute the count starts again.
+- **Not for the popup** (`board.open: popup`): the popup is the key's only.
+
 ## Turning it off
 
 | Setting | Default | |
 |---|---|---|
 | `board.openOnStartup` | `true` | `herdr-board set board.openOnStartup false`: herdr's start opens nothing; the board key still does |
+| `board.keepOpen` | `true` | `herdr-board set board.keepOpen false`: a board that crashed or whose tab closed stays closed |
 | `board.focusOnStartup` | `true` | `herdr-board set board.focusOnStartup false`: it opens, and the keyboard stays where herdr put it |
 
 With `board.open` set to `popup`, herdr's start opens nothing: the popup is the key's only ([the board](board.md)).
@@ -48,4 +62,4 @@ the start too), and pressed on the board it takes you back. It is not one of the
 cannot move it: change the `key` line in herdr's config and run `herdr server reload-config`
 ([adding the blocks by hand](install.md#adding-the-blocks-by-hand)).
 
-The code is `crates/board/src/board/run/ensure.rs`.
+The code is `crates/board/src/board/run/ensure.rs`, and for keeping it open `crates/board/src/board/run/keep.rs`.

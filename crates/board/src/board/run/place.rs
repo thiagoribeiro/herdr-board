@@ -11,6 +11,8 @@ use crate::store::files::{data_dir, pid_alive, read_json, write_json};
 use crate::store::settings::lookup::setting;
 
 fn note_file(socket: &str) -> std::path::PathBuf { data_dir().join(format!("board-pane-{}.json", session_name(socket))) }
+/// Written when you close the board yourself: the keeper does not open it again (run/keep.rs) until a board arrives.
+pub(super) fn closed_file(socket: &str) -> std::path::PathBuf { data_dir().join(format!("board-closed-{}.json", session_name(socket))) }
 fn popup_file(socket: &str) -> std::path::PathBuf { data_dir().join(format!("board-popup-{}.json", session_name(socket))) }
 fn env(k: &str) -> String { std::env::var(k).unwrap_or_default() }
 /// The popup is no pane and has no id: this stands for it where a board is named.
@@ -27,6 +29,7 @@ pub fn context() -> (String, String) {
 }
 pub fn arrive() {
     let socket = current_socket();
+    let _ = std::fs::remove_file(closed_file(&socket));
     if in_popup() { let _ = write_json(&popup_file(&socket), &json!({ "tab": context().1, "pid": std::process::id() })); return; }
     let pane = own_pane();
     if pane.is_empty() { return; }
@@ -37,10 +40,15 @@ pub fn arrive() {
     if !from.is_empty() { n.put("from", from); }
     let _ = write_json(&note_file(&socket), &Value::Object(n));
 }
-/// Only the board that wrote the note takes it away: another one may have started meanwhile.
-pub fn depart() {
+/// Only the board that wrote the note takes it away: another one may have started meanwhile. `by_hand`: you closed it
+/// with its close key, and only then is that written down, by that same board, so the keeper leaves it closed.
+pub fn depart(by_hand: bool) {
     let socket = current_socket();
-    for f in [note_file(&socket), popup_file(&socket)] { if read_json(&f).map(|n| n.i("pid") == std::process::id() as i64).unwrap_or(false) { let _ = std::fs::remove_file(f); } }
+    for f in [note_file(&socket), popup_file(&socket)] {
+        if !read_json(&f).map(|n| n.i("pid") == std::process::id() as i64).unwrap_or(false) { continue; }
+        let _ = std::fs::remove_file(f);
+        if by_hand { let _ = write_json(&closed_file(&socket), &json!({ "pid": std::process::id(), "at": crate::clock::now() })); }
+    }
 }
 pub(super) fn go_to(api: &Herdr, pane: &Value) { let _ = api.workspace_focus(pane.s("workspace_id")); let _ = api.tab_focus(pane.s("tab_id")); let _ = api.pane_focus(pane.s("pane_id")); }
 /// The board that runs in a pane of this herdr: its note and its pane as herdr has it.
