@@ -6,7 +6,8 @@
 use super::fields::{fields, is_auto, mark, name_ink, row_title, says_beside, says_under, F};
 use super::row_fit::{label_room, shown_from, Cell, Fit, ETA_STEADY, PERCENT_MIN, PERCENT_STEADY};
 use super::row_tall::{tall_at, tall_layout, Third};
-use super::row_wrap::{wrapped_lines, wraps};
+use super::card::is_card;
+use super::row_wrap::{keeps_none, wrapped_lines, wraps};
 use crate::board::state::State;
 use crate::board::tags::{number_cells, numbering, row_tag, tag_cells, Numbering};
 use crate::board::theme::Theme;
@@ -48,7 +49,7 @@ pub fn list_numbering(s: &State, recs: &[&Obj]) -> Numbering {
 pub fn row_layout(s: &mut State, t: &Theme, records: &[crate::board::state::Rec], width_: usize, sections: &[Vec<crate::board::state::Rec>], screen: usize) -> Layout {
     let now = s.now;
     let tall = tall_at(screen);
-    let bare = |r: &Obj, s: &State| wraps(s, r, tall);
+    let bare = |r: &Obj, s: &State| keeps_none(s, r, tall);
     let fields_of: Vec<(usize, F)> = records.iter().enumerate().filter(|(_, r)| !bare(r, s)).map(|(n, r)| (n, fields(s, t, r, now))).collect();
     let fmap: HashMap<usize, &F> = fields_of.iter().map(|(n, f)| (*n, f)).collect();
     let max = |k: &str| fields_of.iter().map(|(_, f)| if k == "elapsed" { width(&f.elapsed) } else { f.get(k).width() }).max().unwrap_or(0);
@@ -67,7 +68,7 @@ pub fn row_layout(s: &mut State, t: &Theme, records: &[crate::board::state::Rec]
     let auto_cols: Vec<(&'static str, usize)> = [("tag", own("tag")), ("lead", own("lead")), ("time", if tall { 0 } else { elapsed })].into_iter().filter(|(_, w)| *w > 0).collect();
     let mut lay = Layout { now, pr, elapsed, cols: cols.clone(), auto_cols: auto_cols.clone(), num, numbering: nb, ago: !tall && fields_of.iter().any(|(_, f)| f.ago), show: HashMap::new(), tall, third: None };
     if tall {
-        let live: Vec<F> = records.iter().filter(|r| tall && is_live(r)).map(|r| fields(s, t, r, now)).collect();
+        let live: Vec<F> = records.iter().filter(|r| is_live(r) || is_card(s, r)).map(|r| fields(s, t, r, now)).collect();
         lay.third = Some(tall_layout(&live, width_, 3 + if num > 0 { num + 1 } else { 0 }));
     }
     let cells = |ago: bool, cols: &[(&'static str, usize)]| -> Vec<Cell> { cols.iter().map(|(k, w)| Cell { key: k, w: match *k { "percent" => (*w).max(PERCENT_STEADY), "eta" => (*w).max(ETA_STEADY), "time" if ago => w + 4, _ => *w } }).collect() };
@@ -97,7 +98,7 @@ pub fn row_name(s: &State, r: &Obj, w: usize) -> Inked { name_ink(r, &row_title(
 fn fill(x: &Inked, n: usize, left: bool) -> Inked { let gap = Inked::spaces(n.saturating_sub(x.width())); if left { x.clone().add(gap) } else { gap.add(x.clone()) } }
 /// The columns one row shows, drawn: its own from where its section's start.
 pub fn row_keeps(s: &State, t: &Theme, r: &Obj, lay: &Layout) -> Inked {
-    if wraps(s, r, lay.tall) { return Inked::new(); }
+    if keeps_none(s, r, lay.tall) { return Inked::new(); }
     let f = fields(s, t, r, lay.now);
     let time = Inked::of(format!("{}{}", crate::text::pad_left(&f.elapsed, lay.elapsed), if lay.ago { if f.ago { " ago" } else { "    " } } else { "" }), Ink::Muted);
     let text = |k: &str| -> Inked { match k { "pr" => if f.pr.is_empty() { Inked::new() } else { fill(&f.pr.cut(lay.pr), lay.pr, true) }, "time" => time.clone(), "gap" => Inked::new(), k => f.get(k) } };
@@ -147,6 +148,7 @@ pub fn status_line(s: &State, t: &Theme, r: &Obj, w: usize, lay: &Layout) -> Ink
 }
 /// A row as the list draws it: one line, two for a live task (an automation that says something under its name).
 pub fn row_lines(s: &State, t: &Theme, r: &Obj, w: usize, lay: &Layout) -> Vec<Inked> {
+    if is_card(s, r) { return super::card::lines(s, t, r, w, lay); }
     if wraps(s, r, lay.tall) { return wrapped_lines(s, t, r, w, lay); }
     let two = if is_auto(r) { !says_under(s, r, lay.show.get(r.s("id")).map(|x| x.1).unwrap_or(true)).is_empty() } else { is_live(r) };
     if two { vec![row(s, t, r, w, lay), status_line(s, t, r, w, lay)] } else { vec![row(s, t, r, w, lay)] }

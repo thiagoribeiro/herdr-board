@@ -69,12 +69,15 @@ pub fn name_ink(r: &Obj, s: &str) -> Inked {
     if pinned { out = out.add(crate::board::update::pinned::ink()); }
     out
 }
-/// What a row says on its first line: nothing on a live task's (it says it on its second). An automation says its
-/// trigger there, on a narrow screen (`tall`) under its name instead.
+/// What a row says on its first line: nothing on a live task's (it says it on its second) or on a card (view/card.rs).
+/// An automation says its trigger there, on a narrow screen (`tall`) under its name instead.
 pub fn says_beside(s: &State, r: &Obj, tall: bool) -> Inked {
     if is_auto(r) { return if tall { Inked::new() } else { auto_said(s, r, "beside") }; }
-    if is_live(r) { Inked::new() } else { pending_said(r.at("pending")).unwrap_or_else(|| sentence(r)) }
+    if is_live(r) || super::card::is_card(s, r) { Inked::new() } else { says_of(r) }
 }
+fn says_of(r: &Obj) -> Inked { pending_said(r.at("pending")).unwrap_or_else(|| sentence(r)) }
+/// What a card says under its facts: a live task's second line, any other's sentence.
+pub fn says_card(s: &State, r: &Obj) -> Inked { if is_live(r) { says_under(s, r, false) } else { says_of(r) } }
 /// What a live task's second line says: its words, or something true and quiet instead of a gap.
 pub fn says_under(s: &State, r: &Obj, says_beside_shown: bool) -> Inked {
     if is_auto(r) { return auto_said(s, r, if says_beside_shown { "why" } else { "all" }); }

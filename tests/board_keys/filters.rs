@@ -39,7 +39,7 @@ fn tab_goes_round_the_filters_lit_in_their_own_colours_and_the_list_shows_only_t
     let mut s = open(&w.root, 40); s.s.side = false;
     let l = s.screen(120);
     assert_eq!(l[0], " herdr-board  proj · PRJ");
-    assert!(regex::Regex::new(r"^ +All 9 +Coordinators 0   Needs you 1   Working 0   Ready 0   To do 1   Done 7   Automations 0   Pinned 0$").unwrap().is_match(&l[1]), "{l:?}");
+    assert!(regex::Regex::new(r"^ +All 9 +Coordinators 0   Needs you 1   Blocked 1   Working 0   Review 0   To do 1   Done 7   Automations 0   Pinned 0$").unwrap().is_match(&l[1]), "{l:?}");
     assert!(!l.iter().any(|x| x.starts_with(" ") && x.contains("──")), "no heading has a rule: {l:?}");
     // All is lit in the plain text colour, reversed
     assert_eq!(piece(&mut s, "All 9"), (Ink::Text, true));
@@ -54,18 +54,21 @@ fn tab_goes_round_the_filters_lit_in_their_own_colours_and_the_list_shows_only_t
     assert!(tasks_shown(&s).is_empty());
     s.press(&["tab"]); assert_eq!(s.s.show, 2); assert_eq!(piece(&mut s, "Needs you 1"), (Ink::Red, true));
     assert_eq!(tasks_shown(&s), vec!["Asks you"]);
+    // blocked: what waits for you, in its own colour; a task may be under two filters
+    s.press(&["tab"]); assert_eq!(s.s.show, 3); assert_eq!(piece(&mut s, "Blocked 1"), (Ink::Peach, true));
+    assert_eq!(tasks_shown(&s), vec!["Asks you"]);
     s.press(&["tab"]); assert_eq!(piece(&mut s, "Working 0"), (Ink::Yellow, true));
-    s.press(&["tab"]); assert_eq!(piece(&mut s, "Ready 0"), (Ink::Green, true));
-    s.press(&["tab"]); assert_eq!(s.s.show, 5); assert_eq!(tasks_shown(&s), vec!["Plain to do"]);
+    s.press(&["tab"]); assert_eq!(piece(&mut s, "Review 0"), (Ink::Green, true));
+    s.press(&["tab"]); assert_eq!(s.s.show, 6); assert_eq!(tasks_shown(&s), vec!["Plain to do"]);
     // done: every done task, not the latest five
     s.press(&["tab"]); assert_eq!(tasks_shown(&s).len(), 7, "{:?}", tasks_shown(&s));
-    s.press(&["tab"]); assert_eq!(s.s.show, 7); assert_eq!(piece(&mut s, "Automations 0"), (Ink::Auto, true));
+    s.press(&["tab"]); assert_eq!(s.s.show, 8); assert_eq!(piece(&mut s, "Automations 0"), (Ink::Auto, true));
     assert!(tasks_shown(&s).is_empty());
     // Pinned, the last: nothing pinned here
-    s.press(&["tab"]); assert_eq!(s.s.show, 8); assert_eq!(piece(&mut s, "Pinned 0"), (Ink::Text, true));
+    s.press(&["tab"]); assert_eq!(s.s.show, 9); assert_eq!(piece(&mut s, "Pinned 0"), (Ink::Text, true));
     assert!(tasks_shown(&s).is_empty());
     // shift+tab: back; round again
-    s.press(&["shift+tab"]); assert_eq!(s.s.show, 7);
+    s.press(&["shift+tab"]); assert_eq!(s.s.show, 8);
     s.press(&["tab", "tab"]); assert_eq!(s.s.show, 0);
     // a click on a filter picks it
     s.lines();
@@ -75,9 +78,9 @@ fn tab_goes_round_the_filters_lit_in_their_own_colours_and_the_list_shows_only_t
     // tab never puts an agent on a task any more
     assert!(sw::store::tasks::list(Default::default()).iter().all(|t| t.s("stage") != "progress"));
     let view: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(sw::store::files::data_dir().join("view.json")).unwrap()).unwrap();
-    assert_eq!(view.at("show"), &json!(2));
+    assert_eq!(view.at("show"), &json!("Needs you"), "kept by its name");
     // narrow: shorter names, the empty ones gone (no coordinator runs), then only the one shown
-    assert!(s.screen(90)[1].contains("Coords 0 ") && s.screen(76)[1].contains("Needs 1") && !s.screen(76)[1].contains("Coords"), "{:?}", s.screen(76));
+    assert!(s.screen(110)[1].contains("Coords 0 ") && s.screen(76)[1].contains("Needs 1") && !s.screen(76)[1].contains("Coords"), "{:?}", s.screen(76));
     assert_eq!(s.screen(30)[1].trim(), "Needs you 1  tab next");
 }
 
@@ -154,7 +157,7 @@ fn automations_is_a_filter_with_only_the_automations_rows_and_its_count() {
     l::add(Add { name: "Nightly audit", prompt: "Audit.", trigger: Some(sw::automations::triggers::parse_schedule("daily 03:00").unwrap()), repo: "", folder: &w.root, settings: Obj::new(), research: Some(true) }).unwrap();
     let mut s = open(&w.root, 40); s.s.side = false;
     assert!(s.screen(140)[1].ends_with("Automations 1   Pinned 0"), "{:?}", s.screen(140));
-    s.press(&["shift+tab", "shift+tab"]); assert_eq!(s.s.show, 7);
+    s.press(&["shift+tab", "shift+tab"]); assert_eq!(s.s.show, 8);
     assert!(tasks_shown(&s).is_empty() && s.s.rows.iter().any(|r| matches!(r, Row::Auto(_))), "{}", s.text());
     assert!(s.text().contains("Nightly audit") && !s.text().contains("A task"), "{}", s.text());
 }

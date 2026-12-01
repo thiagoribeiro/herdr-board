@@ -24,14 +24,26 @@ pub fn apply(s: &mut State, p: &Obj) {
     // So do words that were put away: ctrl+z still brings them back after the board closed or reloaded itself.
     if p.at("away").b("text") { let a = p.at("away"); s.draft_away = Some(Away { text: a.t("text"), to: a.t("to"), cwd: if a.b("cwd") { a.t("cwd") } else { p.t("cwd") }, warned: false }); }
     s.chat_open = p.s("chat") != "closed";
+    // The cards' view, and the compact list's chat while the cards show (update/shows.rs: cards).
+    s.cards = p.b("cards");
+    s.other_chat = if p.at("listChat").is_boolean() { p.b("listChat") } else { s.chat_open };
     s.sidebar_from = p.at("sidebarFrom").as_str().map(String::from);
     // The filter shown and the third grouping (update/shows.rs, update/keys.rs).
-    s.show = (p.i("show").max(0) as usize).min(crate::board::update::shows::SHOWS.len() - 1);
+    s.show = crate::board::update::shows::by_name(p.at("show"));
     s.by_machine = p.b("byMachine") && !s.by_repo;
+}
+/// The popup closed to go into a task's agent (or another thing it opened): its row and scroll are taken back, once.
+/// True when they were; the mark is gone from the file at once, so a board opened later starts as it always does.
+pub fn back_to(s: &mut State, p: &Obj) -> bool {
+    if !p.b("backTo") || !s.ctx.popup { return false; }
+    let mut rest = p.clone(); rest.del("backTo");
+    let _ = write_json(&file(true), &Value::Object(rest));
+    s.top = p.i("top").max(0) as usize; s.stick = s.sel.clone();
+    true
 }
 pub fn save(s: &State) {
     let draft = if s.mode == Mode::New && !s.reply { s.value() } else { String::new() };
     let away = if s.mode == Mode::New && s.reply && !s.value().trim().is_empty() { json!({ "text": s.value(), "to": s.reply_id }) }
         else { s.draft_away.as_ref().map(|d| json!({ "text": d.text, "to": d.to, "cwd": if d.cwd.is_empty() { s.ctx.cwd.clone() } else { d.cwd.clone() } })).unwrap_or(Value::Null) };
-    let _ = write_json(&file(s.ctx.popup), &json!({ "byRepo": s.by_repo, "byMachine": s.by_machine, "show": s.show, "side": s.side, "scope": s.scope, "sel": s.sel, "filter": s.filter, "told": s.told, "draft": draft, "chat": if s.chat_open { "open" } else { "closed" }, "cwd": s.ctx.cwd, "away": away, "folded": s.folded, "sidebarFrom": s.sidebar_from }));
+    let _ = write_json(&file(s.ctx.popup), &json!({ "byRepo": s.by_repo, "byMachine": s.by_machine, "show": crate::board::update::shows::SHOWS[s.show].0, "side": s.side, "scope": s.scope, "sel": s.sel, "filter": s.filter, "told": s.told, "draft": draft, "chat": if s.chat_open { "open" } else { "closed" }, "cards": s.cards, "top": s.top, "backTo": s.back_to, "listChat": if s.cards { s.other_chat } else { s.chat_open }, "cwd": s.ctx.cwd, "away": away, "folded": s.folded, "sidebarFrom": s.sidebar_from }));
 }

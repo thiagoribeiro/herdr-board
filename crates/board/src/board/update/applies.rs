@@ -39,6 +39,7 @@ pub fn line(s: &State, k: K, r: Option<&Obj>) -> Option<Line> {
         K::ChatScrollUp => s.chat_open.then(|| Line { words: "scroll the chat's message up".into(), cli: None }),
         K::ChatScrollDown => s.chat_open.then(|| Line { words: "scroll the chat's message down".into(), cli: None }),
         K::Side => of(format!("{} the side panel: this task, beside the list", if s.side { "hide" } else { "show" }), None),
+        K::Cards => of(if s.cards { "back to the compact list" } else { "the tasks as cards: what each does, who is on it, what is next" }, None),
         K::Panel => of(if s.full { "back to the list" } else { "show the whole task, full screen" }, None),
         K::ArchiveView => of(format!("{} the archive", if s.archive_view { "hide" } else { "show" }), (!s.archive_view).then(|| fill(s, k, "open", r)).flatten()),
         K::ByRepo => of(if s.by_machine { "group by status" } else if s.by_repo { "group by machine: each machine's tasks under its name" } else { "group by repo: see which repo each task is in" }, None),

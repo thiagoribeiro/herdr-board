@@ -116,7 +116,7 @@ fn work_whose_review_failed_stands_under_needs_you_and_its_yes_is_merge_anyway()
     let t = s.text();
     assert!(has(&t, r"\n   ▾ needs you *\n[ ▌]  ! PRJ-1 +Add an undo for clear +R#1 +\d+s ago *\n[ ▌] {10}Review failed · 1 critical, 1 major *\n"), "{t}");
     assert!(has(&t, r"\n   ▾ ready to approve *\n[ ▌]  ◆ PRJ-2 +Max length for titles +R#1 +\d+s ago *\n[ ▌] {10}Pass *\n"), "{t}");
-    assert!(t.starts_with(" herdr-board  proj · PRJ") && has(&t, r"\n All 2   Coordinators \d+   Needs you 1   Working 0   Ready 1   "), "{t}");
+    assert!(t.starts_with(" herdr-board  proj · PRJ") && has(&t, r"\n All 2   Coordinators \d+   Needs you 1   Blocked 2   Working 0   Review 2   "), "{t}");
     s.s.sel = bad.clone(); s.load();
     assert!(s.text().contains(&format!("  {} send the review to this task's agent · {} merge this task anyway · ", key_name("sendBack"), key_name("yes"))), "{}", s.text());
     s.press(&["ctrl+l"]);
@@ -170,7 +170,7 @@ fn the_list_says_what_it_hides_the_header_where_you_are_and_an_action_what_it_di
     let mut s = open(&w.root, 24); s.s.side = false;
     s.s.sel = s.s.steps.iter().find(|x| !x.starts_with("head:")).cloned().unwrap(); s.load(); // it opens on the top row: the first task
     let lines = s.screen(100);
-    assert!(has(&lines[0], r"^ herdr-board  proj · PRJ *$")); assert!(has(&lines[1], r"^ All 40   Coords \d+   Needs 0   Working 0   Ready 0   To do 40   Done 0   Autos 0   Pinned 0 *$"), "{}", lines[1]);
+    assert!(has(&lines[0], r"^ herdr-board  proj · PRJ *$")); assert!(has(&lines[1], r"^ All 40   To do 40 *$"), "the empty filters give way first: {}", lines[1]);
     let end = lines.iter().position(|l| l.starts_with('─')).unwrap(); // the box's top edge
     let list = &lines[2..end];
     let shown = list.iter().filter(|l| l.contains("Task number")).count();

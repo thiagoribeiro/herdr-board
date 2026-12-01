@@ -63,6 +63,8 @@ pub fn view(mut ctx: Ctx, folder: &std::path::Path) -> State {
     let data = quick_data(&ctx.cwd);
     let mut s = State::new(ctx, data);
     prefs::apply(&mut s, &p);
+    // Back from what the popup went into: the row and the scroll it left, once (a task not read yet is held: list.rs).
+    if prefs::back_to(&mut s, &p) { relist(&mut s); return s; }
     // It opens on the top row (All machines, or the one machine shown), so the chat starts with its coordinator.
     s.sel = crate::board::update::top::top_id(&s);
     // Words left in the box when it closed were typed for the repo it was in then: the board stays there.

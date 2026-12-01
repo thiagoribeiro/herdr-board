@@ -37,7 +37,7 @@ pub fn has_agent(r: &Obj) -> bool { is_agent(r) && (r.b("host") || crate::flow::
 
 // ---- enter and tab ---------------------------------------------------------------------------------------------------
 pub fn enter(s: &mut State, text: &str, r: Option<&Obj>, fx: &mut Vec<Effect>) {
-    if text.is_empty() { return; } // with nothing typed, enter does nothing on a task's row: the open key goes into its agent
+    if text.is_empty() { return; } // with nothing typed on a task's row, enter went into its agent (keys.rs) where it has one
     if let Some(t) = super::coords::talking(s) { let w = s.value(); return super::coords::send(s, &t, w.trim(), fx); }
     // Who gets it is who the chat names: the selected task's agent after space, the Coordinator otherwise.
     if s.reply { if let Some(r) = r {
@@ -97,12 +97,31 @@ pub fn dispatch(s: &mut State, text: &str, delegate: bool, about: Option<&Obj>, 
     fx.push(Effect::Run(Job::CoordSend { cwd: s.ctx.cwd.clone(), text: text.into(), delegate, about: about.map(|a| a.t("id")).unwrap_or_default(), to: String::new() }));
     fx.push(Effect::Load);
 }
+/// Whose session going into a task opens: the task's own (its job opens its reviewer's while it is under review:
+/// delegate/open.rs), or its selected attempt's while one is picked (attempts.rs); Err: why it has none to go into.
+pub fn agent_target(s: &State, r: &Obj) -> Result<String, String> {
+    let none = || format!("No agent has been on this yet. {} puts one on it.", key_name("delegate"));
+    if r.b("host") { return if r.at("link").b("pane") { Ok(r.t("id")) } else { Err(none()) }; }
+    if crate::flow::task::is_agent_task(r) { return Ok(r.t("id")); }
+    match attempt_now(s, r) {
+        Some(c) if crate::flow::task::is_agent_task(&c) => Ok(c.t("id")),
+        Some(c) => Err(format!("Attempt {} has no terminal {}.", c.s("letter"), if c.s("stage") == "queued" { "yet: it waits for a free slot" } else { "any more" })),
+        None => Err(none()),
+    }
+}
+/// Enter or a click on a task with nothing in the box: into its agent, when it has one to go into. False: nothing
+/// opened (an archived task, one with no agent), and the key or the click does what it does without it.
+pub fn open_if_agent(s: &mut State, r: &Obj, fx: &mut Vec<Effect>) -> bool {
+    if r.b("archivedAt") || agent_target(s, r).is_err() { return false; }
+    open_agent(s, r, fx);
+    true
+}
 /// Into the selected task's agent: its real herdr pane (attempts.rs: the selected attempt's while one is picked).
 pub fn open_agent(s: &mut State, r: &Obj, fx: &mut Vec<Effect>) {
     if s.ctx.web { return super::web::open_agent(s, r, fx); }
     if r.b("archivedAt") { return open_panel(s); }
+    let id = match agent_target(s, r) { Ok(id) => id, Err(why) => return s.flash(why, Ink::Yellow) };
     if r.b("host") {
-        if !r.at("link").b("pane") { return s.flash(format!("No agent has been on this yet. {} puts one on it.", key_name("delegate")), Ink::Yellow); }
         // Looked at through herdr's web UI this terminal must not become that agent's: the way back would not get through.
         if s.guest || s.viewed { return s.flash(format!("In the web UI, pick its agent in the sidebar under {}: “{}”. From here herdr's key for the way back would not get through while the web UI shows this pane.", r.s("host"), clean(if r.b("title") { r.s("title") } else { r.s("rid") })), Ink::Yellow); }
         s.stick = r.t("id");
@@ -112,14 +131,8 @@ pub fn open_agent(s: &mut State, r: &Obj, fx: &mut Vec<Effect>) {
         if let Job::Far { req, .. } = &mut j { req.as_object_mut().unwrap().put("pane", r.at("link").t("pane")); }
         return fx.push(Effect::Run(j));
     }
-    let mut target = r.clone();
-    if !crate::flow::task::is_agent_task(r) { if let Some(c) = attempt_now(s, r) {
-        if !crate::flow::task::is_agent_task(&c) { return s.flash(format!("Attempt {} has no terminal {}.", c.s("letter"), if c.s("stage") == "queued" { "yet: it waits for a free slot" } else { "any more" }), Ink::Yellow); }
-        target = c;
-    } }
-    if !crate::flow::task::is_agent_task(&target) { return s.flash(format!("No agent has been on this yet. {} puts one on it.", key_name("delegate")), Ink::Yellow); }
     s.stick = r.t("id"); // whatever the task becomes while you are in there, you come back to it
-    fx.push(Effect::Run(Job::OpenAgent { id: target.t("id"), popup: s.ctx.popup }));
+    fx.push(Effect::Run(Job::OpenAgent { id, popup: s.ctx.popup }));
 }
 
 // ---- the keys ----------------------------------------------------------------------------------------------------------
@@ -161,6 +174,8 @@ pub fn flip_reply(s: &mut State, r: Option<&Obj>) {
     let Some(r) = r else { super::coords::flip(s); return };
     if r.b("archivedAt") { return s.flash(read_only(), Ink::Yellow); }
     s.reply = true; s.reply_id = r.t("id");
+    // The cards hide the chat's message: talking to a task there shows it (update/shows.rs: cards).
+    if s.cards { s.chat_open = true; }
 }
 pub fn move_by(s: &mut State, d: i64) { step(s, d); }
 pub fn toggle_archive(s: &mut State) {

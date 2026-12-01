@@ -45,7 +45,7 @@ fn open() -> Client {
     s.web.own_scope = own.is_some();
     s.scope = own.unwrap_or_else(|| view.t("scope"));
     // The filter shown on the filter row, the web's own as the terminal board keeps its own.
-    s.show = p.at("show").as_u64().map(|n| (n as usize).min(crate::board::update::shows::SHOWS.len() - 1)).unwrap_or(0);
+    s.show = crate::board::update::shows::by_name(p.at("show"));
     s.folded = p.arr("folded").iter().filter_map(|x| x.as_str()).map(String::from).collect();
     Client { s, inbox: Arc::new(Mutex::new(vec![])), at: 0, machines_at: 0, boards_at: 0, id: String::new() }
 }
@@ -74,7 +74,7 @@ pub fn save_prefs(s: &State) {
     let scope = s.web.followed.clone().unwrap_or_else(|| s.scope.clone());
     // Only a board picked on the web is kept (picked): any other save leaves the web following the terminal board.
     let own = if s.web.own_scope { json!(scope) } else { Value::Null };
-    let _ = crate::store::files::write_json(&prefs_file(), &json!({ "byRepo": s.by_repo, "byMachine": s.by_machine, "allDone": s.all_done, "ownScope": own, "folded": s.folded, "show": s.show, "chat": if s.chat_open { "open" } else { "closed" } }));
+    let _ = crate::store::files::write_json(&prefs_file(), &json!({ "byRepo": s.by_repo, "byMachine": s.by_machine, "allDone": s.all_done, "ownScope": own, "folded": s.folded, "show": crate::board::update::shows::SHOWS[s.show].0, "chat": if s.chat_open { "open" } else { "closed" } }));
 }
 /// Everything read again: the tasks, the closer look at the selected one and the one the chat talks to.
 pub fn reload(c: &mut Client) {

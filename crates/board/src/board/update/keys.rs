@@ -86,6 +86,8 @@ fn press(s: &mut State, p: &Press, fx: &mut Vec<Effect>) {
     } }
     // On a heading, with nothing typed: fold it, or unfold it ({open} goes into its coordinator).
     if enter && text.is_empty() && super::heads::selected(s).is_some() { let id = s.sel.clone(); return super::heads::toggle(s, &id, fx); }
+    // On a task, with nothing at all in the box (no space, no picture): into its agent, as the open key goes.
+    if enter && s.input.is_empty() && s.mode == Mode::New { if let Some(r) = &r { if act::open_if_agent(s, r, fx) { return; } } }
     if enter { return act::enter(s, &text, r.as_ref(), fx); }
     // On a coordinator's row, with nothing typed: autopilot on (update/pilot.rs).
     if start && text.is_empty() && r.is_none() { if let Some(t) = super::pilot::keyed(s) { return super::pilot::run(s, &t, true, fx); } }
@@ -150,6 +152,7 @@ pub fn run_as(s: &mut State, k: K, p: &Press, r: Option<&Obj>, fx: &mut Vec<Effe
         K::ChatScrollDown => { let by = super::chat::page(s); super::chat::scroll(s, by); }
         K::Side => if !s.full { act::toggle_side(s, fx) },
         K::Panel => if s.full { act::fold_panel(s) } else { act::open_panel(s) },
+        K::Cards => super::shows::cards(s, fx),
         K::ArchiveView => act::toggle_archive(s),
         // By status, by repo, by machine, and round again.
         K::ByRepo => { (s.by_repo, s.by_machine) = (!s.by_repo && !s.by_machine, s.by_repo); fx.push(Effect::Save); relist(s); }

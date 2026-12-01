@@ -42,8 +42,9 @@ impl Kit {
     }
     /// Facts on one line, broken only between them: "12m ago" is never split. A line of steps (" → ") that goes on
     /// starts its next line with the arrow.
-    pub fn flow(&self, parts: Vec<Inked>, space: Option<usize>, sep: &str) -> Vec<Inked> {
-        let space = space.unwrap_or(self.room);
+    pub fn flow(&self, parts: Vec<Inked>, space: Option<usize>, sep: &str) -> Vec<Inked> { Self::flow_in(parts, space.unwrap_or(self.room), sep) }
+    /// The same in `space` cells, with no panel: a card's facts (view/card.rs).
+    pub fn flow_in(parts: Vec<Inked>, space: usize, sep: &str) -> Vec<Inked> {
         let mut rows = vec![];
         let mut row = Inked::new();
         for p in parts.into_iter().filter(|p| !p.is_empty()) {

@@ -2,6 +2,7 @@
 //! and the selected task's name as many as it needs. An automation's row has its trigger under its name there.
 use super::fields::{auto_said, fields, is_auto, mark, name_ink, row_title, says_under};
 use super::row::{number_lead, number_wide, row, Layout};
+use super::card::is_card;
 use super::row_tall::tall_line;
 use crate::board::state::State;
 use crate::board::tags::number_cells;
@@ -20,10 +21,12 @@ const LONG_TAG: usize = 13;
 /// Every mark is one cell wide, in every theme (theme/marks.rs).
 const MARK: usize = 1;
 fn has_under(r: &Obj) -> bool { is_live(r) || is_auto(r) }
-/// Does this row wrap? Live rows, automations and the selected one, on a narrow screen.
-pub fn wraps(s: &State, r: &Obj, tall: bool) -> bool { tall && (has_under(r) || r.s("id") == s.sel) }
+/// Does this row wrap? Live rows, automations and the selected one, on a narrow screen; never a card (view/card.rs).
+pub fn wraps(s: &State, r: &Obj, tall: bool) -> bool { tall && !is_card(s, r) && (has_under(r) || r.s("id") == s.sel) }
+/// The row shows no columns on its first line: it wraps, or it is a card on a narrow screen (its third line has them).
+pub fn keeps_none(s: &State, r: &Obj, tall: bool) -> bool { tall && (is_card(s, r) || wraps(s, r, tall)) }
 /// At most `max` lines of a wrapped text: the last one takes what is left and is cut at its end.
-fn up_to(lines: Vec<Inked>, max: usize, w: usize) -> Vec<Inked> {
+pub(super) fn up_to(lines: Vec<Inked>, max: usize, w: usize) -> Vec<Inked> {
     if lines.len() <= max { return lines; }
     let rest = lines[max - 1..].iter().fold(Inked::new(), |acc, l| if acc.is_empty() { l.clone() } else { acc.add(Inked::plain(" ")).add(l.clone()) });
     lines[..max - 1].iter().cloned().chain(std::iter::once(rest.cut(w))).collect()
@@ -63,6 +66,7 @@ pub fn wrap_parts(s: &State, r: &Obj, width: usize, cells: Option<usize>) -> Par
 }
 /// The lines a row takes in the list.
 pub fn row_height(s: &State, r: &Obj, width: usize, tall: bool) -> usize {
+    if is_card(s, r) { return super::card::height(s, r, width, tall); }
     if !wraps(s, r, tall) { return if is_live(r) { 2 } else { 1 }; }
     let p = wrap_parts(s, r, width, None);
     if has_under(r) { p.name.len() + p.says.len() + if p.lone { 0 } else { 1 } } else { p.name.len() }
