@@ -32,7 +32,9 @@ fn built_keys_table() -> Result<String, String> {
     }
     // Another chord for the same thing is named in its row (the shifted and "return" twins of a key are not).
     let also = |k: &crate::board::keys::Key| { let more: Vec<String> = k.keys.iter().skip(1).filter(|c| !c.starts_with("shift+") && **c != "return").map(|c| written(c)).collect(); if more.is_empty() { String::new() } else { format!(". {} does the same", more.join(", ")) } };
-    let rows = |pick: &dyn Fn(&crate::board::keys::Key) -> bool| -> Result<Vec<Vec<String>>, String> { KEYS.iter().filter(|k| k.doc.is_some() && pick(k)).map(|k| Ok(vec![written(&pair(k.id)), format!("{}{}", key_words(k.doc.unwrap())?, also(k))])).collect() };
+    // The command that does the same, each one once (the ? menu shows the one for the selected row, filled in).
+    let cli = |k: &crate::board::keys::Key| { let mut t: Vec<&str> = vec![]; for (_, x) in k.cli { if !t.contains(x) { t.push(x); } } if t.is_empty() { String::new() } else { format!(". From the command line: {}", t.iter().map(|t| format!("`herdr-board {t}`")).collect::<Vec<_>>().join(", ")) } };
+    let rows = |pick: &dyn Fn(&crate::board::keys::Key) -> bool| -> Result<Vec<Vec<String>>, String> { KEYS.iter().filter(|k| k.doc.is_some() && pick(k)).map(|k| Ok(vec![written(&pair(k.id)), format!("{}{}{}", key_words(k.doc.unwrap())?, also(k), cli(k))])).collect() };
     let heads = |g: &str| match g { "plain" => ("**Plain keys**", "Does"), "ctrl" => ("**`Ctrl`: does something**", "Does"), _ => ("**`Alt`: only shows or hides**", "Shows or hides") };
     let mut parts = vec![];
     for (g, _) in GROUPS { let (h, d) = heads(g); parts.push(format!("{h}\n\n{}", table(&["Key", d], rows(&|k| k.group == Some(g))?))); }

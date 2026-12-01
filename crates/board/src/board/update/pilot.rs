@@ -70,21 +70,14 @@ pub fn run(s: &mut State, t: &Target, on: bool, fx: &mut Vec<Effect>) {
     let m = s.remotes.get(&t.host).map(|m| m.machine.clone()).unwrap_or_default();
     fx.push(Effect::Run(Job::Far { machine: m, host: t.host.clone(), action: if on { "coordinator-start" } else { "coordinator-stop" }.into(), req: json!({ "id": "", "to": t.to }), quiet: false }));
 }
-/// The autopilot key on a coordinator's row: on, or off again (at `needs you` or `could not start` it starts again).
-pub fn toggle(s: &mut State, t: &Target, fx: &mut Vec<Effect>) {
-    let v = view(s, t);
-    if v.b("on") && !["needs you", "could not start"].contains(&v.s("state")) { turn_off(s, t, fx) } else { turn_on(s, t, fx) }
-}
 /// A ctrl or alt key's line in the ? menu on a coordinator's row, where it does something there of its own.
 pub fn menu_label(s: &State, k: crate::board::keys::K) -> Option<String> {
     use crate::board::keys::K;
     let t = keyed(s)?;
-    // The main Coordinator, which has no row: only the start, stop and autopilot keys are its.
-    if selected(s).is_none() && !matches!(k, K::Delegate | K::Stop | K::Pilot) { return None; }
+    // The main Coordinator, which has no row: only the start key is its here (stop and autopilot: resolve.rs).
+    if selected(s).is_none() && k != K::Delegate { return None; }
     Some(match k {
         K::Delegate => format!("start {}", t.name),
-        K::Stop => format!("stop {}", t.name),
-        K::Pilot => format!("{} {}'s autopilot", if on(s, &t) { "turn off" } else { "turn on" }, t.name),
         K::Settings => if s.editing.is_some() { format!("back from {}'s settings", t.name) } else if t.host.is_empty() { format!("{}'s settings: see and change each one", t.name) } else { format!("{}'s settings, as {} has them", t.name, t.host) },
         K::Side => format!("{} the side panel: this coordinator, beside the list", if s.side { "hide" } else { "show" }),
         K::Panel => if s.full { "back to the list".into() } else { "show this coordinator whole: its autopilot and its last wakes".into() },

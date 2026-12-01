@@ -34,7 +34,7 @@ fn the_hint_line_names_the_task_once_and_says_what_esc_goes_back_from() {
     sw::store::tasks::update(&id, |t| { t.put("stage", "progress"); Ok(sw::store::tasks::Change::Write) }).unwrap(); s.s.stick = id.clone(); s.load();
     assert_eq!(hints(&mut s, 120), "ctrl+s put an agent on this task · ctrl+x put it back in to do · ? all keys");
     assert_eq!(sw::board::update::menu::items(&s.s).into_iter().find(|i| i.key == "ctrl+x").map(|i| i.label).unwrap_or_default(), "put this task back in to do");
-    s.press(&["?"]); assert_eq!(hints(&mut s, 120), "↑↓ pick a key · enter press it · esc close the menu"); s.press(&["esc"]);
+    s.press(&["?"]); assert_eq!(hints(&mut s, 120), "↑↓ pick a key · enter press it · esc close the menu · type to find"); s.press(&["esc"]);
     let job = sw::store::inbox::new_dispatch("@far fix the build", obj(json!({ "remote": "far" }))).unwrap();
     s.load(); s.s.sel = job.t("id");
     assert_eq!(hints(&mut s, 120), "ctrl+x stop sending this · enter take the words back to change · ? all keys");

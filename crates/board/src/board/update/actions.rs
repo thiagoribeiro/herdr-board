@@ -1,29 +1,30 @@
-//! What you do to the selected task: send what you typed, put an agent on it, yes, send back, stop, remove, undo,
-//! archive, pin; who you talk to; the panel. Each records what to do as a job (job.rs) and says nothing it cannot know
+//! What you do to the selected task: send what you typed, put an agent on it, undo; who you talk to; the panel (yes,
+//! send back, stop, remove, archive and pin: answer.rs). Each records what to do as a job (job.rs) and says nothing it cannot know
 //! yet: what happened is said when the job answers.
-use super::ask::{confirm, merge_mark};
+use super::ask::confirm;
 use super::keys::read_only;
 use super::list::{relist, step};
 use super::Effect;
-use crate::attempts::words::{agent_word, standing_of};
+pub use super::answer::{archive_selected, pick_selected, pin, remove, send_back, stop, yes};
+use crate::attempts::words::standing_of;
 use crate::board::job::Job;
 use crate::board::keys::key_name;
 use crate::board::state::{State, Valid};
-use crate::board::tags::{name_say, number_tag};
+use crate::board::tags::name_say;
 use crate::json::*;
 use crate::shown::ink::Ink;
-use crate::shown::states::{failed_review, failure_for, is_agent, stuck_finishing};
-use crate::shown::words::{clean, pr_number};
+use crate::shown::states::is_agent;
+use crate::shown::words::clean;
 
 pub fn name(s: &State, r: &Obj) -> String { name_say(r, &s.data.keys, &s.scope, 40) }
 pub fn go(_s: &mut State, j: Job, fx: &mut Vec<Effect>) { fx.push(Effect::Run(j)); }
-fn far(s: &State, r: &Obj, action: &str, extra: Value, quiet: bool) -> Job {
+pub(super) fn far(s: &State, r: &Obj, action: &str, extra: Value, quiet: bool) -> Job {
     let m = s.remotes.get(r.s("host")).map(|m| m.machine.clone()).unwrap_or_default();
     let mut req = obj(extra); req.put("id", r.t("rid"));
     Job::Far { machine: m, host: r.t("host"), action: action.into(), req: Value::Object(req), quiet }
 }
 /// The same action on whichever machine has the task, said while it is on its way there.
-fn act(s: &mut State, r: &Obj, action: &str, extra: Value, local: Job, fx: &mut Vec<Effect>) {
+pub(super) fn act(s: &mut State, r: &Obj, action: &str, extra: Value, local: Job, fx: &mut Vec<Effect>) {
     if r.b("host") {
         let doing = match action { "pin" => if r.b("pinned") { "Unpinning" } else { "Pinning" }, "archive" => "Archiving", "restore" => "Restoring", "delegate" => "Putting an agent on", "stop" => "Stopping", "clear" => "Removing", "approve" => "Merging", "set" => "Changing a setting of", _ => "Sending to" };
         let tag = crate::board::tags::id_say(r, &s.data.keys, &s.scope);
@@ -122,79 +123,11 @@ pub fn open_agent(s: &mut State, r: &Obj, fx: &mut Vec<Effect>) {
 }
 
 // ---- the keys ----------------------------------------------------------------------------------------------------------
-/// "Yes": whatever the selected task waits for. A merge cannot be undone, so that one asks first.
-pub fn yes(s: &mut State, r: &Obj, fx: &mut Vec<Effect>) {
-    if r.b("archivedAt") { return s.flash(read_only(), Ink::Yellow); }
-    if r.s("stage") == "pick" { return pick_selected(s, r); }
-    let id = r.t("id");
-    let st = |x: &str| r.s("stage") == x;
-    if st("approval") && r.s("state") == "blocked" {
-        if r.b("syncBlocked") { return s.flash(format!("Behind main, so it cannot be approved yet: {}. The board keeps trying to bring it up to date.", r.at("syncBlocked").s("why")), Ink::Yellow); }
-        let bad_review = failed_review(r);
-        let tally = if bad_review { crate::status_words::review_tally(r) } else { String::new() };
-        // GitHub's checks failed on what would merge (land/checks.rs): a yes is a merge anyway, and asks as one.
-        let checks = crate::land::checks::failed_on(r);
-        let failed = bad_review || checks.is_some();
-        let onto = if r.b("host") { format!("{} on {}", if r.at("snap").b("landsOn") { r.at("snap").t("landsOn") } else { "its main branch".into() }, clean(r.s("host"))) } else if r.at("snap").b("landsOn") { r.at("snap").t("landsOn") } else { "main".into() };
-        let tag = number_tag(r, &s.data.keys, &s.scope, true);
-        let what = [tag, format!("\"{}\"", clean(if r.b("title") { r.s("title") } else { r.s("id") }))].into_iter().filter(|x| !x.is_empty()).collect::<Vec<_>>().join(" ");
-        let pr = pr_number(r);
-        let seen = (r.at("pr").clone(), r.at("reviewedHead").clone());
-        let job = if r.b("host") { far(s, r, "approve", json!({ "seen": [seen.0, seen.1], "anyway": failed }), false) } else { Job::Approve { id: id.clone(), seen: Some(seen), anyway: failed } };
-        let mark = merge_mark(s, &id);
-        let detail = format!("{}{}A merge cannot be undone.", if bad_review { format!("Its last review failed{}. ", if tally.is_empty() { String::new() } else { format!(": {tally}") }) } else { String::new() }, checks.map(|c| format!("{}. ", crate::text::capital(&c))).unwrap_or_default());
-        return confirm(s, format!("Merge {what}{} into {onto}?", if pr.is_empty() { String::new() } else { format!(" ({pr})") }), job, Valid::Mark(id, mark),
-            vec![("sayYes", if failed { "merge anyway" } else { "merge" }.into()), ("sayNo", "do not merge".into())], detail, true);
-    }
-    let simple = |s: &mut State, action: &str, local: Job, fx: &mut Vec<Effect>| act(s, r, action, json!({}), local, fx);
-    if is_agent(r) && r.s("state") == "blocked" && r.s("kind") == "permission" { return simple(s, "approve", Job::Approve { id, seen: None, anyway: false }, fx); }
-    // A chat-only task that waits for your next message: yes ends the conversation, as it is (finish/chat_only.rs).
-    if st("asks") && r.s("kind") != "auth" && crate::chat_only::is_chat(r) { return simple(s, "finish", Job::FinishAnyway { id }, fx); }
-    // Stopped at a limit, without a summary, or with the board stuck at "Finishing": yes takes the work as it is,
-    // through the check and the review.
-    if (st("stopped") && r.b("limitStop")) || st("nosummary") || stuck_finishing(r) { return simple(s, "finish", Job::FinishAnyway { id }, fx); }
-    // Something went wrong: yes tries the same step again, as it stands.
-    if st("failed") || (st("asks") && r.s("kind") == "auth") { return simple(s, "again", Job::Retry { id }, fx); }
-    // A plan that waits for your yes: the build starts.
-    if st("plan") && r.s("state") == "blocked" { return simple(s, "approve", Job::Approve { id, seen: None, anyway: false }, fx); }
-    s.flash("Nothing here waits for a yes.", Ink::Muted);
-}
-/// "Send it back": whatever went wrong (a failed step, a conflict, the review) goes to the task's agent to fix.
-pub fn send_back(s: &mut State, r: &Obj, fx: &mut Vec<Effect>) {
-    if r.b("archivedAt") { return s.flash(read_only(), Ink::Yellow); }
-    let id = r.t("id");
-    if r.s("stage") == "stopped" && r.b("limitStop") { return act(s, r, "retry", json!({}), Job::CarryOn { id }, fx); }
-    let failure = failure_for(r);
-    if let Some(f) = &failure { if !f.b("agentCanFix") && !(r.s("stage") == "failed" && r.at("failure").b("auth")) { return s.flash(format!("This needs you first. {}", f.s("next")), Ink::Yellow); } }
-    let review = r.at("review");
-    if failure.is_none() && r.s("state") != "error" && !(review.b("text") && crate::gate::sendable(review)) { return s.flash("Nothing to send back here.", Ink::Muted); }
-    let fix = failure.as_ref().map(|f| f.b("agentCanFix")).unwrap_or(false);
-    let (action, local) = if fix { ("fix", Job::SendFailure { id }) } else if r.s("state") == "error" { ("retry", Job::SendError { id }) } else { ("review", Job::SendReview { id }) };
-    act(s, r, action, json!({}), local, fx);
-}
 /// An agent is on it right now: at work, in a step of the finish line, waiting for you to answer it, or queued (for a
 /// slot, or after other tasks: stop stops the waiting).
 pub fn running(r: &Obj) -> bool {
     let live = crate::store::files::SLOT_STAGES.contains(&r.s("stage")) || ["asks", "plan"].contains(&r.s("stage"));
     (r.s("state") == "working" && (is_agent(r) || r.s("stage") == "progress")) || ["queued", crate::after::STAGE].contains(&r.s("stage")) || (is_agent(r) && live)
-}
-/// Stop the agent while one runs. On a task with none running the same key asks to remove the task; a stop never
-/// goes on to that question by itself.
-pub fn stop(s: &mut State, r: &Obj, fx: &mut Vec<Effect>) {
-    if !running(r) { return remove(s, r); }
-    let said = format!("Stopped {}.", name(s, r));
-    act(s, r, "stop", json!({}), Job::Stop { id: r.t("id"), said }, fx);
-}
-/// The question shows the whole title and what is really lost.
-pub fn remove(s: &mut State, r: &Obj) {
-    let tree = if r.b("host") { r.at("snap").t("tree") } else { r.at("snap").t("tree") };
-    let lost = format!("This cannot be undone. The task goes, with its description{} and what its agent said{}. {}{}",
-        if r.b("review") || r.b("reviewRound") { ", its reviews" } else { "" }, if running(r) { "; its agent is stopped" } else { "" },
-        if tree.is_empty() { "It has no worktree.".to_string() } else { format!("Its worktree {tree} goes too; work in it that is not saved or not merged is kept.") },
-        if r.b("archivedAt") { String::new() } else { format!(" {} only archives it.", key_name("archive")) });
-    let n = name_say(r, &s.data.keys, &s.scope, usize::MAX);
-    let job = if r.b("host") { far(s, r, "clear", json!({}), false) } else { Job::Clear { id: r.t("id"), name: name(s, r) } };
-    confirm(s, format!("Remove {n}?"), job, Valid::Always, vec![("sayYes", "remove".into()), ("sayNo", "keep".into())], lost, true);
 }
 pub fn undo(s: &mut State, fx: &mut Vec<Effect>) {
     // A draft comes back only to whoever it was for: a reply stays a reply to that task, never a new task.
@@ -221,19 +154,6 @@ pub fn undo(s: &mut State, fx: &mut Vec<Effect>) {
     let Some(r) = s.archive_undo.take() else { return s.flash("Nothing to undo.", Ink::Muted) };
     let said = format!("Restored {}.", name(s, &r));
     act(s, &r, "restore", json!({}), Job::Restore { id: r.t("id"), said }, fx);
-}
-pub fn archive_selected(s: &mut State, r: &Obj, fx: &mut Vec<Effect>) {
-    let archiving = !r.b("archivedAt");
-    s.full = false;
-    let n = name(s, r);
-    let said = if archiving { format!("Archived {n}. {} undoes it; {} shows the archive.", key_name("undo"), key_name("archiveView")) } else { format!("Restored {n}.") };
-    let local = if archiving { Job::Archive { id: r.t("id"), said } } else { Job::Restore { id: r.t("id"), said } };
-    act(s, r, if archiving { "archive" } else { "restore" }, json!({}), local, fx);
-}
-pub fn pin(s: &mut State, r: &Obj, fx: &mut Vec<Effect>) {
-    if r.b("archivedAt") { return s.flash(read_only(), Ink::Yellow); }
-    let n = name(s, r);
-    act(s, r, "pin", json!({}), Job::Pin { id: r.t("id"), name: n, key: key_name("pin") }, fx);
 }
 /// The one key that changes who you talk to: the selected task's agent, and back to the Coordinator.
 pub fn flip_reply(s: &mut State, r: Option<&Obj>) {
@@ -287,14 +207,4 @@ pub fn next_attempt(s: &mut State, r: &Obj) {
     if tries.is_empty() { return; }
     let n = tries.iter().position(|c| c.s("letter") == attempt_sel(s, r)).unwrap_or(0);
     s.attempt_at.insert(r.t("id"), tries[(n + 1) % tries.len()].t("letter"));
-}
-/// Your pick. It asks first: the other attempts' tabs close with it.
-pub fn pick_selected(s: &mut State, r: &Obj) {
-    let Some(c) = attempt_now(s, r) else { return s.flash("This task has no attempts.", Ink::Muted) };
-    let letter = c.t("letter");
-    if standing_of(&c, s.now) != "passed" { return s.flash(format!("Attempt {letter} did not pass the check, so it cannot be kept. Move to one that passed."), Ink::Yellow); }
-    let job = if r.b("host") { far(s, r, "pick", json!({ "letter": letter }), false) } else { Job::Pick { id: r.t("id"), letter: letter.clone() } };
-    let tag = number_tag(r, &s.data.keys, &s.scope, true);
-    confirm(s, format!("Keep attempt {letter} ({}) of {tag} \"{}\"?", agent_word(&c), clean(if r.b("title") { r.s("title") } else { r.s("id") })), job, Valid::Always,
-        vec![("sayYes", format!("keep {letter}")), ("sayNo", "not yet".into())], "Only this one is reviewed, pushed and merged. The other attempts' tabs close; their worktrees stay until the task is done.".into(), false);
 }

@@ -1,13 +1,14 @@
-//! The ? menu, drawn: every key of the board in its three groups, plain, ctrl and alt, each line with its key, and
-//! under them what a row shows: each mark with its word, the numbers on the right, and the tags' colours. Every line
-//! is whole (a long one wraps under itself); where the menu is longer than its room it scrolls, and says so.
+//! The ? menu, drawn: every key of the board in its three groups, plain, ctrl and alt, each line with its key and,
+//! muted under it, the command that does the same; under them what a row shows: each mark with its word, the numbers
+//! on the right, and the tags' colours. Words typed show in its title and leave only the lines that hold them. Every
+//! line is whole (a long one wraps under itself); where the menu is longer than its room it scrolls, and says so.
 use super::fields::AUTO_MARK;
 use super::list::hl;
-use crate::board::keys::{group_name, pair, say, GROUPS, KEYS};
+use crate::board::keys::{group_name, GROUPS};
 use crate::board::state::State;
 use crate::board::tags::name_say;
 use crate::board::theme::Theme;
-use crate::board::update::{autos::auto_help, menu::items};
+use crate::board::update::menu::{items, plain, words};
 use crate::json::*;
 use crate::shown::ink::{Ink, Inked};
 
@@ -16,29 +17,39 @@ pub fn menu_lines(s: &mut State, t: &Theme, width: usize, h: usize) -> Vec<Inked
     let r = s.current().cloned();
     let auto = s.auto().cloned();
     { let m = s.menu.as_mut().unwrap(); m.at = m.at.clamp(-1, list.len() as i64 - 1); }
-    let plain: Vec<(String, String)> = KEYS.iter().filter(|k| k.group == Some("plain") && k.help.is_some()).map(|k| (pair(k.id), say(auto.as_ref().and(auto_help(k.id)).unwrap_or(k.help.unwrap())))).collect();
+    let plain = plain(s);
+    let find = words(s);
     let col = plain.iter().map(|(k, _)| k.clone()).chain(list.iter().map(|i| i.key.clone())).chain(std::iter::once("65% 2m left".to_string())).map(|k| crate::text::width(&k) + 2).max().unwrap_or(8).max(8);
     let room = width.saturating_sub(col + 4).max(8);
     let entry = |key: &str, words: &str| -> Vec<Inked> { Inked::plain(words).wrap(room).into_iter().enumerate().map(|(n, l)| Inked::plain("   ").add(if n > 0 { Inked::spaces(col) } else { Inked::of(crate::text::pad(key, col), Ink::Text) }).add(l.recolor(Ink::Muted))).collect() };
+    // The command that does the same, under its line: whole, wrapped where the window is narrow.
+    let cli = |c: &Option<String>| -> Vec<Inked> { c.iter().flat_map(|c| Inked::of(c.clone(), Ink::Muted).wrap(room)).map(|l| Inked::plain("   ").add(Inked::spaces(col)).add(l)).collect() };
     let for_ = match (&r, &auto) { (Some(r), _) => format!("  for {}", crate::text::cut(&name_say(r, &s.data.keys, &s.scope, 60), width.saturating_sub(12).max(8))), (None, Some(a)) => format!("  for {}", crate::text::cut(&format!("the automation \"{}\"", a.s("name")), width.saturating_sub(12).max(8))), _ => String::new() };
+    let for_ = if find.is_empty() { for_ } else { crate::text::cut(&format!("  find: {find}▏"), width.saturating_sub(6).max(8)) };
     let title = Inked::plain(" ").add(Inked::plain("Menu").bold()).add(Inked::of(for_, Ink::Muted));
     let at = s.menu.as_ref().unwrap().at;
     let mut lines: Vec<Inked> = vec![];
     let mut picked = (0usize, 0usize);
     for (group, gname) in GROUPS {
+        if !list.iter().any(|i| i.group == group) && (group != "plain" || plain.is_empty()) { continue; }
         if !lines.is_empty() { lines.push(Inked::new()); }
         lines.push(Inked::plain(" ").add(Inked::of(group_name(group, gname), Ink::Soft)));
-        // Not a key of the board: typed first in the text box, it lists the skills of whom the chat talks to (skills.rs).
-        if group == "plain" { for (k, d) in &plain { lines.extend(entry(k, d)); } lines.extend(entry("/", "typed first: pick a skill of whom you talk to")); }
+        if group == "plain" { for (k, d) in &plain { lines.extend(entry(k, d)); } }
         for (n, it) in list.iter().enumerate() {
             if it.group != group { continue; }
-            if n as i64 != at { lines.extend(entry(&it.key, &it.label)); continue; }
+            if n as i64 != at { lines.extend(entry(&it.key, &it.label)); lines.extend(cli(&it.cli)); continue; }
             let ls: Vec<Inked> = Inked::plain(it.label.clone()).wrap(room).into_iter().enumerate().map(|(k, l)| hl(t, &Inked::plain(" ").add(if k > 0 { Inked::plain(" ") } else { Inked::of("❯", Ink::Accent) }).add(Inked::plain(" ")).add(if k > 0 { Inked::spaces(col) } else { Inked::of(crate::text::pad(&it.key, col), Ink::Text) }).add(l), width)).collect();
+            let ls: Vec<Inked> = ls.into_iter().chain(cli(&it.cli)).collect();
             picked = (lines.len(), lines.len() + ls.len());
             lines.extend(ls);
         }
     }
-    // What a row shows: each mark in its colour with its word, the numbers on the right, and the tags.
+    if !find.is_empty() && lines.is_empty() { lines.push(Inked::plain("   ").add(Inked::of("nothing matches", Ink::Muted))); }
+    // What a row shows: each mark in its colour with its word, the numbers on the right, and the tags (not while finding).
+    if find.is_empty() { legend(t, &mut lines, col, width, &entry); }
+    window(s, title, lines, picked, h)
+}
+fn legend(t: &Theme, lines: &mut Vec<Inked>, col: usize, width: usize, entry: &dyn Fn(&str, &str) -> Vec<Inked>) {
     let marks: [(Ink, &str, &str); 11] = [(Ink::Yellow, t.mark("working", ""), "an agent works"), (Ink::Review, t.mark("review", ""), "its reviewer works"), (Ink::Check, t.mark("board", ""), "the board's own step (it checks, waits for GitHub, merges)"), (Ink::Queue, t.mark("queue", ""), "queued: for a free slot (Q#1 next) or after other tasks"), (Ink::Red, t.mark("blocked", "question"), "asks you"), (Ink::Red, t.mark("blocked", "permission"), "asks for your OK"), (Ink::Red, t.mark("blocked", "auth"), "needs a login"), (Ink::Red, t.mark("error", ""), "went wrong"), (Ink::Green, t.mark("ready", ""), "ready to approve"), (Ink::Teal, t.mark("done", ""), "done"), (Ink::Todo, t.mark("idle", ""), "to do")];
     lines.push(Inked::new());
     lines.push(Inked::plain(" ").add(Inked::of("on a row", Ink::Soft)));
@@ -60,6 +71,8 @@ pub fn menu_lines(s: &mut State, t: &Theme, width: usize, h: usize) -> Vec<Inked
     lines.extend(entry("[chat]", "a conversation: it changes nothing and ends when you say"));
     // A machine's or a project's row is its coordinator's, with a task's marks; on autopilot, its tag and a line under it.
     lines.extend(entry("[autopilot]", "a coordinator on autopilot (a machine's or a project's row): the line under it says what it does"));
+}
+fn window(s: &mut State, title: Inked, lines: Vec<Inked>, picked: (usize, usize), h: usize) -> Vec<Inked> {
     // The window: the title stays, and the picked line stays in view while the pick moves.
     let space = h.saturating_sub(1).max(1);
     let cut = lines.len() > space;

@@ -89,7 +89,7 @@ pub fn menu_items(s: &State, a: &Obj) -> Vec<Item> {
         K::Side => Some(format!("{} the side panel: this automation, beside the list", if s.side { "hide" } else { "show" })),
         _ => None } };
     KEYS.iter().filter(|k| (k.group == Some("ctrl") || k.group == Some("alt")) && !TASK_ONLY.contains(&k.id) && (!s.auto_open || words(k.id).is_some() || OPEN_SAME.contains(&k.id)))
-        .map(|k| Item { id: k.id, group: k.group.unwrap(), key: name(k.id), mine: false, label: words(k.id).unwrap_or_else(|| super::menu::label(s, k.id, None)) }).filter(|i| !i.label.is_empty()).collect()
+        .map(|k| Item { id: k.id, group: k.group.unwrap(), key: name(k.id), mine: false, label: words(k.id).unwrap_or_else(|| super::applies::line(s, k.id, None).map(|l| l.words).unwrap_or_default()), cli: None }).filter(|i| !i.label.is_empty()).collect()
 }
 pub fn run_menu(s: &mut State, k: K, fx: &mut Vec<Effect>) {
     let Some(a) = s.auto().cloned() else { return };

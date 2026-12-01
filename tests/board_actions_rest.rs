@@ -31,21 +31,22 @@ fn a_yes_says_nothing_under_the_chat_its_row_says_it_and_the_menu_names_every_ke
     settle(&id); s.load();
     assert!(!s.screen(80).join("\n").contains("unread"), "a done row says nothing more than its name and time");
     // the ? menu: every key it has, with its line
-    s.s.sel = "proj/2".into(); s.load(); s.rows = 60; s.press(&["?"]);
+    s.s.sel = "proj/2".into(); s.load(); s.rows = 70; s.press(&["?"]);
     let text = s.text();
-    for line in [format!("{} +send it back: tell the agent to fix it, or to continue", k("sendBack")), format!("{} +pin this task: a mark on its row, and under Pinned", k("pin")), format!("{} +undo", k("undo")),
+    for line in [format!("{} +pin this task: a mark on its row, and under Pinned", k("pin")),
         format!("{} +find: show only the tasks that match", k("find")), format!("{} +twice: close the board", k("close")), format!("{} +hide the side panel", k("side")),
         format!("{} +show the whole task, full screen", k("panel")), format!("{} +show the archive", k("archiveView")), format!("{} +group by repo", k("byRepo")), format!("{} +show all done", k("allDone")), "65% 2m left".into()] {
         assert!(has(&text, &line), "{line}:\n{text}");
     }
-    assert!(has(&text, &format!(r"\n ctrl: does something *\n[ ▌]  {} +yes: approve the merge, say yes, retry, take it as it is", k("yes"))), "{text}");
-    assert!(has(&text, &format!(r"\n alt: only shows or hides *\n[ ▌]  {} +hide the chat's latest message", k("chatMessage"))), "{text}");
+    // A task to do: nothing waits for a yes, nothing to send back, nothing to undo, so none of those has a line.
+    assert!(has(&text, &format!(r"\n ctrl: does something *\n[ ▌]  {} +put an agent on this task", k("delegate"))), "{text}");
+    for gone in ["yes", "sendBack", "undo"] { assert!(!has(&text, &format!(r"\n[ ▌]  {} ", k(gone))), "{gone}: {text}"); }
     assert!(has(&text, r"\n plain keys *\n[ ▌]  ↑ ↓ +move between tasks"), "{text}");
     // nothing of the keys that are gone
     assert!(!has(&text, r"Coordinator's chat|restart|new Coordinator|ctrl\+[dog]\b|alt\+[vhrn]\b|delete  "), "{text}");
     assert!(text.contains("↑↓ pick a key · enter press it · esc close the menu"), "{text}");
     // a line picked with the arrows does what its key does: archive, and the task leaves the list's top
-    s.press(&["down", "down", "down", "down", "down", "down", "enter"]); assert!(task("proj/2").b("archivedAt"));
+    s.press(&["down", "down", "down", "enter"]); assert!(task("proj/2").b("archivedAt"));
     assert!(!s.screen(120)[..12].join("\n").contains("Other"), "{}", s.text());
     s.rows = 34;
     // the archive: its own hint line, and ctrl+z there undoes the archiving

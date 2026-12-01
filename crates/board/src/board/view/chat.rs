@@ -70,6 +70,19 @@ fn who_of(s: &mut State, t: &Theme, r: Option<&Obj>) -> Option<Who> {
     c.always = !v.error.is_empty() && s.err_hid != v.error;
     Some(c)
 }
+/// Is there a message the chat's own key shows or hides, from the board's state alone (hints::chat_key_on, for the hint
+/// line and the ? menu): the same parts as the chat draws, what was said or your words on their way to whom it talks to.
+pub fn chat_said(s: &State, r: Option<&Obj>) -> bool {
+    use crate::board::update::coords::{look_of, talking, Target};
+    if s.mode == Mode::Find { return false; }
+    let coord = |t: &Target| {
+        let screen = if t.host.is_empty() && t.to.is_empty() { s.data.coord_screen.as_str() } else { "" };
+        s.just_sent.contains_key(&t.key()) || look_of(s, t).is_some_and(|v| !v.error.is_empty() || !parts_text(&coord_talk(&v, screen).0).is_empty())
+    };
+    if let Some(c) = talking(s) { return coord(&c); }
+    if let (true, Some(r)) = (s.reply, r) { return has_agent(r) && !r.b("archivedAt") && (s.just_sent.contains_key(r.s("id")) || !parts_text(&talk(r).parts).is_empty()); }
+    match crate::board::update::coords::far_top(s) { Some(t) => coord(&t), None => s.data.can_dispatch && coord(&Target::default()) }
+}
 /// A Coordinator as the chat shows it, this machine's or another's (`fresh`: it said something you have not seen).
 pub fn coord_who(t: &Theme, v: &crate::coordinator::look::Look, screen: &str, fresh: bool) -> Who {
     let color = if fresh { Ink::Green } else { match v.state.as_str() { "working" | "starting" => Ink::Yellow, "blocked" => Ink::Red, "idle" => Ink::Green, _ => Ink::Muted } };

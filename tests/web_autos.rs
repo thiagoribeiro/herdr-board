@@ -50,7 +50,7 @@ fn the_web_board_has_the_automations_one_whole_with_its_buttons_and_a_firing_tha
     assert_eq!(part(&s, 0).iter().filter(|x| x.s("k") == "fact").map(|x| x.t("label")).collect::<Vec<_>>(), vec!["State", "Trigger", "Next", "Repo", "Last firing"]);
     assert_eq!(texts(part(&s, 1)), vec!["Check what is out of date."]); assert_eq!(texts(part(&s, 2))[0], "merge.by  itself *");
     assert_eq!(s.at("actions"), &json!([{ "id": "talk", "label": "turn this automation off" }, { "id": "delegate", "label": "fire it now" }, { "id": "stop", "label": "remove it" }]));
-    assert!(!s.arr("menu").iter().any(|i| ["archive", "pin", "stop"].contains(&i.s("id"))), "More has no entry that acts on a task");
+    assert!(!s.arr("menu").iter().any(|i| ["archive", "pin"].contains(&i.s("id")) || (i.s("id") == "stop" && !i.s("label").contains("automation"))), "More has no entry that acts on a task: {}", s.at("menu"));
     assert!(common::board::web_as(&w, "test", "press", json!({ "id": "delegate", "role": "watch" })).unwrap_err().contains("This device can only watch"));
     // fire it now: a task is made and started, and the firing is a link to it
     let s = web(&w, "press", json!({ "id": "delegate" }));

@@ -82,11 +82,10 @@ pub fn side_of(s: &mut State, t: &Theme) -> Obj {
     let pick = |id: &str| typing.iter().find(|(i, _)| i == id).map(|(_, l)| l.clone()).unwrap_or_default();
     // More: only what applies now and is not a button already, in the buttons' own words. A key with no button on the
     // page (the settings page, yours, the terminal's size) has no entry; yes and send back are buttons when they apply.
-    // A project's row: the whole project to the archive, or back from it (update/archive_project.rs).
-    let project = crate::board::update::archive_project::says(s);
+    // Which keys do something now is the board's own decision (update/applies.rs): here only what the page shows otherwise.
     let menu: Vec<Value> = crate::board::update::menu::items(s).into_iter().filter(|i| {
         let id = entry(i.id).name;
-        !i.mine && !TERMINAL_ONLY.contains(&id) && entry(i.id).web.is_some() && !["yes", "sendBack"].contains(&id) && (id != "undo" || s.draft_away.is_some() || s.archive_undo.is_some()) && (!["stop", "archive", "pin"].contains(&id) || r.is_some() || (id == "archive" && !project.is_empty()) || (id == "pin" && !i.label.is_empty()))
+        !i.mine && !TERMINAL_ONLY.contains(&id) && entry(i.id).web.is_some() && !["yes", "sendBack"].contains(&id)
     }).map(|i| json!({ "id": entry(i.id).name, "group": i.group, "label": i.label })).collect();
     let can_open = r.as_ref().map(|r| r.has("title") && !r.b("archivedAt") && if r.b("host") { r.at("link").b("pane") } else { is_agent(r) }).unwrap_or(false);
     obj(json!({

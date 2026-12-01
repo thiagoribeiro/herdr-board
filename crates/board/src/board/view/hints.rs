@@ -9,7 +9,8 @@ use crate::board::state::{Mode, State};
 use crate::board::update::actions::{attempt_now, choosing};
 use crate::json::*;
 use crate::shown::ink::Ink;
-use crate::shown::states::{can_send_error, failed_review, failure_for, in_review, is_agent, stuck_finishing};
+use crate::board::update::resolve::{resolve, Act, Fin};
+use crate::shown::states::is_agent;
 
 /// `lit`: words of `words` drawn in `tint` (a heading's coordinator's name, in its colour).
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -27,7 +28,7 @@ pub fn hints(s: &State, r: Option<&Obj>, who: Option<&Who>) -> (Vec<Hint>, Optio
     let line = h(hint(K::Newline, None));
     let arrows = { let (u, d) = (name(K::Up), name(K::Down)); if u.chars().count() + d.chars().count() > 2 { format!("{u} {d}") } else { format!("{u}{d}") } };
     let up = who.map(|w| w.said && chat_up(s, Some(w))).unwrap_or(false);
-    let key: Vec<Hint> = if who.map(|w| w.said && !w.text.is_empty() && !s.chat_folded).unwrap_or(false) { vec![hk(K::ChatMessage, &format!("{} the latest message", if up { "hide" } else { "show" }))] } else { vec![] };
+    let key: Vec<Hint> = if chat_key_on(s, r) { vec![hk(K::ChatMessage, &format!("{} the latest message", if up { "hide" } else { "show" }))] } else { vec![] };
     let chat_key = if up { None } else { key.first().cloned() };
     if s.ask.is_some() { return (vec![], chat_key); }
     // After esc at the top (which closes nothing) the line names the key that does. A running Coordinator is no part of
@@ -40,7 +41,7 @@ pub fn hints(s: &State, r: Option<&Obj>, who: Option<&Who>) -> (Vec<Hint>, Optio
         let shortest = if !runs { String::new() } else if by_esc { format!("{key} closes{stays}") } else { format!("{key} again closes{stays}") };
         return (vec![Hint { key: String::new(), words: w, stays: false, short, shortest, ..Default::default() }], chat_key);
     }
-    if s.menu.is_some() { return (vec![plain(arrows, "pick a key"), plain(enter, "press it"), plain(esc, "close the menu")], chat_key); }
+    if s.menu.is_some() { let found = !crate::board::update::menu::words(s).is_empty(); return (vec![plain(arrows, "pick a key"), plain(enter, "press it"), plain(esc, if found { "clear the words" } else { "close the menu" }), plain(String::new(), "type to find")], chat_key); }
     if !crate::board::update::skills::shown(s).is_empty() { return (vec![plain(arrows, "pick a skill"), plain(format!("{tab} {enter}"), "put it in the box"), plain(esc, "close the list")], chat_key); }
     if let Some(e) = &s.editing {
         return (if !e.typing.is_empty() { vec![plain(enter, "save this value"), plain(esc, "leave it as it is")] } else { vec![plain(pair(K::Up), "move"), plain(enter, "change"), plain(name(K::PutBack), "put back"), plain(esc, if e.whose.mine() { "back to the list" } else { "back to the task" })] }, chat_key);
@@ -89,36 +90,17 @@ pub fn hints(s: &State, r: Option<&Obj>, who: Option<&Who>) -> (Vec<Hint>, Optio
     let Some(r) = r else { let mut v = back; v.extend(key); v.push(more); return (v, chat_key); };
     let tail: Vec<Hint> = leave.clone().unwrap_or_else(|| vec![if s.reply { Hint { stays: true, ..hk(K::Talk, &back_words(s)) } } else { more.clone() }]);
     let mid: Vec<Hint> = if leave.is_some() { vec![] } else { back };
-    let failure = failure_for(r);
-    let rv = crate::store::reviews::current_review(r).cloned();
-    let sendable = rv.as_ref().map(|x| crate::gate::sendable(x)).unwrap_or(false);
     let open = h(hint(K::Open, None));
-    let fix = h(hint(K::SendBack, None));
     let stop = h(hint(K::Stop, None));
     let agent = h(hint(K::Delegate, None));
     let reply = if agent_on { h(hint(K::Talk, None)) } else { hk(K::Talk, "talk about this task") };
-    let retry = if r.s("stage") == "failed" { h(hint(K::Yes, None)) } else { hk(K::Yes, "tell this task's agent to try again") };
-    let as_is = hk(K::Yes, "retry as it is");
     let st = |x: &str| r.s("stage") == x;
     let at = if choosing(s, r) { attempt_now(s, r) } else { None };
     let opt = |b: bool, x: Hint| if b { Some(x) } else { None };
     let main: Vec<Option<Hint>> = if r.b("archivedAt") { vec![Some(h(hint(K::Archive, None))), Some(hk(K::Stop, "remove this task"))] }
-        else if let (Some(c), true) = (&at, st("pick")) { let l = c.s("letter"); vec![Some(Hint { short: format!("keep {l}"), ..hk(K::Yes, &format!("keep attempt {l}")) }), Some(h(hint(K::NextAttempt, None))), Some(hk(K::Open, &format!("open attempt {l}'s agent")))] }
-        else if let Some(c) = &at { vec![Some(hk(K::Open, &format!("open attempt {}'s agent", c.s("letter")))), Some(h(hint(K::NextAttempt, None))), Some(reply.clone()), Some(stop.clone())] }
-        else if in_review(r) { vec![Some(Hint { short: "merge this task".into(), ..hk(K::Yes, "approve and merge this task") }), opt(sendable, hk(K::SendBack, "send the review to this task's agent")), Some(reply.clone())] }
-        else if failed_review(r) { vec![opt(sendable, hk(K::SendBack, "send the review to this task's agent")), Some(Hint { short: "merge anyway".into(), ..hk(K::Yes, "merge this task anyway") }), Some(reply.clone())] }
-        else if st("approval") && r.b("syncBlocked") { vec![Some(reply.clone()), Some(open.clone())] }
-        else if st("approval") && r.s("state") == "blocked" { vec![opt(failure.as_ref().map(|f| f.b("agentCanFix") && !f.b("sentAt")).unwrap_or(false), fix.clone()), Some(hk(K::Yes, "retry the merge")), Some(reply.clone())] }
-        else if st("stopped") && r.b("limitStop") { let rev = r.at("limitStop").s("role") == "reviewer"; vec![Some(hk(K::SendBack, if rev { "carry on with this task" } else { "tell this task's agent to continue" })), opt(!rev, hk(K::Yes, "use its work as it is")), Some(reply.clone())] }
-        else if st("nosummary") { vec![Some(hk(K::SendBack, "tell this task's agent to continue")), Some(hk(K::Yes, "use its work as it is")), Some(open.clone())] }
-        else if failure.as_ref().map(|f| f.b("agentCanFix")).unwrap_or(false) { if failure.as_ref().unwrap().b("sentAt") && r.s("state") == "working" { vec![Some(open.clone()), Some(reply.clone()), Some(stop.clone())] } else { vec![Some(fix.clone()), opt(st("failed"), as_is.clone()), Some(reply.clone())] } }
-        else if failure.is_some() { vec![opt(st("failed") || r.s("kind") == "auth", retry.clone()), Some(reply.clone()), Some(open.clone())] }
-        else if r.s("state") == "error" && can_send_error(r) { vec![Some(fix.clone()), opt(st("failed"), as_is.clone()), Some(reply.clone())] }
-        else if st("plan") && r.s("state") == "blocked" { vec![Some(Hint { short: "approve the plan".into(), ..hk(K::Yes, "approve this task's plan") }), Some(hk(K::Talk, "send the plan back with your words")), Some(hk(K::Panel, "read the whole plan"))] }
-        else if agent_on && r.s("state") == "blocked" && r.s("kind") == "permission" { vec![Some(hk(K::Yes, "say yes to this task's agent")), Some(reply.clone()), Some(open.clone())] }
-        else if agent_on && r.s("state") == "blocked" && st("asks") && r.s("kind") != "auth" && crate::chat_only::is_chat(r) { vec![Some(hk(K::Talk, "answer this task's agent")), Some(Hint { short: "end the chat".into(), ..hk(K::Yes, "end the chat, as it is") }), Some(open.clone())] }
+        else if let Some(c) = at.as_ref().filter(|_| !st("pick")) { vec![Some(hk(K::Open, &format!("open attempt {}'s agent", c.s("letter")))), Some(h(hint(K::NextAttempt, None))), Some(reply.clone()), Some(stop.clone())] }
+        else if let Some(v) = answers(s, r, &reply, &open, &stop) { v }
         else if agent_on && r.s("state") == "blocked" { vec![Some(if r.s("kind") == "question" { hk(K::Talk, "answer this task's agent") } else { reply.clone() }), Some(open.clone())] }
-        else if stuck_finishing(r) { vec![Some(hk(K::Yes, "finish with what its agent said last")), Some(open.clone()), Some(reply.clone())] }
         else if let Some((what, _)) = crate::board::update::link::of(r).filter(|_| st("done")) { vec![Some(hk(K::OpenLink, &format!("open its {what}"))), Some(reply.clone()), opt(agent_on, open.clone())] }
         else if agent_on && r.s("state") == "working" { vec![Some(open.clone()), Some(reply.clone()), Some(stop.clone())] }
         else if agent_on { vec![Some(open.clone()), Some(reply.clone())] }
@@ -135,6 +117,32 @@ pub fn hints(s: &State, r: Option<&Obj>, who: Option<&Who>) -> (Vec<Hint>, Optio
     let mut out = main; out.extend(mid); out.extend(key); out.extend(tail);
     (out, chat_key)
 }
+/// Yes and send back as resolve.rs decides them, the main one first, with what goes beside them. None: neither does
+/// anything here.
+fn answers(s: &State, r: &Obj, reply: &Hint, open: &Hint, stop: &Hint) -> Option<Vec<Option<Hint>>> {
+    let (y, b) = (resolve(s, K::Yes, Some(r)), resolve(s, K::SendBack, Some(r)));
+    if y.is_none() && b.is_none() { return None; }
+    // A failure already sent: its agent works on it.
+    if b == Some(Act::Fix { sent: true }) { return Some(vec![Some(open.clone()), Some(reply.clone()), Some(stop.clone())]); }
+    let of = |k: K, a: &Act| Hint { short: a.short(), ..hk(k, &a.hint()) };
+    let bh = b.as_ref().filter(|a| a.shown()).map(|a| of(K::SendBack, a));
+    // Beside a send back, yes takes the work as it stands.
+    let yh = y.as_ref().filter(|a| a.shown()).map(|a| if bh.is_some() && matches!(a, Act::Again { .. }) { hk(K::Yes, "retry as it is") } else { of(K::Yes, a) });
+    let with = match (&y, &b) {
+        (Some(Act::Finish(Fin::Chat)), _) => return Some(vec![Some(hk(K::Talk, "answer this task's agent")), yh, Some(open.clone())]),
+        (_, Some(Act::Continue)) => vec![open.clone()],
+        (Some(Act::Pick(l)), _) => vec![h(hint(K::NextAttempt, None)), hk(K::Open, &format!("open attempt {l}'s agent"))],
+        (Some(Act::Plan), _) => vec![hk(K::Talk, "send the plan back with your words"), hk(K::Panel, "read the whole plan")],
+        (Some(Act::Finish(Fin::Stuck)), _) => vec![open.clone(), reply.clone()],
+        (Some(Act::Behind(_) | Act::Permission), _) | (None | Some(Act::Again { .. }), None | Some(Act::Needs(_))) => vec![reply.clone(), open.clone()],
+        _ => vec![reply.clone()],
+    };
+    let yes_first = matches!(y, Some(Act::Merge { anyway: false, again: false } | Act::Pick(_) | Act::Plan));
+    let pair = if yes_first { [yh, bh] } else { [bh, yh] };
+    Some(pair.into_iter().chain(with.into_iter().map(Some)).collect())
+}
+/// The chat's own key is on the line and in the menu: there is a message to show or hide, and the chat is not folded.
+pub fn chat_key_on(s: &State, r: Option<&Obj>) -> bool { !s.chat_folded && super::chat::chat_said(s, r) }
 /// The hint line on an automation's row: only keys that act there, the main thing first.
 fn auto_hints(s: &State, a: &Obj, back: &[Hint], more: &Hint) -> Vec<Hint> {
     let mut act = vec![hk(K::Talk, &format!("turn this automation {}", if a.b("on") { "off" } else { "on" }))];

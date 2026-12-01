@@ -26,9 +26,9 @@ pub struct Ask {
     pub q: String, pub yes: super::job::Job, pub no: Option<super::job::Job>, pub valid: Valid, pub keys: Vec<(&'static str, String)>,
     pub detail: String, pub danger: bool, pub nudge: bool,
 }
-/// The ? menu: which line is picked (-1: none), and how far it is scrolled.
+/// The ? menu: which line is picked (-1: none), how far it is scrolled, and the words typed to find a line.
 #[derive(Clone, Debug, Default)]
-pub struct Menu { pub at: i64, pub top: usize, pub over: i64, pub follow: bool, pub max_top: usize }
+pub struct Menu { pub at: i64, pub top: usize, pub over: i64, pub follow: bool, pub max_top: usize, pub words: TextBox }
 /// Words put away, and whom they were for ("" the Coordinator) and where they were typed.
 #[derive(Clone, Debug, Default)]
 pub struct Away { pub text: String, pub to: String, pub cwd: String, pub warned: bool }

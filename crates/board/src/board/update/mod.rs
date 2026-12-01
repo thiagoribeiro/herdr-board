@@ -88,6 +88,8 @@ fn paste(s: &mut State, text: &str) {
     if s.mode == super::state::Mode::Find { list::relist(s); }
 }
 pub mod actions;
+pub mod answer;
+pub mod applies;
 pub mod archive_project;
 pub mod autos;
 pub mod beat;
@@ -112,6 +114,7 @@ pub mod pending;
 pub mod pilot;
 pub mod pinned;
 pub mod remotes;
+pub mod resolve;
 pub mod setup;
 pub mod shows;
 pub mod size;
