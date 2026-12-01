@@ -102,10 +102,9 @@ fn limit_tokens_counted_when_a_turn_ends_stops_before_more_is_spent_and_your_wor
 fn a_reviews_tokens_owed_before_a_limit_count_once_one_is_set_and_a_cut_off_turn_at_the_limit_stops() {
     let w = world();
     // A limit set after a review ended still counts that review: its conversation was written down, and is read now.
-    let dir = std::path::PathBuf::from(std::env::var("CLAUDE_CONFIG_DIR").unwrap()).join("projects").join("x");
-    let id = at_work(&w, json!({}));
+        let id = at_work(&w, json!({}));
     sw::store::tasks::patch(&id, |t| { t.put("reviewSession", "rev-1"); t.obj_mut("link").put("reviewer", json!({ "kind": "claude" })); }).unwrap();
-    reply(&dir.join("rev-1.jsonl"), sw::clock::now(), 300000, "Done.");
+    reply(&claude_log("rev-1"), sw::clock::now(), 300000, "Done.");
     let counted = sw::limits::spent::count(&id, "reviewer", 2000).unwrap();
     assert_eq!(counted.at("spent").i("total"), 300000, "reviews are measured even before a token limit is set");
     sw::store::tasks::patch(&id, |t| { t.put("reviewSession", Value::Null); t.obj_mut("link").put("reviewer", Value::Null); }).unwrap();

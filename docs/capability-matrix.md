@@ -33,7 +33,7 @@ table names.
 | Open the selected task's agent in one key | exists | `Alt+O` (`keys.rs` `K::Open`); docs/board.md#going-into-an-agent | `Enter` and a click do not open it (`Enter` sends or folds, a click selects) |
 | Back to the board with selection and scroll kept | exists | the board key toggles back; the board keeps running in its tab | none |
 | Talk to the agent from the board | exists | chat (`Space`, `view/chat*.rs`), `Ctrl+Q` next that needs you | the chat shares the screen with the list (`Alt+P` hides the side) |
-| The same card through a retry or a fallback | exists | `finish/hand_over.rs`: same task id, worktree and pane; `store/handovers.rs` | none (`tests/fallback.rs`, `journey.rs`) |
+| The same card through a retry or a fallback | exists | `finish/hand_over.rs`: same task id, worktree and pane; `store/handovers.rs` | none (`tests/fallback.rs`) |
 
 ## Sessions and events
 

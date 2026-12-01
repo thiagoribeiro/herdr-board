@@ -8,7 +8,6 @@ use sw::journal;
 use sw::json::*;
 
 fn stage_and_group(id: &str) -> (String, String) { (task(id).t("stage"), sw::shown::states::group_of(&sw::shown::states::as_row(&row(id))).to_string()) }
-fn events(id: &str) -> Vec<String> { journal::read().0.iter().filter(|e| e.s("taskId") == id).map(|e| e.t("eventType")).collect() }
 
 #[test]
 fn a_claude_task_goes_from_its_plan_to_its_merge_as_one_card_and_the_journal_says_each_step() {
@@ -39,7 +38,7 @@ fn a_claude_task_goes_from_its_plan_to_its_merge_as_one_card_and_the_journal_say
     // One card all the way: the same id, the same worktree and pane until the merge cleaned them up.
     assert_eq!((t.t("id"), t.at("link").t("pane"), t.t("worktree")), (id.clone(), pane, tree));
     // The journal: each step once, in order, with no model asked for any of it.
-    let e = events(&id);
+    let e = journal_kinds(&id);
     let first = |k: &str| e.iter().position(|x| x == k).unwrap_or_else(|| panic!("{k} in {e:?}"));
     let order = ["task.created", "task.delegated", "agent.started", "check.completed", "review.completed", "human.approved", "task.merged"].map(first);
     assert!(order.windows(2).all(|p| p[0] < p[1]), "{e:?}");
@@ -66,7 +65,7 @@ fn words_typed_straight_into_the_agents_box_show_in_its_chat_but_not_in_the_brie
         said(6, "m1", json!([{ "type": "tool_use", "id": "t1", "name": "Bash", "input": { "command": "npm test" } }]), "tool_use"),
         json!({ "type": "user", "timestamp": at(7), "message": { "role": "user", "content": [{ "type": "tool_result", "tool_use_id": "t1", "content": "ok" }] } }),
         said(8, "m2", json!([{ "type": "text", "text": "Switched to v3." }]), "end_turn")];
-    let file = std::path::PathBuf::from(std::env::var("CLAUDE_CONFIG_DIR").unwrap()).join("projects").join("x").join(format!("{}.jsonl", t.s("session")));
+    let file = claude_log(t.s("session"));
     std::fs::create_dir_all(file.parent().unwrap()).unwrap();
     std::fs::write(&file, rows.iter().map(|r| r.to_string() + "\n").collect::<String>()).unwrap();
     // What the board reads of the turn: its end, its last words, its tokens and when your words started it.
@@ -78,9 +77,13 @@ fn words_typed_straight_into_the_agents_box_show_in_its_chat_but_not_in_the_brie
     b.s.sel = id.clone(); b.load();
     let parts = sw::board::view::talk::talk(b.s.current().unwrap()).parts;
     assert!(parts.iter().any(|p| p.sent && p.by == "You" && p.text == typed), "{:?}", parts.iter().map(|p| (&p.by, &p.text)).collect::<Vec<_>>());
-    // The gap Phase 2 closes: the brief a next agent gets (fallback, a restart that cannot resume) and the journal
-    // know nothing of them.
+    // The turn ends and the board handles it (its journal says so). The gap Phase 2 closes: the brief a next agent
+    // gets (fallback, a restart that cannot resume) and the journal still know nothing of your words.
+    let pane = t.at("link").t("pane");
+    w.patch(|s| { let seq = s.i("seq") + 1; s["seq"] = json!(seq); for p in s["panes"].as_array_mut().unwrap() { if p.s("pane_id") == pane { p["agent"]["status"] = json!("done"); p["agent"]["seq"] = json!(seq); p["agent"]["completion"] = json!(seq); } } });
+    settle(&id);
+    assert!(journal_kinds(&id).iter().any(|k| k == "agent.turn_ended"), "{:?}", journal_kinds(&id));
     assert!(!sw::delegate::brief::brief(&task(&id), "").contains(typed));
     assert!(sw::store::said_by::people(&id).is_empty());
-    assert!(!journal::read().0.iter().any(|e| e.to_string().contains("v3")));
+    assert!(!journal::read().0.iter().any(|e| e.to_string().contains(typed)));
 }

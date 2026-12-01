@@ -102,7 +102,6 @@ fn chat_box(s: &mut common::board::Board) -> (String, Vec<String>) { let c = cra
 #[test]
 fn a_review_under_way_shows_what_the_reviewer_says_never_its_screen_and_a_working_agents_words_never_its_tool_calls() {
     let w = world_with(Opts { repo: true, settings: json!({ "reviewer.agent": "claude" }), ..Default::default() });
-    let claude_dir = std::path::PathBuf::from(std::env::var("CLAUDE_CONFIG_DIR").unwrap());
     let splash = ">_ OpenAI Codex (v0.162.1)\n\n   ⣿⣿⣿⣿⣿⣿⣿⣿\n\n› Ask Codex to do anything\n  ? for shortcuts\n";
     w.script(json!({ "worker": [{ "files": { "f.txt": "1\n" }, "commit": "1", "note": "Made f." }] }));
     let id = to_approval(&w, "Make f");
@@ -122,7 +121,7 @@ fn a_review_under_way_shows_what_the_reviewer_says_never_its_screen_and_a_workin
     assert_eq!(b, vec!["The reviewer has just started: nothing to show yet.", "", "❯ Send message to the agent: the review goes on unless the code changes"]);
     assert_eq!(crate::board_chat::chat_kind(&mut s, 120), "Reviewer", "the box's edge names the reviewer as whom it talks to");
     assert!(!regex::Regex::new("OpenAI Codex|Ask Codex|for shortcuts|⣿|Made f\\.").unwrap().is_match(&s.text()), "{}", s.text());
-    let file = jsonl(&claude_dir.join("projects").join("x").join(format!("{}.jsonl", t.s("reviewSession"))), &claude_rows("Work board task proj/1, role: reviewer, round 1.\n\nYou are an adversarial reviewer.", &["I will check the earlier faults first.", "The full check passes. Now the browser."]));
+    let file = jsonl(&claude_log(t.s("reviewSession")), &claude_rows("Work board task proj/1, role: reviewer, round 1.\n\nYou are an adversarial reviewer.", &["I will check the earlier faults first.", "The full check passes. Now the browser."]));
     s.load();
     let (edge, b) = chat_box(&mut s);
     assert_eq!(b, vec!["Reviewer:", "The full check passes. Now the browser.", "", "❯ Send message to the agent: the review goes on unless the code changes"]);

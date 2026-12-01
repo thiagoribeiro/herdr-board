@@ -194,3 +194,7 @@ pub fn calls(w: &World) -> Vec<String> { w.state().arr("calls").iter().map(text)
 
 /// Prompt text for assertions about human words; the raw fake transcript still keeps the full context envelope.
 pub fn prompt_text(v: &Value) -> String { sw::coordinator::context::bare(&sw::json::text(v)) }
+/// Where a test writes a Claude Code conversation by hand: `<name>.jsonl` in the test's own Claude folder.
+pub fn claude_log(name: &str) -> PathBuf { PathBuf::from(std::env::var("CLAUDE_CONFIG_DIR").unwrap()).join("projects").join("x").join(format!("{name}.jsonl")) }
+/// The kinds of the journal's events for one task, oldest first.
+pub fn journal_kinds(id: &str) -> Vec<String> { sw::journal::read().0.iter().filter(|e| e.s("taskId") == id).map(|e| e.t("eventType")).collect() }
