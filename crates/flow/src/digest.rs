@@ -6,13 +6,28 @@ use crate::json::*;
 use crate::store::reviews::current_review;
 
 pub const VERSION: i64 = 1;
-/// Only delivery evidence belongs in the cache key. Poll times, progress, stage and merges do not invalidate it.
+/// Only delivery evidence belongs in the cache key. Poll times, progress, stage and a PR's checks do not invalidate it; a
+/// landing does (`facts`).
 pub fn source(t: &Obj) -> Value {
     let review = current_review(t).map(|r| json!({ "head": r.at("head"), "meets": r.at("meets"), "findings": r.at("findings"),
         "text": r.at("text"), "checks": r.at("checks"), "limitations": r.at("limitations"), "artifacts": r.at("artifacts") })).unwrap_or(Value::Null);
     json!({ "version": VERSION, "id": t.at("id"), "title": t.at("title"), "requirements": t.at("description"),
         "delivery": t.at("summary"), "reportFile": t.at("report").at("file"), "reportDocument": evidence::report(t), "head": t.at("prHead"),
-        "check": t.at("check"), "checkPassed": t.at("checkPassed"), "checkShort": t.at("checkShort"), "review": review })
+        "check": t.at("check"), "checkPassed": t.at("checkPassed"), "checkShort": t.at("checkShort"), "review": review, "board": facts(t) })
+}
+/// What the board checked itself, which prevails over the agent's words: the check, the review, the pull request and the
+/// merge. A PR's checks going green or red are left out, so only a landing makes the summary again (cedae-boleto/1,
+/// 2026-12-01: the summary kept the agent's "not sent to GitHub" after its PR was merged).
+pub fn facts(t: &Obj) -> Vec<String> {
+    let mut out = vec![];
+    if t.at("checkPassed").b("head") { out.push(format!("Board check passed on {}: {}", t.at("checkPassed").s("head"), t.at("checkPassed").s("with"))); }
+    if let Some(r) = current_review(t) { out.push(format!("Independent review on {}: meets={}, {} open findings", r.s("head"), r.b("meets"), r.arr("findings").len())); }
+    if t.b("pr") {
+        let state = if crate::shown::words::merged(t) { "merged" } else if t.s("prState") == "closed" { "closed" } else { "open" };
+        out.push(format!("Pull request #{} is {state}", t.s("pr").rsplit('/').next().unwrap_or("")));
+    } else if t.b("mergedAt") { out.push("Merged into the base branch by the board".into()); }
+    if t.b("doneWhy") { out.push(format!("Done: {}", t.s("doneWhy"))); }
+    out
 }
 pub fn key(t: &Obj) -> String {
     let mut hash = sha1_smol::Sha1::from(source(t).to_string());
@@ -30,10 +45,7 @@ pub fn ready(t: &Obj) -> bool {
 }
 /// Deterministic references are added by the board, never invented by the helper.
 pub fn result(t: &Obj, mut body: Value) -> Value {
-    let mut observed = vec![];
-    if t.at("checkPassed").b("head") { observed.push(format!("Board check passed on {}: {}", t.at("checkPassed").s("head"), t.at("checkPassed").s("with"))); }
-    if let Some(r) = current_review(t) { observed.push(format!("Independent review on {}: meets={}, {} open findings", r.s("head"), r.b("meets"), r.arr("findings").len())); }
-    body["observed"] = json!(observed);
+    body["observed"] = json!(facts(t));
     json!({ "key": key(t), "version": VERSION, "at": crate::clock::now(), "body": body,
         "evidence": evidence::references(t) })
 }
@@ -57,4 +69,22 @@ pub fn messages(co: &crate::coordinator::co::Co) -> Vec<crate::agents::talk::Sai
     out.sort_by_key(|m| m.at);
     out.drain(..out.len().saturating_sub(12));
     out
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn a_landing_is_a_board_fact_and_makes_the_summary_again() {
+        let before = obj(json!({ "id": "x/1", "stage": "approval", "summary": "Change only on the branch, not sent to GitHub.", "pr": "https://github.com/o/r/pull/2", "prState": "passing" }));
+        let mut after = before.clone();
+        after.put("stage", "done"); after.put("prMerged", true); after.put("prState", "merged"); after.put("doneWhy", "Already merged in #2");
+        let want = json!(["Pull request #2 is merged", "Done: Already merged in #2"]);
+        assert_eq!(source(&after)["board"], want);
+        assert_eq!(result(&after, json!({}))["body"]["observed"], want);
+        assert_eq!(source(&before)["board"], json!(["Pull request #2 is open"]));
+        assert_ne!(key(&before), key(&after));
+        let mut failing = before.clone();
+        failing.put("prState", "failing");
+        assert_eq!(key(&before), key(&failing), "a PR's checks do not make the summary again");
+    }
 }

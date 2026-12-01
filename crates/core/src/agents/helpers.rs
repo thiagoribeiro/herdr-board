@@ -5,6 +5,7 @@
 use super::adapter::transcript;
 use super::read_turn::{head_of, read_turn, tail_lines, when, Turn, TAIL};
 use crate::json::*;
+use std::borrow::Cow;
 use std::io::BufRead;
 use std::path::Path;
 
@@ -59,7 +60,7 @@ fn claude_running(file: &Path, since: i64) -> usize {
     for (l, e) in lines_with(file, &["Async agent launched", "<task-notification>", "\"SendMessage\""]) {
         let at = when(e.at("timestamp"));
         if e.s("type") == "user" && l.contains("Async agent launched") {
-            for id in word_after(&l, "agentId: ") { live.retain(|(x, _)| *x != id); live.push((id.clone(), at)); known.push(id); }
+            for id in launched_ids(&e) { live.retain(|(x, _)| *x != id); live.push((id.clone(), at)); known.push(id); }
         } else if ["user", "attachment", "queue-operation"].contains(&e.s("type")) && l.contains("<task-notification>") {
             for id in word_after(&l, "<task-id>") { live.retain(|(x, _)| *x != id); }
         } else if e.s("type") == "assistant" {
@@ -70,6 +71,14 @@ fn claude_running(file: &Path, since: i64) -> usize {
         }
     }
     live.iter().filter(|(id, at)| *at >= since && !claude_back(file, id, *at)).count()
+}
+/// The helpers a `user` line launched: only a tool's result whose own text starts with Claude Code's launch words. The
+/// same words anywhere else in a result (a grep that met the test fixtures, as on BRD-24, 2026-12-01) launch nothing.
+fn launched_ids(e: &Value) -> Vec<String> {
+    e.at("message").arr("content").iter().filter(|c| c.s("type") == "tool_result").flat_map(|c| {
+        let text: Cow<str> = match c.at("content") { Value::String(s) => s.into(), v => v.as_array().into_iter().flatten().map(|p| p.s("text")).collect::<String>().into() };
+        if text.starts_with("Async agent launched") { word_after(&text, "agentId: ") } else { vec![] }
+    }).collect()
 }
 /// A Claude Code helper's own conversation (`<conversation>/subagents/agent-<id>.jsonl`) ends in its finished reply,
 /// written since it was last started: it is back, whatever the agent's own file shows of its notification.

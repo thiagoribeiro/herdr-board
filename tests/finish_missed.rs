@@ -51,6 +51,20 @@ fn a_helper_whose_own_conversation_ends_in_its_reply_is_back() {
     assert_eq!(sw::agents::helpers::running("claude", &file, started), 0);
 }
 
+#[test]
+fn launch_words_inside_a_tools_output_launch_no_helper() {
+    // BRD-24 (2026-12-01): a grep's output held the test fixture's launch words, and every turn end after it was waited past.
+    let _w = world();
+    let started = sw::clock::now();
+    let at = sw::clock::iso(started + 1000);
+    let file = PathBuf::from(std::env::var("CLAUDE_CONFIG_DIR").unwrap()).join("projects").join("x").join("s2.jsonl");
+    let grep = json!({ "timestamp": at, "type": "user", "message": { "role": "user", "content": [{ "type": "tool_result", "content": "tests/helpers.rs:110: \"Async agent launched successfully.\\nagentId: aquiet01\"" }] } });
+    write(&file, &[grep.clone()]);
+    assert_eq!(sw::agents::helpers::running("claude", &file, started), 0);
+    write(&file, &[grep, launched(&at, "areal01")]);
+    assert_eq!(sw::agents::helpers::running("claude", &file, started), 1);
+}
+
 /// A helper the board never sees come back: the turn's end, and the reply's after a tell, are waited past. Its pane.
 fn stuck(w: &World) -> (String, String) {
     w.script(json!({ "worker": [work("claude-helper-running-made"), { "ends": "claude-finished-made", "hook": true }] }));

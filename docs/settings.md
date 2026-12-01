@@ -96,6 +96,8 @@ one setting the next place down is used, and the board keeps running.
   program does not take is refused, with the ones it does ([models](models.md)).
 - **A list of agents** (`worker.fallback`, `reviewer.fallback`) is agents with commas between them, in the order they are
   tried (`codex, claude/claude-opus-5-5`), or `none`. In the file it is a list (`["codex", "pi"]`).
+- **A list** (`worker.notes`, `workspace.include`) is items with commas between them, or `none`. Only a comma splits it,
+  so an item keeps its spaces (`~/My Notes/map.md`), and a comma inside a path's file name stays in that path.
 - **`none` is a real answer**, not the same as unset: a task can cancel its repo's setup with
   `set workspace.setup none --task <id>`.
 - **Instructions** (`worker.instructions`, `reviewer.instructions`) add up across the places, broadest first, and the

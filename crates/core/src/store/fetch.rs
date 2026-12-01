@@ -68,6 +68,7 @@ pub fn plain_held(said: &str, b: &str, lock: Option<String>) -> String {
     if let Some(f) = lock { return format!("git's lock file {f} stayed in the way on every try: another git command is writing origin's copy of {b}, or one that stopped left it behind. If no git command runs in this repo, delete that file; the board tries again by itself"); }
     if locked(said) { return "another fetch of this repo was writing the same branch at that moment, again on every try. Nothing is wrong with the work; the board tries again by itself".into(); }
     if no_such_branch(said) { return format!("origin has no branch {b}. If the remote's main branch has another name, run git fetch origin and then git remote set-head origin --auto in your checkout"); }
+    if has(said, &["(publickey)", "host key verification failed"]) { return "origin is reached over SSH, and the board has no key it can use. Point it at HTTPS, which uses gh's login (git remote set-url origin https://github.com/<owner>/<repo>.git), or load a key into the ssh agent the board runs under".into(); }
     if login(said) { return "origin asked for a login, and the board never types one in. Make sure git fetch origin works in your checkout without a prompt (an SSH key in the agent, or a credential helper)".into(); }
     if has(said, &["did not answer within"]) { return format!("origin did not answer within {} seconds. If it waits for a password or a passphrase, make sure git fetch origin works without a prompt", FETCH_MS / 1000); }
     if network(said) { return "origin could not be reached (the network or the server). The board tries again by itself".into(); }
@@ -125,7 +126,7 @@ mod tests {
         assert!(locked(held) && !moved(held) && plain(held, "main").starts_with("git's lock file /r/.git/refs/remotes/origin/main.lock stayed"), "{}", plain(held, "main"));
         assert!(plain("error: cannot lock ref 'refs/remotes/origin/main': is at 27 but expected 68", "main").starts_with("another fetch"));
         assert!(plain("fatal: couldn't find remote ref trunk", "trunk").starts_with("origin has no branch trunk"));
-        assert!(plain("git@github.com: Permission denied (publickey).\nfatal: Could not read from remote repository.", "main").starts_with("origin asked for a login"));
+        assert!(plain("git@github.com: Permission denied (publickey).\nfatal: Could not read from remote repository.", "main").starts_with("origin is reached over SSH"));
         assert!(plain("fatal: unable to access 'https://x/': Could not resolve host: x", "main").starts_with("origin could not be reached"));
         assert!(plain("fatal: '/gone.git' does not appear to be a git repository", "main").starts_with("origin is not a repository"));
         assert_eq!(plain("fatal: something new", "main"), "something new");
