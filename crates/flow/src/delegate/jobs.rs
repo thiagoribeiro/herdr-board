@@ -223,6 +223,8 @@ pub fn reopen(id: &str, restart: bool) -> Res<(Value, bool, Task)> {
     flow::live::assert_live(&t)?;
     let api = flow::task::h(&t);
     let pane = match api.pane_get(t.at("link").s("pane")) {
+        // herdr handed its pane's id to another's agent (flow/pane_owner.rs): that one is never put in front.
+        Some(p) if !flow::pane_owner::agents_pane(&t, p.s("terminal_id")) => crate::fail!("Its pane now holds another agent: its own has ended. Reply or delegate again to start it."),
         Some(p) => p,
         None => {
             if !exists(t.s("worktree")) { crate::fail!("Its terminal is gone. Reply or delegate again to start its agent."); }

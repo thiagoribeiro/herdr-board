@@ -40,7 +40,7 @@ pub fn back_to(s: &mut State, p: &Obj) -> bool {
     let _ = write_json(&file(true), &Value::Object(rest));
     // Another machine's task is held until its tasks come in (update/list.rs: relist); one of this machine's that is gone
     // gives way to the first row, as always.
-    s.top = p.i("top").max(0) as usize;
+    s.top = p.i("top").max(0) as usize; s.all_done = p.b("allDone"); // a done task shown with every done one stays shown
     if s.sel.contains(':') { s.stick = s.sel.clone(); }
     true
 }
@@ -48,5 +48,5 @@ pub fn save(s: &State) {
     let draft = if s.mode == Mode::New && !s.reply { s.value() } else { String::new() };
     let away = if s.mode == Mode::New && s.reply && !s.value().trim().is_empty() { json!({ "text": s.value(), "to": s.reply_id }) }
         else { s.draft_away.as_ref().map(|d| json!({ "text": d.text, "to": d.to, "cwd": if d.cwd.is_empty() { s.ctx.cwd.clone() } else { d.cwd.clone() } })).unwrap_or(Value::Null) };
-    let _ = write_json(&file(s.ctx.popup), &json!({ "byRepo": s.by_repo, "byMachine": s.by_machine, "show": crate::board::update::shows::SHOWS[s.show].0, "side": s.side, "scope": s.scope, "sel": s.sel, "filter": s.filter, "told": s.told, "draft": draft, "chat": if s.chat_open { "open" } else { "closed" }, "cards": s.cards, "top": s.top, "backTo": s.back_to, "listChat": if s.cards { s.other_chat } else { s.chat_open }, "cwd": s.ctx.cwd, "away": away, "folded": s.folded, "sidebarFrom": s.sidebar_from }));
+    let _ = write_json(&file(s.ctx.popup), &json!({ "byRepo": s.by_repo, "byMachine": s.by_machine, "show": crate::board::update::shows::SHOWS[s.show].0, "side": s.side, "scope": s.scope, "sel": s.sel, "filter": s.filter, "told": s.told, "draft": draft, "chat": if s.chat_open { "open" } else { "closed" }, "cards": s.cards, "top": s.top, "allDone": s.all_done, "backTo": s.back_to, "listChat": if s.cards { s.other_chat } else { s.chat_open }, "cwd": s.ctx.cwd, "away": away, "folded": s.folded, "sidebarFrom": s.sidebar_from }));
 }

@@ -128,7 +128,7 @@ pub fn updated(r: &Obj) -> Option<(i64, &'static str)> {
     let role = crate::state::role_of(r);
     let w = r.at("watch");
     let seen = if w.s("role") == role { w.i("at") } else { 0 };
-    let agent = if crate::flow::pane_owner::active_role(r) == "agent" { r.at("last").i("at") } else { 0 };
+    let agent = if crate::flow::talk::talker(r) == "agent" { r.at("last").i("at") } else { 0 };
     let last = |k: &str| r.arr(k).last().map(|x| x.i("at")).unwrap_or(0);
     [(r.i("stageSince"), "its stage"), (r.at("blocked").i("at"), "its question"), (last("steps"), "a step it reported"),
         (seen, if w.s("from") == crate::status_kept::TRANSCRIPT { "its conversation" } else { "the Watcher" }), (agent, "its agent"),

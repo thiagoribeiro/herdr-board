@@ -127,6 +127,10 @@ pub fn board(include_archived: bool) -> Vec<Obj> {
 /// Refuse a live action with the reason the board shows.
 pub fn assert_live(t: &Task) -> Res<()> {
     if !is_agent_task(t) { crate::fail!("No agent has been on {} yet. Delegate it first.", t.s("id")); }
+    assert_here(t)
+}
+/// The task's herdr session is this one, and herdr runs: what going into any of its panes needs.
+pub fn assert_here(t: &Task) -> Res<()> {
     let here = current_socket();
     if !same_socket(t.at("link").s("socket"), &here) { crate::fail!("{} lives in herdr session {}. Open the board there.", t.s("id"), session_name(t.at("link").s("socket"))); }
     if crate::herdr::cli::fake().is_none() && (!socket_exists(&here) || !Herdr::new(Some(here)).alive()) { crate::fail!("herdr is not running."); }

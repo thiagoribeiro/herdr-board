@@ -19,8 +19,8 @@ pub const MIN_WIDE: usize = 40;
 pub const MIN_HIGH: usize = 12;
 /// A card's lines under its first stand this far in: right of the mark, the same on every card.
 const LEAD: usize = 3;
-/// The most lines its facts take; what it does or asks takes one line, the selected card's up to SAID_SEL.
-const FACTS: usize = 2;
+/// What it does or asks takes one line, the selected card's up to SAID_SEL. Its facts wrap between them (one longer than
+/// the line wraps in it): none is ever cut or left out.
 const SAID_SEL: usize = 3;
 
 /// The cards' view is on and the list has room for it (list.rs measured it): a task's row is a card.
@@ -43,7 +43,7 @@ fn when(r: &Obj, now: i64) -> String {
 fn body(s: &State, r: &Obj, room: usize) -> Vec<Inked> {
     let room = room.max(1);
     let facts = vec![Inked::of(project(r), Ink::Soft), Inked::of(stand(r), status_ink(r)), Inked::of(identity(r), Ink::Muted), Inked::of(when(r, s.now), Ink::Muted)];
-    let mut out: Vec<Inked> = Kit::flow_in(facts, room, " · ").into_iter().take(FACTS).map(|l| l.cut(room)).collect();
+    let mut out: Vec<Inked> = Kit::flow_in(facts, room, " · ").into_iter().flat_map(|l| l.wrap(room)).collect();
     let said = says_card(s, r);
     if !said.is_empty() { out.extend(super::row_wrap::up_to(said.wrap(room), if r.s("id") == s.sel { SAID_SEL } else { 1 }, room)); }
     if let Some(h) = actions(s, r).next() { out.push(Inked::of("next ", Ink::Muted).add(Inked::of(h.key, Ink::Accent)).add(Inked::of(format!(" {}", h.words), Ink::Soft)).cut(room)); }

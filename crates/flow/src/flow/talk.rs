@@ -8,7 +8,9 @@ use crate::store::repos::cwd_of;
 use crate::store::said_by::senders;
 use std::path::Path;
 
-/// Whose conversation shows: "reviewer" from the moment a review starts until it ends, else "agent".
+/// Whose session is the task's active one, the one its chat reads, its card names and going into it opens: "reviewer"
+/// from the moment a review starts until it ends, else "agent" (the planner while it plans: the agent's link is the
+/// planner's then). The role stands even when its pane is gone: a missing reviewer is never stood in for by the agent.
 pub fn talker(t: &Obj) -> &'static str { if ["reviewing", "reviewneeds"].contains(&t.s("stage")) { "reviewer" } else { "agent" } }
 /// { who, kind, readable, list }. `list`: [{ who, text, at }], oldest first: `who` is "them" for what the program said,
 /// and who typed what was sent to it, "you", "coordinator" or "board" (store/said_by.rs). Each text is cut to `most`

@@ -27,10 +27,6 @@ pub fn reviewers_pane(t: &Task, term: &str) -> bool {
     if !term.is_empty() && r.b("terminal") { return r.s("terminal") == term; }
     !ended(t)
 }
-/// Whose session is a task's active one now: its reviewer's while it is under review, else its agent's (the planner's
-/// while it plans: the agent's link is the planner's then). The role stands even when its pane is gone: a reviewer that
-/// is missing is never stood in for by the agent.
-pub fn active_role(t: &Obj) -> &'static str { if crate::shown::states::reviewing(t) { "reviewer" } else { "agent" } }
 /// Is pane `pane`, with terminal `term`, a coordinator's now: its saved pane, in the terminal saved with it? herdr never
 /// hands a terminal id out again, so no task's agent runs there, whatever pane and terminal a task has on record.
 pub fn coordinators_pane(socket: &str, pane: &str, term: &str) -> bool {

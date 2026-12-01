@@ -25,7 +25,8 @@ choice is kept with the board's view.
 - On a narrow screen (under 80 columns), the row's third line: the bar, the percent, the minutes left, the review tag,
   the pull request and the time.
 
-The facts wrap between them and are never cut in the middle of one, up to two lines. Nothing on a card is guessed: no
+The facts wrap between them, as many lines as they need; none is cut or left out (one longer than the line wraps in
+it). Nothing on a card is guessed: no
 percent or time left the task did not report, and no agent or helper is asked anything to draw it.
 
 ### When it was updated

@@ -808,8 +808,9 @@ from the row, with the chat hidden, or while the chat talks to that agent. The b
   does a click on any line of a task's row or card ([the mouse](mouse.md)). A task with no agent, an archived one, find,
   the menu and a question keep what `Enter` does there.
 - **The session that is at work**: the agent's, the planner's while it plans, or the reviewer's while the task is under
-  review. A reviewer whose pane is gone (or now holds another terminal) is said so; the board never puts the worker in
-  front instead, and never starts a reviewer for it. Another machine's task asks that machine, which picks the same way.
+  review, also one comparing several attempts. A reviewer whose pane is gone (or now holds another terminal) is said so;
+  the board never puts the worker in front instead, and never starts a reviewer for it. An agent's pane that Herdr has
+  handed to another task's agent is never put in front either: the board says its own agent has ended. Another machine's task asks that machine, which picks the same way.
 
 - Come back to it, or press the board key, and it is as you left it: the same repo, the same task selected, the same
   filter and draft.
@@ -855,7 +856,8 @@ Herdr's own menu does: nothing behind it takes a key or a click.
   the filter, the archive and a chat message that shows come first, as on every board), and `Ctrl+C` twice. What you
   typed, the task you were on and the filter are there when it opens again.
 - **`Alt+O` (or `Enter`, or a click) on a task closes the popup and lands in that task's agent.** The first three times it
-  says for a moment how to get back. The key brings it back on the same task, scrolled as it was, once; after that it
+  says for a moment how to get back. The key brings it back on the same task, scrolled as it was and with every done
+  task shown if they were, once; after that it
   opens as below. A task that is gone by then gives way to the first row.
 - **It is showing or closed, never left behind.** Nothing in Herdr's own window can switch tab or space under it. If
   Herdr shows another tab all the same (a command moved it there, or a second window on the same session did), the popup

@@ -57,6 +57,15 @@ fn a_card_says_its_project_stage_who_is_on_it_what_it_does_what_is_next_and_when
     assert_eq!(said, facts, "{narrow:?}");
     assert!(narrow.iter().all(|l| sw::text::width(l) <= 60), "{narrow:?}");
     assert!(narrow.last().unwrap().ends_with("1m") && narrow.len() == 6, "{narrow:?}");
+    // Long names: the facts take more lines, and none is cut or left out, the update time least of all.
+    let long = with("Teach the parser", json!({ "id": "a-project-with-a-long-name/30", "state": "working", "stage": "working", "msg": "Writing the tests", "steps": [{ "at": step, "msg": "Parser passes" }], "onIt": { "role": "agent", "program": "claude", "model": "claude-opus-with-a-long-model-name" } }));
+    let mut s = board(&w, vec![long]); s.sel = "a-project-with-a-long-name/30".into(); relist(&mut s);
+    for cols in [60, 40] {
+        let l = screen(&mut s, cols, 40);
+        let at = l.iter().position(|x| x.contains("Teach the parser")).unwrap();
+        let facts: String = l[at + 1..].iter().take_while(|x| !x.contains("Writing the tests")).map(|x| x.trim_start_matches('▌').trim()).collect::<Vec<_>>().join(" ");
+        for part in ["a-project-with-a-long-name", "working", "agent claude", "claude-opus-with-a-long-model-name", &format!("updated {}", when(step)), "(a step it reported)"] { assert!(facts.contains(part), "{part} at {cols}: {facts}"); }
+    }
     sw::clock::set(None);
 }
 

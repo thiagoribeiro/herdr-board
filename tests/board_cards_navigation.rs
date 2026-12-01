@@ -81,6 +81,29 @@ fn under_review_it_goes_into_the_reviewer_never_the_worker_and_a_reviewer_gone_i
     assert_eq!(focused(&w).len(), 1, "{:?}", focused(&w));
     assert!(b.s.msg.contains("reviewer's terminal is gone"), "{}", b.s.msg);
     assert!(!sw::remote::door("do", &json!({ "action": "reopen", "id": id })).map(|a| a.b("ok")).unwrap_or(false));
+    // A review comparing attempts: the parent has no agent pane of its own, only its reviewer's.
+    review(rev.s("terminal_id"));
+    save(&id, |x| { x.obj_mut("link").del("pane"); Ok(Change::Write) }).unwrap();
+    let mut b = on(&w, &id); b.press(&["enter"]);
+    assert_eq!(focused(&w).last().unwrap(), &format!("agent {}", rev.s("pane_id")), "{}", b.s.msg);
+    assert_eq!(sw::remote::door("do", &json!({ "action": "reopen", "id": id })).unwrap().t("pane"), rev.t("pane_id"));
+    // The chat, the card and the opener read one rule of whose session it is.
+    assert_eq!((sw::flow::talk::talker(&task(&id)), sw::shown::session::on_it(&task(&id), String::new).t("role")), ("reviewer", "reviewer".to_string()));
+}
+
+#[test]
+fn a_worker_pane_that_now_holds_another_terminal_is_never_put_in_front() {
+    let w = world();
+    in_herdr();
+    let id = working(&w, "Mine");
+    let pane = task(&id).at("link").t("pane");
+    // herdr handed the pane's id to another task's agent: a terminal this task was never seen in.
+    save(&id, |x| { x.put("terms", json!(["term_original"])); x.obj_mut("link").put("terminal", "term_original"); Ok(Change::Write) }).unwrap();
+    w.patch(|st| for p in st["panes"].as_array_mut().unwrap() { if p.s("pane_id") == pane { p["terminal_id"] = json!("term_replacement"); p["agent"]["name"] = json!("another-task"); } });
+    let mut b = on(&w, &id);
+    b.press(&["enter"]);
+    assert!(focused(&w).is_empty(), "{:?}", focused(&w));
+    assert!(b.s.msg.contains("now holds another agent"), "{}", b.s.msg);
 }
 
 #[test]
@@ -108,6 +131,14 @@ fn the_popup_that_went_into_an_agent_reopens_on_the_same_row_and_scroll_once() {
     // A board in a tab leaves no mark, and the task gone by the time it comes back gives way to the first row.
     let mut tab = on(&w, &id); tab.press(&["enter"]); assert!(!tab.closed);
     let mut b = open_with(&w.root, 24, true); b.s.sel = id.clone(); b.load(); b.press(&["enter"]);
+    // Done by the time it comes back, shown among every done task as it was then: still selected and shown.
+    save(&id, |x| { x.put("stage", "done"); x.put("state", "done"); Ok(Change::Write) }).unwrap();
+    let mut b = open_with(&w.root, 24, true); b.press(&["alt+d"]); b.s.sel = id.clone(); b.load(); sw::board::run::prefs::save(&b.s);
+    let mut p: Value = serde_json::from_str(&std::fs::read_to_string(sw::board::run::prefs::file(true)).unwrap()).unwrap();
+    p["backTo"] = json!(true); std::fs::write(sw::board::run::prefs::file(true), p.to_string()).unwrap();
+    let s = start();
+    assert!(s.all_done && s.sel == id && s.rows.iter().any(|r| matches!(r, sw::board::state::Row::Rec(x) if x.s("id") == id)), "{}", s.sel);
+    let mut b = open_with(&w.root, 24, true); b.s.sel = id.clone(); b.load(); b.s.back_to = true; sw::board::run::prefs::save(&b.s);
     sw::actions::archive::clear(&id).unwrap();
     let mut s = start(); sw::board::view::screen(&mut s, &Theme::default_dark(true), 120, 24);
     assert!(s.items.iter().any(|r| r.s("id") == s.sel) || s.sel.starts_with("head"), "a row that is there: {}", s.sel);
