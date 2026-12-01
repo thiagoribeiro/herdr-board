@@ -1,6 +1,6 @@
 == the list
  herdr-board  proj
- All 18   Needs 5   Working 9   Ready 1   To do 2   Done 1
+ All 18   Needs 5   Blocked 4   Working 9   Review 2   To do 2   Done 1
    ! #12    Max length for task titles                        R#1 PR#123456   1m
             The pull request's checks fail
    ✗ #13    Max length for task titles                                        1m
@@ -25,7 +25,7 @@
   alt+o open this task's agent · space talk to the agent · ? all keys
 == the task beside it
  herdr-board  proj
- All 18   Needs 5   Working 9   Ready 1   To do 2   Done 1
+ All 18   Needs 5   Blocked 4   Working 9   Review 2   To do 2   Done 1
    ✗ #13    Max length for task titles                                        1m
             Conflict with main
    ✗ #14    Max length for task titles                                        1m
@@ -80,9 +80,10 @@
    ← →          fold the heading; on a task's row, go to its heading
    pgup pgdn    a page of tasks up or down (in the whole task: a page of its
                 text)
-   tab          the next filter on top: all, coordinators, needs you, working,
-                ready, to do, done, automations, pinned
-   enter        send what is typed; else fold or unfold a heading
+   tab          next filter: all, coordinators, needs you, blocked, working,
+                review, to do, done, automations, pinned
+   enter        send what is typed; else fold or unfold a heading, or go into a
+                task's agent
    space        talk to this row's agent, and back to the top row's coordinator
    esc          back, one step at a time (as a popup, the board closes on the
                 last one)
@@ -91,8 +92,7 @@
    /            typed first: pick a skill of whom you talk to
 
  ctrl: does something
-   ctrl+q       the next task that needs you: answer it
- ↓ 51 more
+ ↓ 53 more
 
 ────────────────────────────────────────────────────────────────────────────────
 ❯ Add a task
@@ -100,7 +100,7 @@
   ↑↓ pick a key · enter press it · esc close the menu · type to find
 == a draft
  herdr-board  proj
- All 18   Needs 5   Working 9   Ready 1   To do 2   Done 1
+ All 18   Needs 5   Blocked 4   Working 9   Review 2   To do 2   Done 1
    ! #12    Max length for task titles                        R#1 PR#123456   1m
             The pull request's checks fail
    ✗ #13    Max length for task titles                                        1m
@@ -125,7 +125,7 @@
   enter add it as a task · ctrl+s add it and put an agent on it · esc put away
 == the next that needs you, answered
  herdr-board  proj
- All 18   Needs 5   Working 9   Ready 1   To do 2   Done 1
+ All 18   Needs 5   Blocked 4   Working 9   Review 2   To do 2   Done 1
  ▾ this machine  1 project · 18 tasks
    ▾ needs you
 ▌  ? #9     Max length for task titles                                        1m
@@ -148,3 +148,28 @@
 │                                                                              │
 ╰──────────────────────────────────────────────────────────────────────────────╯
   enter send to #9's agent · shift+enter new line · esc put away
+== the cards
+ herdr-board  proj
+ All 18   Needs 5   Blocked 4   Working 9   Review 2   To do 2   Done 1
+   ▾ working
+   ◐ #2     Max length for task titles                                        1m
+     proj · working · no update recorded
+     Drafting
+     next ctrl+s put an agent on this task
+   ◇ #4     Max length for task titles                                        1m
+     proj · working · no update recorded
+     Starting
+     next alt+o open this task's agent
+▌  ◐ #5     Max length for task titles                                        1m
+▌    proj · working · agent claude · opus · no update recorded
+▌    Found the cause; now checking every caller of the resize handler for the
+▌    same mistake
+▌    next alt+o open this task's agent
+
+
+ ↓ 9 more · ↑ 6 more
+
+────────────────────────────────────────────────────────────────────────────────
+❯ Add a task
+────────────────────────────────────────────────────────────────────────────────
+  alt+o open this task's agent · space talk to the agent · ? all keys

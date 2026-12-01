@@ -1,4 +1,4 @@
-//! The filter row on top: <machine> │ All · Coordinators · Needs you · Working · Ready · To do · Done · Automations,
+//! The filter row on top: <machine> │ All · Coordinators · Needs you · Blocked · Working · Review · To do · Done · Automations,
 //! each with its count, the one shown lit in its own colour. Tab and shift+tab go round it, a click picks one, the list
 //! shows only that kind of row; the top row, a machine's row and a project's row stand for their coordinators (space
 //! talks to one), and Coordinators leaves only those. Alt+S groups by status, repo, machine. ← → fold every heading.

@@ -35,7 +35,7 @@ fn project(r: &Obj) -> String {
 /// When something was last recorded of it, and what: `updated 14:32, 3m ago (a step it reported)`.
 fn when(r: &Obj, now: i64) -> String {
     match updated(r) {
-        Some((at, what)) => format!("updated {}, {} ago ({what})", crate::store::handovers::when(at, now), age(now - at)),
+        Some((at, what)) => format!("updated {}, {} ago ({what})", crate::after::far::clock(at), age(now - at)),
         None => "no update recorded".into(),
     }
 }

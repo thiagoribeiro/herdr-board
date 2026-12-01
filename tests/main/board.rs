@@ -6,6 +6,8 @@ macro_rules! board {
         mod board_applies;
         mod board_ask_bottom;
         mod board_call;
+        mod board_cards;
+        mod board_cards_navigation;
         mod board_chat;
         mod board_chat_back;
         mod board_chat_esc;

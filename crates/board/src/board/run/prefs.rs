@@ -38,7 +38,10 @@ pub fn back_to(s: &mut State, p: &Obj) -> bool {
     if !p.b("backTo") || !s.ctx.popup { return false; }
     let mut rest = p.clone(); rest.del("backTo");
     let _ = write_json(&file(true), &Value::Object(rest));
-    s.top = p.i("top").max(0) as usize; s.stick = s.sel.clone();
+    // Another machine's task is held until its tasks come in (update/list.rs: relist); one of this machine's that is gone
+    // gives way to the first row, as always.
+    s.top = p.i("top").max(0) as usize;
+    if s.sel.contains(':') { s.stick = s.sel.clone(); }
     true
 }
 pub fn save(s: &State) {
