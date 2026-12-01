@@ -36,7 +36,7 @@ fn one_chat_for_everyone_space_on_a_task_talks_to_its_agent_otherwise_to_the_coo
     assert!(has(&s.text(), &format!(r"\n╭─ [^\n]*╮\n(?:│ +│\n)?│ +❯ Ask it something, e\.g\. ")) && !s.text().contains(&format!("{} Not started", crate::board_chat::top_name())), "{}", s.text());
     // The board has no key that goes into the Coordinator's pane, restarts it or starts a new one.
     s.press(&["alt+c"]); assert!(!s.s.chat_open); s.press(&["alt+c"]); assert!(s.s.chat_open);
-    s.press(&["alt+v", "alt+r", "alt+n"]); assert!(s.s.chat_open); assert!(s.s.ask.is_none()); assert_eq!(s.s.value(), "");
+    s.press(&["alt+w", "alt+r", "alt+n"]); assert!(s.s.chat_open); assert!(s.s.ask.is_none()); assert_eq!(s.s.value(), "");
     drain();
     assert!(!s.closed); assert_eq!(look(&so).state, "none"); assert!(!get(&w).b("want"));
     // Back on the board from the Coordinator's pane: herdr names that pane's folder, which is nobody's repo. The board is

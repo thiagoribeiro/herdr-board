@@ -10,7 +10,7 @@ use crate::research::is_research;
 use crate::shown::ink::{Ink, Inked};
 use crate::shown::queue::queued;
 use crate::shown::row_says::{row_fields, sentence, with_why};
-use crate::shown::states::{board_step, in_review, is_live, reviewer_mark, status_ink};
+use crate::shown::states::{board_step, in_review, is_live, reviewer_mark, reviewer_word, standing, status_ink, under_review};
 
 /// The automations' mark: an arrow going round, where every task's mark is round, a diamond or a sign.
 pub const AUTO_MARK: &str = "⟳";
@@ -69,12 +69,15 @@ pub fn name_ink(r: &Obj, s: &str) -> Inked {
     if pinned { out = out.add(crate::board::update::pinned::ink()); }
     out
 }
-/// What a row says on its first line: nothing on a live task's (it says it on its second). An automation says its
-/// trigger there, on a narrow screen (`tall`) under its name instead.
+/// What a row says on its first line: nothing on a live task's (it says it on its second) or on a card (view/card.rs).
+/// An automation says its trigger there, on a narrow screen (`tall`) under its name instead.
 pub fn says_beside(s: &State, r: &Obj, tall: bool) -> Inked {
     if is_auto(r) { return if tall { Inked::new() } else { auto_said(s, r, "beside") }; }
-    if is_live(r) { Inked::new() } else { pending_said(r.at("pending")).unwrap_or_else(|| sentence(r)) }
+    if is_live(r) || super::card::is_card(s, r) { Inked::new() } else { says_of(r) }
 }
+fn says_of(r: &Obj) -> Inked { pending_said(r.at("pending")).unwrap_or_else(|| sentence(r)) }
+/// What a card says under its facts: a live task's second line, any other's sentence.
+pub fn says_card(s: &State, r: &Obj) -> Inked { if is_live(r) { says_under(s, r, false) } else { says_of(r) } }
 /// What a live task's second line says: its words, or something true and quiet instead of a gap.
 pub fn says_under(s: &State, r: &Obj, says_beside_shown: bool) -> Inked {
     if is_auto(r) { return auto_said(s, r, if says_beside_shown { "why" } else { "all" }); }
@@ -108,4 +111,27 @@ pub fn fields(s: &State, t: &Theme, r: &Obj, now: i64) -> F {
     }
     let f = row_fields(r, now);
     F { bar: f.bar, percent: f.percent, eta: f.eta, review: f.review, pr: f.pr, elapsed: f.elapsed, ago: f.ago, ..Default::default() }
+}
+/// Where a task stands, in the words of its row's State: archived, the reviewer's word while it reviews, else its standing.
+pub fn stand(r: &Obj) -> String { if r.b("archivedAt") { "archived".into() } else if under_review(r) { reviewer_word(r).into() } else { standing(r) } }
+/// Who is in its active session, from what was read with the task (shown/session.rs: `onIt`): `reviewer codex ·
+/// default model`. A model not known yet says so; "" for a task with no agent.
+pub fn identity(r: &Obj) -> String {
+    let o = r.at("onIt");
+    if !o.b("program") { return String::new(); }
+    let model = if o.b("model") { o.t("model") } else if o.s("role") == "agent" { "model unknown".into() } else { "default model".into() };
+    format!("{} {} · {model}", o.s("role"), o.s("program"))
+}
+/// The latest fact recorded about the task, and what it was: a step its agent reported, a question it asked, what was
+/// seen of its run, its stage changing, its run starting, a hand-over. None for an old row with none of them.
+pub fn updated(r: &Obj) -> Option<(i64, &'static str)> {
+    let role = crate::state::role_of(r);
+    let w = r.at("watch");
+    let seen = if w.s("role") == role { w.i("at") } else { 0 };
+    let agent = if crate::flow::talk::talker(r) == "agent" { r.at("last").i("at") } else { 0 };
+    let last = |k: &str| r.arr(k).last().map(|x| x.i("at")).unwrap_or(0);
+    [(r.i("stageSince"), "its stage"), (r.at("blocked").i("at"), "its question"), (last("steps"), "a step it reported"),
+        (seen, if w.s("from") == crate::status_kept::TRANSCRIPT { "its conversation" } else { "the Watcher" }), (agent, "its agent"),
+        (crate::state::began(r, role), "its run starting"), (last("handovers"), "a hand-over")]
+        .into_iter().filter(|x| x.0 > 0).max_by_key(|x| x.0)
 }

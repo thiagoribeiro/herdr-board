@@ -61,7 +61,9 @@ pub fn apply(s: &mut State, d: Done, fx: &mut Vec<Effect>) {
     relist(s);
 }
 /// A popup closes when you open an agent. The first few times it says, for a moment, how to get back.
+/// The board it leaves is the one you come back to: the next popup opens on the same row and scroll (run/start.rs).
 fn leave(s: &mut State, what: &str, fx: &mut Vec<Effect>) {
+    s.back_to = true;
     if s.ctx.leave_ms <= 0 || s.told >= 3 { fx.push(Effect::Save); fx.push(Effect::Close); return; }
     s.told += 1; s.leaving = true;
     s.flash(format!("Opening {what}. {} brings the board back.", if s.ctx.board_key.is_empty() { "herdr-board".to_string() } else { crate::board::key_style::spell(&s.ctx.board_key) }), Ink::Muted);

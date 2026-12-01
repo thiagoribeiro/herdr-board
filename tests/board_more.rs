@@ -104,8 +104,8 @@ fn ctrl_does_something_alt_only_shows_or_hides_and_no_old_key_is_left() {
     let mut s = open(&w.root, 34); s.s.sel = id.clone(); s.load();
     let (first, start) = (tasks(), shown(&s));
     // Alt: each key flips one thing you see, and flips it back; no task changes.
-    let field = |b: &Board, l: char| match l { 'c' => b.s.chat_open, 'p' => b.s.side, 't' => b.s.full, 'a' => b.s.archive_view, 's' => b.s.by_repo, _ => b.s.all_done };
-    for l in ['c', 'p', 't', 'a', 's', 'd'] {
+    let field = |b: &Board, l: char| match l { 'c' => b.s.chat_open, 'p' => b.s.side, 't' => b.s.full, 'a' => b.s.archive_view, 's' => b.s.by_repo, 'v' => b.s.cards, _ => b.s.all_done };
+    for l in ['c', 'p', 't', 'a', 's', 'v', 'd'] {
         let was = field(&s, l);
         key(&mut s, KeyCode::Char(l), KeyModifiers::ALT); assert_eq!(field(&s, l), !was, "alt+{l}"); assert_eq!(s.s.value(), "");
         key(&mut s, KeyCode::Char(l), KeyModifiers::ALT); assert_eq!(field(&s, l), was, "alt+{l} again");
@@ -119,7 +119,7 @@ fn ctrl_does_something_alt_only_shows_or_hides_and_no_old_key_is_left() {
     // The keys that are gone do nothing at all: not their old action, not a new one, and nothing is typed.
     use KeyCode::*;
     let (a, c, sh, n) = (KeyModifiers::ALT, KeyModifiers::CONTROL, KeyModifiers::SHIFT, KeyModifiers::NONE);
-    for (code, mods) in [(Char('v'), a), (Char('h'), a), (Char('r'), a), (Char('n'), a), (Delete, n), (Char('d'), c), (Char('o'), c), (Char('t'), c), (Char('g'), c), (Right, n), (Up, a), (Down, a), (Up, c), (Down, c), (Home, n), (End, n), (Char('w'), a), (Up, sh), (Down, sh), (Right, sh), (Up, c | sh), (Down, c | sh), (Up, a | sh), (Down, a | sh)] {
+    for (code, mods) in [(Char('h'), a), (Char('r'), a), (Char('n'), a), (Delete, n), (Char('d'), c), (Char('o'), c), (Char('t'), c), (Char('g'), c), (Right, n), (Up, a), (Down, a), (Up, c), (Down, c), (Home, n), (End, n), (Char('w'), a), (Up, sh), (Down, sh), (Right, sh), (Up, c | sh), (Down, c | sh), (Up, a | sh), (Down, a | sh)] {
         let k = format!("{code:?} {mods:?}");
         key(&mut s, code, mods);
         assert_eq!(tasks(), first, "{k}"); assert_eq!(shown(&s), start, "{k}"); assert!(s.s.ask.is_none() && s.s.menu.is_none(), "{k}"); assert_eq!(s.s.value(), "", "{k}"); assert_eq!(s.s.sel, id, "{k}"); assert!(!s.closed, "{k}");

@@ -3,7 +3,7 @@
 The board uses the mouse for three things:
 
 - **The wheel** scrolls the chat when the pointer is over it, and moves the selection anywhere else.
-- **A click** on a task selects it. A click on a heading folds or unfolds it.
+- **A click** on a task selects it, and goes into its agent. A click on a heading folds or unfolds it.
 - **A drag** selects text and copies it when you let go.
 
 Every action is still a key. The keys that scroll the chat without a mouse, `Alt+K` and `Alt+J`, are in
@@ -24,7 +24,9 @@ wheel must not send your answer to another agent. The next key brings the view b
 
 ## Clicks
 
-- **A click on a task's row selects it**, like `↑` and `↓`. On the selected row it does nothing more.
+- **A click on a task's row selects it**, like `↑` and `↓`, on any of its lines (every line of a card too). With nothing
+  in the box, a task with an agent opens too, as `Enter` and `Alt+O` do: one click, also on a task that was not selected
+  ([the board](board.md#going-into-an-agent)). A task with no agent, or an archived one, is only selected.
 - **A click on a heading folds it**, or unfolds it, like `Enter` on it ([list headings](list-headings.md)).
 - With words in the box, a click selects nothing and the board says why: `Send or put away what you typed first`.
 - **A click on the filter row** shows that filter, and on its first item goes round the machines as `Alt+M` does

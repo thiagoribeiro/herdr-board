@@ -141,10 +141,14 @@ pub struct State {
     pub paste_at: usize, pub paste_more: usize, pub paste_room: usize,
     /// The first ctrl+c (or the last esc) shows how the board closes: until then (ms), and whether esc showed it.
     /// `by_hand`: closed with the close key itself, so the keeper leaves it closed (run/keep.rs).
-    pub closing: Option<(i64, bool)>, pub by_hand: bool, pub leaving: bool, pub leave_at: i64,
+    /// `back_to`: the popup closed to go into what it opened, and the next one opens where this one was (run/prefs.rs).
+    pub closing: Option<(i64, bool)>, pub by_hand: bool, pub leaving: bool, pub leave_at: i64, pub back_to: bool,
     pub attempt_at: HashMap<String, String>,
     /// What a key started and the board has not yet read the result of, by row id (update/pending.rs).
     pub pending: HashMap<String, Pending>,
+    /// The cards' view picked (view/card.rs), whether the list drew cards last (it has room for them), and the chat of
+    /// the view not shown: the compact list's, kept while the cards show theirs (update/shows.rs: cards).
+    pub cards: bool, pub list_cards: bool, pub other_chat: bool,
     pub list_room: usize, pub list_tall: bool, pub list_width: usize, pub fold_sel: String, pub unread_top: usize, pub unread_max: usize,
     pub list_at: Option<(usize, usize)>, pub list_ids: Vec<String>,
     pub told: i64, pub rang: i64, pub err_hid: String, pub told_reply: String, pub lone_at: i64, pub prefixed: i64,
@@ -177,8 +181,8 @@ impl State {
             side: false, full: false, panel_top: 0, panel_height: 1, panel_length: 0, width: 120,
             mode: Mode::New, menu: None, ask: None, by_repo: false, draft_away: None, auto_open: false, auto_at: -1, folded: Default::default(), scope: String::new(), show: 0, show_n: vec![], show_hits: vec![], by_machine: false,
             filter: String::new(), msg: String::new(), msg_kind: Ink::Muted, chat_open: true, chat_folded: false, just_sent: HashMap::new(), chat_at: None, chat_fit: None, chat_rows: None,
-            input: TextBox::default(), skill_at: (String::new(), 0), skill_closed: String::new(), editing: None, edit_line: 0, setup: None, paste_text: String::new(), paste_at: 0, paste_more: 0, paste_room: 1, closing: None, by_hand: false, leaving: false, leave_at: 0,
-            attempt_at: HashMap::new(), pending: HashMap::new(), list_room: 0, list_tall: false, list_width: 0, fold_sel: String::new(), unread_top: 0, unread_max: 0, list_at: None, list_ids: vec![],
+            input: TextBox::default(), skill_at: (String::new(), 0), skill_closed: String::new(), editing: None, edit_line: 0, setup: None, paste_text: String::new(), paste_at: 0, paste_more: 0, paste_room: 1, closing: None, by_hand: false, leaving: false, leave_at: 0, back_to: false,
+            attempt_at: HashMap::new(), pending: HashMap::new(), cards: false, list_cards: false, other_chat: true, list_room: 0, list_tall: false, list_width: 0, fold_sel: String::new(), unread_top: 0, unread_max: 0, list_at: None, list_ids: vec![],
             told: 0, rang: 0, err_hid: String::new(), told_reply: String::new(), lone_at: 0, prefixed: 0, stale: String::new(), left: String::new(),
             held: None, guest: false, viewed: false, off_note: String::new(), size: Default::default(), chat_key_shown: false, web_ui_asked: false, tags_gone: false, now: crate::clock::now(), ticks: 0, osc_sent: HashMap::new(), call_link: None, call_switch: (String::new(), 0),
         }

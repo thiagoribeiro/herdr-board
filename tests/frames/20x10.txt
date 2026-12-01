@@ -37,7 +37,7 @@
    ↑ ↓          move
                 bet…
                 tas…
- ↓ 299 more
+ ↓ 313 more
 ────────────────────
 ❯ Add a task
 ────────────────────
@@ -64,3 +64,14 @@
 │ ❯ Keep           │
 ╰──────────────────╯
   enter send to #9
+== the cards
+ herdr-board  proj
+ All 18  tab next
+▌ ◐ Max length for
+▌   task titles
+▌   Found the cause;
+▌   now checking ev…
+────────────────────
+❯ Add a task
+────────────────────
+  alt+o open its ag…

@@ -6,7 +6,7 @@ agent.
 
 ```
  herdr-board  proj · PRJ
- All 48   Coordinators 4   Needs you 3   Working 2   Ready 1   To do 12   Done 30   Automations 0
+ All 48   Coordinators 4   Needs you 3   Blocked 2   Working 2   Review 1   To do 12   Done 30   Automations 0
  ○ ▾ vm-str  1 project · 48 tasks                                                       5m ago
    ▾ needs you
    ! HSW-98  Add an undo for clear                                     R#2 PR#18 12m ago
@@ -45,9 +45,9 @@ board shows and how many tasks stand in each group are on the filter row under i
 
 ## The filter row
 
-**`vm-str │ All 420   Coordinators 12   Needs you 0   Working 1   Ready 0   To do 4   Done 415   Automations 2   Pinned 3`**,
+**`vm-str │ All 420   Coordinators 12   Needs you 0   Blocked 0   Working 1   Review 0   To do 4   Done 415   Automations 2   Pinned 3`**,
 each filter with its count, as in an agents command center, with plain room between them. The one shown is lit in its own colour, the one its rows and marks have: `Needs you` red,
-`Working` amber, `Ready` green, `Coordinators` the accent, `Automations` the automations' colour, the others plain, with
+`Blocked` peach, `Working` amber, `Review` green, `Coordinators` the accent, `Automations` the automations' colour, the others plain, with
 a cell of the highlight on each side; every filter keeps that room, so the row does not move when another is lit. The
 others are greyed, a count of tasks that need you in red.
 
@@ -59,13 +59,16 @@ sidebar ([other machines](other-machines.md)); a click on it does the same. Ever
 |---|---|
 | `All` | every task in its group and the automations, as always |
 | `Coordinators` | only the coordinators that run (started and not stopped: working, idle, needs you; on autopilot; or failed, so you can fix it): each such machine's row and project's row ([machine and project coordinators](machine-and-project-coordinators.md)). A stopped or never started one is not there, nor in the count; its row stays in the other filters, with no mark. The main Coordinator has no row |
-| `Needs you`, `Working`, `Ready`, `To do` | only the tasks of that group (`Ready` is ready to approve) |
+| `Needs you`, `Working`, `To do` | only the tasks of that group |
+| `Blocked` | the tasks that wait for you: a question, a login, an OK (a merge to approve too), a plan to approve. They are under `Needs you` as well |
+| `Review` | the tasks under review, waiting for your yes after it, or back from a review that failed (that one is under `Needs you` too) |
 | `Done` | every done task, which the other filters hide |
 | `Automations` | only the automations' rows, in their places |
 | `Pinned` | only what you pinned, in its places: a pinned task, a pinned project with its tasks, a pinned machine with its projects and tasks ([pins](pinned.md)). Its count is each pin once: the pinned machines, projects and tasks, not the other rows under them |
 
 - **`Tab` shows the next filter, `Shift+Tab` the one before**, round and round. A click on one shows it. The filter
-  shown is kept with the board's view. Each filter keeps the grouping (`Alt+S`) and the headings of what it shows; a
+  shown is kept with the board's view, by its name (a view saved by an older version, by its place in the row, is read as
+  the same filter). Each filter keeps the grouping (`Alt+S`) and the headings of what it shows; a
   machine or a repo with nothing that matches has none.
 - **A machine's row and a project's row are their coordinator's**, read as a task's row: the same marks (`○` idle,
   `◐` working, `?` asks you, `✗` could not start), the time on the right, what it does or asks under
@@ -801,6 +804,14 @@ shortcut fires in the middle of a draft.
 **Going into an agent never ends the board.** `Alt+O` on a task moves Herdr to that agent's real pane:
 from the row, with the chat hidden, or while the chat talks to that agent. The board keeps running.
 
+- **One action**: `Enter` with nothing at all in the box (not a space, not a picture) does the same on a task's row, and so
+  does a click on any line of a task's row or card ([the mouse](mouse.md)). A task with no agent, an archived one, find,
+  the menu and a question keep what `Enter` does there.
+- **The session that is at work**: the agent's, the planner's while it plans, or the reviewer's while the task is under
+  review, also one comparing several attempts. A reviewer whose pane is gone (or now holds another terminal) is said so;
+  the board never puts the worker in front instead, and never starts a reviewer for it. An agent's pane that Herdr has
+  handed to another task's agent is never put in front either: the board says its own agent has ended. Another machine's task asks that machine, which picks the same way.
+
 - Come back to it, or press the board key, and it is as you left it: the same repo, the same task selected, the same
   filter and draft.
 - While you are away, the selection stays on that task, also when its agent stops or finishes and the task moves to
@@ -844,8 +855,10 @@ Herdr's own menu does: nothing behind it takes a key or a click.
 - **The key again closes it**, and so does `Esc` once there is nothing left to step back from (a draft, the whole task,
   the filter, the archive and a chat message that shows come first, as on every board), and `Ctrl+C` twice. What you
   typed, the task you were on and the filter are there when it opens again.
-- **`Alt+O` on a task closes the popup and lands in that task's agent.** The first three times it says for a moment how to
-  get back.
+- **`Alt+O` (or `Enter`, or a click) on a task closes the popup and lands in that task's agent.** The first three times it
+  says for a moment how to get back. The key brings it back on the same task, scrolled as it was and with every done
+  task shown if they were, once; after that it
+  opens as below. A task that is gone by then gives way to the first row.
 - **It is showing or closed, never left behind.** Nothing in Herdr's own window can switch tab or space under it. If
   Herdr shows another tab all the same (a command moved it there, or a second window on the same session did), the popup
   closes at that moment, with what you typed saved. The key opens it there.

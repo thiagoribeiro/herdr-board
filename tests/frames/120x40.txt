@@ -1,6 +1,6 @@
 == the list
  herdr-board  proj
- All 18   Coordinators 0   Needs you 5   Working 9   Ready 1   To do 2   Done 1   Automations 0   Pinned 0
+ All 18   Coordinators 0   Needs you 5   Blocked 4   Working 9   Review 2   To do 2   Done 1   Automations 0   Pinned 0
  ▾ this machine  1 project · 18 tasks
    ▾ needs you
    ? #9     Max length for task titles                                                                                1m
@@ -41,7 +41,7 @@
   alt+o open this task's agent · space talk to the agent · ctrl+x stop the agent · ? all keys
 == the task beside it
  herdr-board  proj                                                       │
- All 18   Needs 5   Working 9   Ready 1   To do 2   Done 1               │  #5 Max length for task titles
+ All 18   Needs 5   Blocked 4   Working 9   Review 2   To do 2   Done 1  │  #5 Max length for task titles
  ▾ this machine  1 project · 18 tasks                                    │
    ▾ needs you                                                           │  Status ────────────────────────────────────
    ? #9     Max length for task titles                                1m │  State        ◐ working · for 1m
@@ -127,8 +127,8 @@
    ↑ ↓          move between tasks and headings
    ← →          fold the heading; on a task's row, go to its heading
    pgup pgdn    a page of tasks up or down (in the whole task: a page of its text)
-   tab          the next filter on top: all, coordinators, needs you, working, ready, to do, done, automations, pinned
-   enter        send what is typed; else fold or unfold a heading
+   tab          next filter: all, coordinators, needs you, blocked, working, review, to do, done, automations, pinned
+   enter        send what is typed; else fold or unfold a heading, or go into a task's agent
    space        talk to this row's agent, and back to the top row's coordinator
    esc          back, one step at a time (as a popup, the board closes on the last one)
    ?            this menu; type to find a line
@@ -156,7 +156,7 @@
    alt+k        scroll the chat's message up
    alt+j        scroll the chat's message down
    alt+p        show the side panel: this task, beside the list
- ↓ 28 more
+ ↓ 29 more
 
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 ❯ Add a task
@@ -164,7 +164,7 @@
   ↑↓ pick a key · enter press it · esc close the menu · type to find
 == a draft
  herdr-board  proj
- All 18   Coordinators 0   Needs you 5   Working 9   Ready 1   To do 2   Done 1   Automations 0   Pinned 0
+ All 18   Coordinators 0   Needs you 5   Blocked 4   Working 9   Review 2   To do 2   Done 1   Automations 0   Pinned 0
  ▾ this machine  1 project · 18 tasks
    ▾ needs you
    ? #9     Max length for task titles                                                                                1m
@@ -205,7 +205,7 @@
   enter add it as a task · ctrl+s add it and put an agent on it · shift+enter new line · esc put away
 == the next that needs you, answered
  herdr-board  proj
- All 18   Coordinators 0   Needs you 5   Working 9   Ready 1   To do 2   Done 1   Automations 0   Pinned 0
+ All 18   Coordinators 0   Needs you 5   Blocked 4   Working 9   Review 2   To do 2   Done 1   Automations 0   Pinned 0
  ▾ this machine  1 project · 18 tasks
    ▾ needs you
 ▌  ? #9     Max length for task titles                                                                                1m
@@ -244,3 +244,44 @@
 │                                                                                                                      │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
   enter send to #9's agent · shift+enter new line · esc put away
+== the cards
+ herdr-board  proj
+ All 18   Coordinators 0   Needs you 5   Blocked 4   Working 9   Review 2   To do 2   Done 1   Automations 0   Pinned 0
+   ! #12    Max length for task titles                                                                R#1 PR#123456   1m
+     proj · needs you · no update recorded
+     The pull request's checks fail
+     next ctrl+r send the review to this task's agent
+   ✗ #13    Max length for task titles                                                                                1m
+     proj · needs you · no update recorded
+     Conflict with main
+     next ctrl+r tell this task's agent to fix it
+   ✗ #14    Max length for task titles                                                                                1m
+     proj · needs you · no update recorded
+     Stopped without a summary
+     next ctrl+r tell this task's agent to continue
+   ▾ ready to approve
+   ◆ #11    Max length for task titles                                                                R#1 PR#60       1m
+     proj · ready to approve · no update recorded
+     Pass
+     next ctrl+l approve and merge this task
+   ▾ working
+   ◐ #2     Max length for task titles                                                  40% 90m left                  1m
+     proj · working · no update recorded
+     Drafting
+     next ctrl+s put an agent on this task
+   ◇ #4     Max length for task titles                                                                                1m
+     proj · working · no update recorded
+     Starting
+     next alt+o open this task's agent
+▌  ◐ #5     Max length for task titles                                                  60% 11m left                  1m
+▌    proj · working · agent claude · opus · no update recorded
+▌    Found the cause; now checking every caller of the resize handler for the same mistake
+▌    next alt+o open this task's agent
+
+
+ ↓ 9 more · ↑ 2 more
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Add a task
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  alt+o open this task's agent · space talk to the agent · ctrl+x stop the agent · ? all keys

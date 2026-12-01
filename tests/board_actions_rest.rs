@@ -43,7 +43,7 @@ fn a_yes_says_nothing_under_the_chat_its_row_says_it_and_the_menu_names_every_ke
     for gone in ["yes", "sendBack", "undo"] { assert!(!has(&text, &format!(r"\n[ ▌]  {} ", k(gone))), "{gone}: {text}"); }
     assert!(has(&text, r"\n plain keys *\n[ ▌]  ↑ ↓ +move between tasks"), "{text}");
     // nothing of the keys that are gone
-    assert!(!has(&text, r"Coordinator's chat|restart|new Coordinator|ctrl\+[dog]\b|alt\+[vhrn]\b|delete  "), "{text}");
+    assert!(!has(&text, r"Coordinator's chat|restart|new Coordinator|ctrl\+[dog]\b|alt\+[hrn]\b|delete  "), "{text}");
     assert!(text.contains("↑↓ pick a key · enter press it · esc close the menu"), "{text}");
     // a line picked with the arrows does what its key does: archive, and the task leaves the list's top
     s.press(&["down", "down", "down", "enter"]); assert!(task("proj/2").b("archivedAt"));

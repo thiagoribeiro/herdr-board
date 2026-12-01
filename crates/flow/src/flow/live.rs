@@ -82,6 +82,7 @@ pub fn shown(t: &Task, session: &Session, here: &str, seen: &mut BTreeMap<String
     out.put("research", is_research_among(t, seen));
     out.put("chatOnly", crate::chat_only::is_chat_among(t, seen));
     pick(&mut out, &sh);
+    crate::shown::session::put_on_it(&mut out, t);
     out
 }
 /// The same from what was saved alone, with no look at herdr: for whoever just changed a task and says so at once.
@@ -92,6 +93,7 @@ pub fn saved(t: &Task) -> Obj {
     probe.put("pendingText", false);
     pick(&mut out, &show(&probe, &Value::Null, crate::clock::now()));
     if let Some(n) = queue_place(t) { out.put("queuePlace", n); }
+    crate::shown::session::put_on_it(&mut out, t);
     out
 }
 /// A waiting task's place in the queue for a free slot, from every task saved (shown/queue.rs).
@@ -125,6 +127,10 @@ pub fn board(include_archived: bool) -> Vec<Obj> {
 /// Refuse a live action with the reason the board shows.
 pub fn assert_live(t: &Task) -> Res<()> {
     if !is_agent_task(t) { crate::fail!("No agent has been on {} yet. Delegate it first.", t.s("id")); }
+    assert_here(t)
+}
+/// The task's herdr session is this one, and herdr runs: what going into any of its panes needs.
+pub fn assert_here(t: &Task) -> Res<()> {
     let here = current_socket();
     if !same_socket(t.at("link").s("socket"), &here) { crate::fail!("{} lives in herdr session {}. Open the board there.", t.s("id"), session_name(t.at("link").s("socket"))); }
     if crate::herdr::cli::fake().is_none() && (!socket_exists(&here) || !Herdr::new(Some(here)).alive()) { crate::fail!("herdr is not running."); }

@@ -37,7 +37,7 @@ pub fn has_agent(r: &Obj) -> bool { is_agent(r) && (r.b("host") || crate::flow::
 
 // ---- enter and tab ---------------------------------------------------------------------------------------------------
 pub fn enter(s: &mut State, text: &str, r: Option<&Obj>, fx: &mut Vec<Effect>) {
-    if text.is_empty() { return; } // with nothing typed, enter does nothing on a task's row: the open key goes into its agent
+    if text.is_empty() { return; } // with nothing typed on a task's row, enter went into its agent (keys.rs) where it has one
     if let Some(t) = super::coords::talking(s) { let w = s.value(); return super::coords::send(s, &t, w.trim(), fx); }
     // Who gets it is who the chat names: the selected task's agent after space, the Coordinator otherwise.
     if s.reply { if let Some(r) = r {
@@ -97,12 +97,38 @@ pub fn dispatch(s: &mut State, text: &str, delegate: bool, about: Option<&Obj>, 
     fx.push(Effect::Run(Job::CoordSend { cwd: s.ctx.cwd.clone(), text: text.into(), delegate, about: about.map(|a| a.t("id")).unwrap_or_default(), to: String::new() }));
     fx.push(Effect::Load);
 }
+/// Whose session going into a task opens: its reviewer's while it is under review (also one comparing its attempts,
+/// with no agent pane of the task's own), the task's agent's, or its selected attempt's while one is picked
+/// (attempts.rs). Its job opens it (delegate/open.rs). Err: why it has none to go into.
+pub fn agent_target(s: &State, r: &Obj) -> Result<String, String> {
+    let none = || format!("No agent has been on this yet. {} puts one on it.", key_name("delegate"));
+    if r.b("host") { return if r.at("link").b("pane") || r.at("link").at("reviewer").b("pane") { Ok(r.t("id")) } else { Err(none()) }; }
+    if crate::flow::talk::talker(r) == "reviewer" && r.at("link").at("reviewer").b("pane") { return Ok(r.t("id")); }
+    if crate::flow::task::is_agent_task(r) { return Ok(r.t("id")); }
+    match attempt_now(s, r) {
+        Some(c) if crate::flow::task::is_agent_task(c) => Ok(c.t("id")),
+        Some(c) => Err(format!("Attempt {} has no terminal {}.", c.s("letter"), if c.s("stage") == "queued" { "yet: it waits for a free slot" } else { "any more" })),
+        None => Err(none()),
+    }
+}
+/// Enter or a click on a task with nothing in the box: into its agent, when it has one to go into. False: nothing
+/// opened (an archived task, one with no agent), and the key or the click does what it does without it.
+pub fn open_if_agent(s: &mut State, r: &Obj, fx: &mut Vec<Effect>) -> bool {
+    if r.b("archivedAt") { return false; }
+    let Ok(id) = agent_target(s, r) else { return false };
+    go_in(s, r, id, fx);
+    true
+}
 /// Into the selected task's agent: its real herdr pane (attempts.rs: the selected attempt's while one is picked).
 pub fn open_agent(s: &mut State, r: &Obj, fx: &mut Vec<Effect>) {
     if s.ctx.web { return super::web::open_agent(s, r, fx); }
     if r.b("archivedAt") { return open_panel(s); }
+    match agent_target(s, r) { Ok(id) => go_in(s, r, id, fx), Err(why) => s.flash(why, Ink::Yellow) }
+}
+/// The job that goes into session `id` (agent_target) of the task `r`: here, or on the machine that has it.
+fn go_in(s: &mut State, r: &Obj, id: String, fx: &mut Vec<Effect>) {
+    if s.ctx.web { return if r.b("host") { super::web::open_agent(s, r, fx) } else { super::web::open_at(s, r, id, fx) }; }
     if r.b("host") {
-        if !r.at("link").b("pane") { return s.flash(format!("No agent has been on this yet. {} puts one on it.", key_name("delegate")), Ink::Yellow); }
         // Looked at through herdr's web UI this terminal must not become that agent's: the way back would not get through.
         if s.guest || s.viewed { return s.flash(format!("In the web UI, pick its agent in the sidebar under {}: “{}”. From here herdr's key for the way back would not get through while the web UI shows this pane.", r.s("host"), clean(if r.b("title") { r.s("title") } else { r.s("rid") })), Ink::Yellow); }
         s.stick = r.t("id");
@@ -112,14 +138,8 @@ pub fn open_agent(s: &mut State, r: &Obj, fx: &mut Vec<Effect>) {
         if let Job::Far { req, .. } = &mut j { req.as_object_mut().unwrap().put("pane", r.at("link").t("pane")); }
         return fx.push(Effect::Run(j));
     }
-    let mut target = r.clone();
-    if !crate::flow::task::is_agent_task(r) { if let Some(c) = attempt_now(s, r) {
-        if !crate::flow::task::is_agent_task(&c) { return s.flash(format!("Attempt {} has no terminal {}.", c.s("letter"), if c.s("stage") == "queued" { "yet: it waits for a free slot" } else { "any more" }), Ink::Yellow); }
-        target = c;
-    } }
-    if !crate::flow::task::is_agent_task(&target) { return s.flash(format!("No agent has been on this yet. {} puts one on it.", key_name("delegate")), Ink::Yellow); }
     s.stick = r.t("id"); // whatever the task becomes while you are in there, you come back to it
-    fx.push(Effect::Run(Job::OpenAgent { id: target.t("id"), popup: s.ctx.popup }));
+    fx.push(Effect::Run(Job::OpenAgent { id, popup: s.ctx.popup }));
 }
 
 // ---- the keys ----------------------------------------------------------------------------------------------------------
@@ -161,6 +181,8 @@ pub fn flip_reply(s: &mut State, r: Option<&Obj>) {
     let Some(r) = r else { super::coords::flip(s); return };
     if r.b("archivedAt") { return s.flash(read_only(), Ink::Yellow); }
     s.reply = true; s.reply_id = r.t("id");
+    // The cards hide the chat's message: talking to a task there shows it (update/shows.rs: cards).
+    if s.cards { s.chat_open = true; }
 }
 pub fn move_by(s: &mut State, d: i64) { step(s, d); }
 pub fn toggle_archive(s: &mut State) {
@@ -189,22 +211,23 @@ pub fn free_size(s: &mut State, fx: &mut Vec<Effect>) {
 }
 
 // ---- several attempts at once ----------------------------------------------------------------------------------------
-pub fn tries_of(r: &Obj) -> Vec<Obj> { if r.b("archivedAt") { vec![] } else { r.arr("tries").iter().filter_map(|x| x.as_object().cloned()).collect() } }
+/// Its attempts as its row has them, borrowed, never copied (none for an archived task).
+pub fn tries_of(r: &Obj) -> impl Iterator<Item = &Obj> { r.arr("tries").iter().filter(|_| !r.b("archivedAt")).filter_map(|x| x.as_object()) }
 /// Is there still a choice among them: its attempts are under way, or it waits for a pick.
-pub fn choosing(_s: &State, r: &Obj) -> bool { tries_of(r).len() > 1 && !r.b("picked") && ["attempts", "pick", "reviewing"].contains(&r.s("stage")) }
+pub fn choosing(_s: &State, r: &Obj) -> bool { tries_of(r).nth(1).is_some() && !r.b("picked") && ["attempts", "pick", "reviewing"].contains(&r.s("stage")) }
 /// The selected attempt's letter: the one you moved to, else the reviewer's choice, else the first that passed.
 pub fn attempt_sel(s: &State, r: &Obj) -> String {
-    let tries = tries_of(r);
-    if let Some(at) = s.attempt_at.get(r.s("id")) { if tries.iter().any(|c| c.s("letter") == at) { return at.clone(); } }
-    let passed: Vec<String> = tries.iter().filter(|c| standing_of(c, s.now) == "passed").map(|c| c.t("letter")).collect();
-    let pick = r.at("comparison").t("pick");
-    if passed.contains(&pick) { return pick; }
-    passed.first().cloned().or_else(|| tries.first().map(|c| c.t("letter"))).unwrap_or_default()
+    if let Some(at) = s.attempt_at.get(r.s("id")) { if tries_of(r).any(|c| c.s("letter") == at) { return at.clone(); } }
+    let pick = r.at("comparison").s("pick");
+    let mut passed = tries_of(r).filter(|c| standing_of(c, s.now) == "passed").map(|c| c.s("letter"));
+    let first = passed.next();
+    if first.is_some_and(|l| l == pick) || passed.any(|l| l == pick) { return pick.to_string(); }
+    first.or_else(|| tries_of(r).next().map(|c| c.s("letter"))).unwrap_or("").to_string()
 }
-pub fn attempt_now(s: &State, r: &Obj) -> Option<Obj> { let l = attempt_sel(s, r); tries_of(r).into_iter().find(|c| c.s("letter") == l) }
+pub fn attempt_now<'r>(s: &State, r: &'r Obj) -> Option<&'r Obj> { let l = attempt_sel(s, r); tries_of(r).find(|c| c.s("letter") == l) }
 pub fn next_attempt(s: &mut State, r: &Obj) {
-    let tries = tries_of(r);
-    if tries.is_empty() { return; }
-    let n = tries.iter().position(|c| c.s("letter") == attempt_sel(s, r)).unwrap_or(0);
-    s.attempt_at.insert(r.t("id"), tries[(n + 1) % tries.len()].t("letter"));
+    let letters: Vec<&str> = tries_of(r).map(|c| c.s("letter")).collect();
+    if letters.is_empty() { return; }
+    let n = letters.iter().position(|l| *l == attempt_sel(s, r)).unwrap_or(0);
+    s.attempt_at.insert(r.t("id"), letters[(n + 1) % letters.len()].to_string());
 }

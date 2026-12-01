@@ -1,9 +1,11 @@
 //! The mouse wheel and the click: the wheel scrolls the chat's message under the pointer and the whole-task page, and
-//! moves between tasks over the list; a click on a row selects it, a click on a heading folds or unfolds it, a click on
-//! the filter row shows that filter. While the box holds words, who they are for is
-//! locked: the wheel then moves the view of the list and never the selection, and a click selects nothing.
+//! moves between tasks over the list; a click on a row selects it (on a task with an agent and nothing in the box, it
+//! also goes into that agent, as enter does), a click on a heading folds or unfolds it, a click on the filter row shows
+//! that filter. While the box holds words, who they are for is locked: the wheel then moves the view of the list and
+//! never the selection, and a click selects nothing.
 use super::Effect;
 use crate::board::state::{Mode, State};
+use crate::json::*;
 use crate::shown::ink::Ink;
 
 /// Lines of text one step of the wheel scrolls.
@@ -20,7 +22,8 @@ pub fn wheel(s: &mut State, y: usize, by: i64, _fx: &mut Vec<Effect>) {
     super::list::step(s, d);
     super::list::sync_reply(s);
 }
-/// A click on a row of the list selects it; on the selected one it does nothing more. On a heading it folds or unfolds it.
+/// A click on a row of the list selects it, and on a task with an agent goes into it (any line of its row or its card).
+/// On a heading it folds or unfolds it.
 pub fn click(s: &mut State, x: usize, y: usize, fx: &mut Vec<Effect>) {
     if s.leaving || s.setup.is_some() || s.ask.is_some() || !s.paste_text.is_empty() || s.menu.is_some() || s.full || s.auto_open { return; }
     let Some((top, wide)) = s.list_at else { return };
@@ -39,4 +42,6 @@ pub fn click(s: &mut State, x: usize, y: usize, fx: &mut Vec<Effect>) {
     s.sel = id;
     super::list::relist(s);
     super::list::sync_reply(s);
+    // Nothing in the box (no space, no picture): the click goes on into the task's agent, as enter does.
+    if s.mode == Mode::New && s.input.is_empty() { if let Some(r) = s.items.iter().find(|r| r.s("id") == s.sel).cloned() { super::actions::open_if_agent(s, &r, fx); } }
 }

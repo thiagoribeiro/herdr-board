@@ -1,5 +1,7 @@
-//! The filter row on top of the board: All · Coordinators · Needs you · Working · Ready · To do · Done · Automations
-//! · Pinned, each with its count. Tab moves to the next, shift+tab back, a click picks one; the list then shows only the tasks of
+//! The filter row on top of the board: All · Coordinators · Needs you · Blocked · Working · Review · To do · Done ·
+//! Automations · Pinned, each with its count. A task may be under two of them (blocked tasks need you too; a review
+//! that failed is under Needs you and Review).
+//! The cards' view and back is here too (`cards`), beside the other choices of what the list shows. Tab moves to the next, shift+tab back, a click picks one; the list then shows only the tasks of
 //! that status. Coordinators and Automations are filters as the others are: Coordinators leaves the coordinators' own
 //! rows, which are the machines' rows and the projects', of those that run (started and not stopped, on autopilot, or
 //! failed), for the machine shown (the main Coordinator has none); Automations leaves the automations' rows, in the same places and grouping;
@@ -10,33 +12,50 @@ use super::Effect;
 use crate::board::keys::Press;
 use crate::board::state::{Row, State};
 use crate::json::*;
-use crate::shown::states::group_of;
+use crate::shown::states::{failed_review, group_of, in_review, reviewing};
 
-/// The filters, each with the status group it shows (None: every task, the coordinators, the automations, what is pinned).
-pub const SHOWS: [(&str, Option<&str>); 9] = [("All", None), ("Coordinators", None), ("Needs you", Some("needs you")), ("Working", Some("working")), ("Ready", Some("ready to approve")), ("To do", Some("to do")), ("Done", Some("done")), ("Automations", None), ("Pinned", None)];
+/// Which tasks a filter keeps: the same test counts them and lists them.
+pub type Keeps = fn(&Obj) -> bool;
+fn needs(r: &Obj) -> bool { group_of(r) == "needs you" }
+/// Waiting for you, an OK to merge or a plan's included.
+fn blocked(r: &Obj) -> bool { r.s("state") == "blocked" }
+fn working(r: &Obj) -> bool { group_of(r) == "working" }
+/// Under review, waiting for your yes after it, or back from a review that failed.
+fn review(r: &Obj) -> bool { reviewing(r) || in_review(r) || failed_review(r) }
+fn todo(r: &Obj) -> bool { group_of(r) == "to do" }
+fn done(r: &Obj) -> bool { group_of(r) == "done" }
+/// The filters, each with the tasks it keeps (None: every task, the coordinators, the automations, what is pinned).
+pub const SHOWS: [(&str, Option<Keeps>); 10] = [("All", None), ("Coordinators", None), ("Needs you", Some(needs)), ("Blocked", Some(blocked)), ("Working", Some(working)), ("Review", Some(review)), ("To do", Some(todo)), ("Done", Some(done)), ("Automations", None), ("Pinned", None)];
 pub const COORDS: usize = 1;
 pub const NEEDS: usize = 2;
-pub const AUTOS: usize = 7;
-pub const PINNED: usize = 8;
+const DONE: usize = 7;
+pub const AUTOS: usize = 8;
+pub const PINNED: usize = 9;
+/// The filter named `name`, as the view is saved (run/prefs.rs); a number is an older version's place in its row of nine.
+pub fn by_name(v: &Value) -> usize {
+    if let Some(n) = v.as_str().and_then(|n| SHOWS.iter().position(|x| x.0 == n)) { return n; }
+    const OLD: [usize; 9] = [0, 1, NEEDS, 4, 5, 6, DONE, AUTOS, PINNED];
+    v.as_u64().and_then(|n| OLD.get(n as usize).copied()).unwrap_or(0)
+}
 
 /// The filter Coordinators is on (not in the archive, which holds tasks only).
 pub fn coords(s: &State) -> bool { s.show == COORDS && !s.archive_view }
-fn group(s: &State) -> Option<&'static str> { if s.archive_view { None } else { SHOWS.get(s.show).and_then(|x| x.1) } }
+fn keeps(s: &State) -> Option<Keeps> { if s.archive_view { None } else { SHOWS.get(s.show).and_then(|x| x.1) } }
 /// A task stays in the list of this filter: every task, those of its status, or what is pinned.
 pub fn keeps_task(s: &State, r: &Obj) -> bool {
     if s.archive_view { return true; }
     if s.show == PINNED { return super::pinned::keeps(s, r); }
-    s.show != COORDS && s.show != AUTOS && group(s).is_none_or(|g| group_of(r) == g)
+    s.show != COORDS && s.show != AUTOS && keeps(s).is_none_or(|k| k(r))
 }
 /// Automations stand in the list under All and under Automations.
 pub fn keeps_all(s: &State) -> bool { s.show == 0 || s.show == AUTOS || s.archive_view }
 /// Done shows every done task, which the other filters hide.
-pub fn whole(s: &State) -> bool { group(s) == Some("done") }
+pub fn whole(s: &State) -> bool { s.show == DONE && !s.archive_view }
 /// How many each filter holds, from the tasks in view (archived ones left out), the coordinators' rows, the
 /// automations' and the pinned rows its filter shows.
 pub fn counts(s: &State, items: &[std::sync::Arc<Obj>]) -> Vec<usize> {
     let live: Vec<&std::sync::Arc<Obj>> = items.iter().filter(|r| !r.b("archivedAt")).collect();
-    SHOWS.iter().enumerate().map(|(n, (_, g))| match g { Some(g) => live.iter().filter(|r| group_of(r) == *g).count() + if n == NEEDS { needing(s) } else { 0 },
+    SHOWS.iter().enumerate().map(|(n, (_, k))| match k { Some(k) => live.iter().filter(|r| k(r)).count() + if n == NEEDS { needing(s) } else { 0 },
         None if n == COORDS => coords_running(s), None if n == AUTOS => super::list::autos_shown(s, "").len(),
         None if n == PINNED => super::pinned::count(s, &live), None => live.len() }).collect()
 }
@@ -49,6 +68,14 @@ pub fn step(s: &mut State, p: &Press, fx: &mut Vec<Effect>) {
 /// Show the filter `n`.
 pub fn set(s: &mut State, n: usize, fx: &mut Vec<Effect>) {
     s.show = n.min(SHOWS.len() - 1);
+    fx.push(Effect::Save);
+    relist(s);
+}
+/// The cards' view and back (view/card.rs). The cards start with the chat's message hidden, and the list's own choice is
+/// kept for its return: a chat you closed on the list never opens by itself.
+pub fn cards(s: &mut State, fx: &mut Vec<Effect>) {
+    s.cards = !s.cards;
+    if s.cards { s.other_chat = s.chat_open; s.chat_open = false; } else { s.chat_open = s.other_chat; }
     fx.push(Effect::Save);
     relist(s);
 }

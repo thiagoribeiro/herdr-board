@@ -6,7 +6,7 @@ Pinning moves nothing: the row stays where it always sorts and gets a small yell
 
 ```
  herdr-board  proj · PRJ
- vm-str │ All 299   Coordinators 7   Needs you 1   Working 5   Ready 0   To do 11   Done 283   Automations 2   Pinned 2
+ vm-str │ All 299   Coordinators 7   Needs you 1   Blocked 1   Working 5   Review 0   To do 11   Done 283   Automations 2   Pinned 2
  ○ ▾ vm-str  2 projects · 4 tasks
    ○ ▾ gtm · GTM ★
      ? GTM-14  Pick the ICP                                       2m ago

@@ -99,9 +99,9 @@ pub fn pin(s: &mut State, r: &Obj, fx: &mut Vec<Effect>) {
 pub fn pick_selected(s: &mut State, r: &Obj) {
     let Some(c) = super::actions::attempt_now(s, r) else { return s.flash("This task has no attempts.", Ink::Muted) };
     let letter = c.t("letter");
-    if standing_of(&c, s.now) != "passed" { return s.flash(format!("Attempt {letter} did not pass the check, so it cannot be kept. Move to one that passed."), Ink::Yellow); }
+    if standing_of(c, s.now) != "passed" { return s.flash(format!("Attempt {letter} did not pass the check, so it cannot be kept. Move to one that passed."), Ink::Yellow); }
     let job = if r.b("host") { far(s, r, "pick", json!({ "letter": letter }), false) } else { Job::Pick { id: r.t("id"), letter: letter.clone() } };
     let tag = number_tag(r, &s.data.keys, &s.scope, true);
-    confirm(s, format!("Keep attempt {letter} ({}) of {tag} \"{}\"?", agent_word(&c), clean(if r.b("title") { r.s("title") } else { r.s("id") })), job, Valid::Always,
+    confirm(s, format!("Keep attempt {letter} ({}) of {tag} \"{}\"?", agent_word(c), clean(if r.b("title") { r.s("title") } else { r.s("id") })), job, Valid::Always,
         vec![("sayYes", format!("keep {letter}")), ("sayNo", "not yet".into())], "Only this one is reviewed, pushed and merged. The other attempts' tabs close; their worktrees stay until the task is done.".into(), false);
 }

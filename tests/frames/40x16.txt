@@ -60,7 +60,7 @@
    pgup pgdn    a page of tasks up or
                 down (in the whole
                 task: a page of its
- ↓ 112 more
+ ↓ 116 more
 
 ────────────────────────────────────────
 ❯ Add a task
@@ -100,3 +100,20 @@
 │                                      │
 ╰──────────────────────────────────────╯
   enter send to #9's agent
+== the cards
+ herdr-board  proj
+ All 18  tab next
+  ◇ #4     Max length for task titles
+           Starting                   1m
+▌ ◐ #5     Max length for task titles
+▌          Found the cause; now checking
+▌          every caller of the resize h…
+▌          █████░░░░  60% 11m left    1m
+
+
+ ↓ 9 more · ↑ 7 more
+
+────────────────────────────────────────
+❯ Add a task
+────────────────────────────────────────
+  alt+o open this task's agent

@@ -1,6 +1,7 @@
 //! The board's screen for a terminal: what each part says, in the board's own words and named inks, laid out for the
 //! terminal's size with its give-way rules (what goes first when the window is small). The drawer (draw.rs) turns it
 //! into cells in herdr's colours. One file per part of the screen.
+pub mod card;
 pub mod fields;
 pub mod guard;
 pub mod row;
