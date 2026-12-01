@@ -34,7 +34,7 @@ fn merged(w: &World, n: i64, before: impl FnOnce(&Obj)) -> Obj {
     t
 }
 fn pane(w: &World, id: &str, f: impl FnOnce(&mut Value)) { w.patch(|s| { let p = s["panes"].as_array_mut().unwrap().iter_mut().find(|p| p.s("pane_id") == id).unwrap(); f(p); }); }
-fn status(w: &World, t: &Obj, st: &str, done: bool) { w.patch(|s| { let seq = s.i("seq") + 1; s["seq"] = json!(seq); let p = s["panes"].as_array_mut().unwrap().iter_mut().find(|p| p.s("pane_id") == t.at("link").s("pane")).unwrap(); p["agent"]["status"] = json!(st); p["agent"]["seq"] = json!(seq); if done { p["agent"]["completion"] = json!(seq); } }); }
+fn status(w: &World, t: &Obj, st: &str, done: bool) { pane_status(w, t.at("link").s("pane"), st, done); }
 fn cleanup_setting(on: bool) { sw::store::settings::change::set_value("workspace.cleanup", &json!(on), &sw::store::settings::lookup::Scope::you()).unwrap(); }
 fn open_and_kept(w: &World, t: &Obj) -> bool { let c = task(t.s("id")); open(w, &c) && c.b("tidy") && Path::new(t.s("worktree")).exists() }
 fn gone(w: &World, t: &Obj) -> bool { task(t.s("id")).b("cleaned") && !Path::new(t.s("worktree")).exists() && w.state().arr("workspaces").is_empty() }

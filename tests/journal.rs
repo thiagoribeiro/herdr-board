@@ -10,7 +10,6 @@ use sw::json::*;
 use sw::store::tasks::patch;
 
 fn spent(id: &str, n: f64) { patch(id, |t| { t.put("spent", json!({ "byRole": { "worker": { "input": n, "output": n, "requests": 1 } } })); }).unwrap(); }
-fn kinds(id: &str) -> Vec<String> { journal::read().0.iter().filter(|e| e.s("taskId") == id).map(|e| e.t("eventType")).collect() }
 
 #[test]
 fn concurrent_writers_leave_whole_lines() {
@@ -59,7 +58,7 @@ fn reply(file: &std::path::Path, n: i64, tokens: i64) {
 fn a_conversations_tokens_stay_its_roles_whoever_asks_for_the_count() {
     let w = world();
     let id = w.add("One");
-    let file = std::path::PathBuf::from(std::env::var("CLAUDE_CONFIG_DIR").unwrap()).join("projects").join("x").join("rev-1.jsonl");
+    let file = claude_log("rev-1");
     patch(&id, |t| { t.put("reviewSession", "rev-1"); t.obj_mut("link").put("reviewer", json!({ "kind": "claude" })); }).unwrap();
     reply(&file, 1, 300_000);
     sw::limits::spent::count(&id, "reviewer", 2000).unwrap();
@@ -94,7 +93,7 @@ fn lead_time_is_split_into_working_and_waiting_for_the_human() {
         clock::advance(after);
         patch(&id, |t| { t.put("stage", stage); if stage == "done" { t.put("mergedAt", clock::now()); } }).unwrap();
     }
-    assert_eq!(kinds(&id), ["task.created", "task.state_changed", "task.delegated", "agent.started", "task.state_changed", "agent.turn_ended", "task.state_changed", "task.state_changed", "task.merged"]);
+    assert_eq!(journal_kinds(&id), ["task.created", "task.state_changed", "task.delegated", "agent.started", "task.state_changed", "agent.turn_ended", "task.state_changed", "task.state_changed", "task.merged"]);
     let r = metrics::report(0, "", &id);
     let t = &r.arr("tasks")[0];
     assert_eq!((t.i("leadMs"), t.i("workingMs"), t.i("waitingForHumanMs"), t.i("queuedMs")), (191_000, 70_000, 120_000, 1000));

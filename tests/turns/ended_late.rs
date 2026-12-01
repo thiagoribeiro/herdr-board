@@ -10,7 +10,7 @@ use sw::json::*;
 fn claude() -> World { world_with(Opts { repo: true, settings: json!({ "worker.agent": "claude" }), ..Default::default() }) }
 /// herdr's count of finished turns moves on, with no reading of the agent at work before it.
 fn counted(w: &World, pane: &str) {
-    w.patch(|s| { let seq = s.i("seq") + 1; s["seq"] = json!(seq); for p in s["panes"].as_array_mut().unwrap() { if p.s("pane_id") == pane { p["agent"]["status"] = json!("done"); p["agent"]["seq"] = json!(seq); p["agent"]["completion"] = json!(seq); } } });
+    pane_status(&w, &pane, "done", true);
     on_pane(w, pane);
 }
 

@@ -5,12 +5,10 @@
 use crate::common;
 use common::*;
 use serde_json::{json, Value};
-use std::path::{Path, PathBuf};
 use sw::board::keys::key_name;
 use sw::board::view::talk::talk;
 use sw::json::*;
 
-fn jsonl(file: &Path, rows: &[Value]) -> PathBuf { std::fs::create_dir_all(file.parent().unwrap()).unwrap(); std::fs::write(file, rows.iter().map(|r| r.to_string()).collect::<Vec<_>>().join("\n") + "\n").unwrap(); file.to_path_buf() }
 fn ts(n: u32) -> String { format!("2026-10-13T12:00:{n:02}.000Z") }
 /// A Claude Code conversation as the program saves it: a prompt, then each thing said with a tool call and its result.
 fn claude_rows(prompt: &str, said: &[&str]) -> Vec<Value> {
@@ -29,7 +27,6 @@ fn with(r: &Obj, more: Value) -> Obj { let mut o = r.clone(); for (k, v) in more
 #[test]
 fn under_review_the_web_board_another_machine_and_a_dialog_say_what_the_reviewer_says() {
     let w = world_with(Opts { repo: true, settings: json!({ "reviewer.agent": "claude" }), ..Default::default() });
-    let claude_dir = PathBuf::from(std::env::var("CLAUDE_CONFIG_DIR").unwrap());
     w.script(json!({ "worker": [{ "files": { "f.txt": "1\n" }, "commit": "1", "note": "Made f." }] }));
     let id = to_approval(&w, "Make f");
     // A review under way, as the review runner leaves it while its reviewer works (as in tests/talk.rs).
@@ -41,7 +38,7 @@ fn under_review_the_web_board_another_machine_and_a_dialog_say_what_the_reviewer
     sw::store::tasks::update(&id, |t| { t.put("stage", "reviewing"); t.put("msg", ""); t.put("reviewSession", "rev-1"); t.put("reviewRound", 1); for k in ["review", "reviews", "stat", "pr"] { t.shift_remove(k); } t.obj_mut("link").put("reviewer", json!({ "pane": pane, "kind": "claude" })); Ok(sw::store::tasks::Change::Write) }).unwrap();
     let mut rows = claude_rows("Work board task proj/1, role: reviewer, round 1.", &["The full check passes. Now the browser."]);
     rows.push(json!({ "type": "assistant", "timestamp": ts(40), "message": { "id": "m7", "role": "assistant", "content": [{ "type": "text", "text": "One fault left: the header is cut." }] } }));
-    jsonl(&claude_dir.join("projects").join("x").join("rev-1.jsonl"), &rows);
+    jsonl(&claude_log("rev-1"), &rows);
     let mut s = common::board::open(&w.root, 34); s.s.side = false;
     s.s.sel = id.clone(); s.load(); s.press(&["space"]);
     assert_eq!(boxed(&mut s)[..2].to_vec(), vec!["Reviewer:", "One fault left: the header is cut."]);
@@ -71,7 +68,6 @@ fn under_review_the_web_board_another_machine_and_a_dialog_say_what_the_reviewer
 #[test]
 fn a_working_agents_chat_is_its_words_never_its_tool_calls_or_its_screen_where_it_cannot_be_read() {
     let w = world_with(Opts { repo: true, settings: json!({ "review.when": "never" }), ..Default::default() });
-    let claude_dir = PathBuf::from(std::env::var("CLAUDE_CONFIG_DIR").unwrap());
     w.script(json!({ "worker": [{ "status": "working", "screen": "● Bash(npm test)\n  ⎿ 3 passed\n✻ Transmuting… (7s · ↓ 625 tokens)\n❯ \n  ⏵⏵ bypass permissions on\n" }] }));
     let id = w.add("Make f");
     delegate(&id); settle(&id);
@@ -81,7 +77,7 @@ fn a_working_agents_chat_is_its_words_never_its_tool_calls_or_its_screen_where_i
     s.s.sel = id.clone(); s.load(); s.press(&["space"]);
     let b = boxed(&mut s); assert_eq!(b[..b.len() - 2].to_vec(), vec!["The agent has just started: nothing to show yet."]);
     assert!(t.b("session"), "{t:?}");
-    jsonl(&claude_dir.join("projects").join("x").join(format!("{}.jsonl", t.s("session"))), &claude_rows("Work board task proj/1, role: agent.\n\nMake f", &["I am writing **f** now:\n- the file\n- its test"]));
+    jsonl(&claude_log(t.s("session")), &claude_rows("Work board task proj/1, role: agent.\n\nMake f", &["I am writing **f** now:\n- the file\n- its test"]));
     s.load();
     let b = boxed(&mut s); assert_eq!(b[..b.len() - 2].to_vec(), vec!["I am writing f now:", "- the file", "- its test"]);
     assert!(!regex::Regex::new(r"Bash\(|3 passed|Transmuting|bypass permissions|tokens\)").unwrap().is_match(&s.text()), "{}", s.text());
