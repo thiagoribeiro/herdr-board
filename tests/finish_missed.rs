@@ -57,7 +57,7 @@ fn launch_words_inside_a_tools_output_launch_no_helper() {
     let _w = world();
     let started = sw::clock::now();
     let at = sw::clock::iso(started + 1000);
-    let file = PathBuf::from(std::env::var("CLAUDE_CONFIG_DIR").unwrap()).join("projects").join("x").join("s2.jsonl");
+    let file = claude_log("s2");
     let grep = json!({ "timestamp": at, "type": "user", "message": { "role": "user", "content": [{ "type": "tool_result", "content": "tests/helpers.rs:110: \"Async agent launched successfully.\\nagentId: aquiet01\"" }] } });
     write(&file, &[grep.clone()]);
     assert_eq!(sw::agents::helpers::running("claude", &file, started), 0);
