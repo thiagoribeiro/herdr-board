@@ -231,6 +231,7 @@ pub fn reopen(id: &str, restart: bool) -> Res<(Value, bool, Task)> {
             let root = folder_of(t.s("id"));
             let res = flow::spaces::opening_worktree(&api, &root, || api.worktree_open(&root.display().to_string(), t.s("worktree"), &flow::sidebar::space_label(&t)))?;
             let p = root_pane(&api, &res)?;
+            if flow::pane_owner::runs_another(&t, "agent", &p, api.agent_get(p.s("pane_id"))?.as_ref()) { crate::fail!("Its space now holds another agent: its own has ended. Reply or delegate again to start it."); }
             t = update_wait(t.s("id"), 2000, |t| { link_pane(t, &p, "", true); Ok(Change::Write) })?;
             flow::tabs::name_agent_tab(&api, p.s("tab_id"), Some(&t));
             p

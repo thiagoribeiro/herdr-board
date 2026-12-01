@@ -84,9 +84,21 @@ fn under_review_it_goes_into_the_reviewer_never_the_worker_and_a_reviewer_gone_i
     // A review comparing attempts: the parent has no agent pane of its own, only its reviewer's.
     review(rev.s("terminal_id"));
     save(&id, |x| { x.obj_mut("link").del("pane"); Ok(Change::Write) }).unwrap();
-    let mut b = on(&w, &id); b.press(&["enter"]);
-    assert_eq!(focused(&w).last().unwrap(), &format!("agent {}", rev.s("pane_id")), "{}", b.s.msg);
+    let (mut b, before) = (on(&w, &id), focused(&w).len());
+    b.press(&["enter"]);
+    assert_eq!(focused(&w)[before..], [format!("agent {}", rev.s("pane_id"))], "this enter put it in front: {}", b.s.msg);
     assert_eq!(sw::remote::door("do", &json!({ "action": "reopen", "id": id })).unwrap().t("pane"), rev.t("pane_id"));
+    // The link a comparison writes has no terminal, only the name its reviewer was started with: whatever else runs in
+    // that pane now is never put in front, from here or from another machine.
+    let named = |name: &str| { let (p, n) = (rev.t("pane_id"), name.to_string()); save(&id, |x| { x.obj_mut("link").put("reviewer", json!({ "pane": p, "agent": n, "kind": "claude" })); Ok(Change::Write) }).unwrap(); };
+    named(rev.at("agent").s("name"));
+    let before = focused(&w).len(); b.press(&["enter"]); assert_eq!(focused(&w).len(), before + 1, "{}", b.s.msg);
+    named("sw-proj-1-pick");
+    let before = focused(&w).len(); b.press(&["enter"]);
+    assert_eq!(focused(&w).len(), before, "another agent in the comparison's pane");
+    assert!(b.s.msg.contains("reviewer's terminal is gone"), "{}", b.s.msg);
+    assert!(sw::remote::door("do", &json!({ "action": "reopen", "id": id, "focus": true })).is_err() && focused(&w).len() == before);
+    named(rev.at("agent").s("name"));
     // The chat, the card and the opener read one rule of whose session it is.
     assert_eq!((sw::flow::talk::talker(&task(&id)), sw::shown::session::on_it(&task(&id), String::new).t("role")), ("reviewer", "reviewer".to_string()));
 }
@@ -104,6 +116,13 @@ fn a_worker_pane_that_now_holds_another_terminal_is_never_put_in_front() {
     b.press(&["enter"]);
     assert!(focused(&w).is_empty(), "{:?}", focused(&w));
     assert!(b.s.msg.contains("now holds another agent"), "{}", b.s.msg);
+    // Its pane gone, and its space's root now another task's agent: refused, and never saved as its own.
+    let link = task(&id).at("link").clone();
+    w.patch(|st| for p in st["panes"].as_array_mut().unwrap() { if p.s("pane_id") == pane { p["pane_id"] = json!(format!("{pane}x")); } });
+    b.press(&["enter"]);
+    assert!(focused(&w).is_empty(), "{:?}", focused(&w));
+    assert!(b.s.msg.contains("Its space now holds another agent"), "{}", b.s.msg);
+    assert_eq!(task(&id).at("link"), &link, "the task's own link is as it was");
 }
 
 #[test]

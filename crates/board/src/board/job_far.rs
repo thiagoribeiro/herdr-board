@@ -140,7 +140,6 @@ fn set_mine(name: &str, value: Option<String>, repo: &str) -> crate::err::Res<Do
 /// the worktree first. Outside a herdr client (plain SSH) this terminal attaches to that one agent instead.
 pub fn open_agent(id: &str, popup: bool) -> Done {
     let Some(t) = get(id) else { return Done::fail(format!("{id} is gone.")) };
-    if let Err(e) = crate::flow::live::assert_live(&t) { return Done::fail(e.msg); }
     let api = Herdr::new(Some(t.at("link").t("socket")));
     // Its active session, as the task is now: the reviewer's while it is under review, else its agent's.
     let (pane, has_agent, _) = match crate::delegate::open::reopen_session(id, false) { Ok(x) => x, Err(e) => return Done::say(e.msg, Ink::Yellow) };
@@ -189,7 +188,6 @@ pub fn web_open(id: &str, far: Option<(Machine, String, String, String)>) -> Don
         };
     }
     let Some(t) = get(id) else { return Done::fail(format!("{id} is gone.")) };
-    if let Err(e) = crate::flow::live::assert_live(&t) { return Done::fail(e.msg); }
     let (pane, has_agent, _) = match crate::delegate::open::reopen_session(id, false) { Ok(x) => x, Err(e) => return Done::say(e.msg, Ink::Yellow) };
     Done::default().and(Then::Go(json!({ "pane": pane.t("pane_id"), "workspace": pane.t("workspace_id"), "view": if has_agent { "chat" } else { "terminal" }, "space": crate::flow::sidebar::space_label(&t) })))
 }

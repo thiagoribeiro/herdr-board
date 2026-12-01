@@ -4,7 +4,7 @@
 use super::jobs::reopen;
 use crate::err::Res;
 use crate::flow;
-use crate::flow::pane_owner::reviewers_pane;
+use crate::flow::pane_owner::{reviewers_pane, runs_another};
 use crate::flow::talk::talker;
 use crate::json::*;
 use crate::store::tasks::{find, Task};
@@ -17,7 +17,9 @@ pub fn reopen_session(id: &str, restart: bool) -> Res<(Value, bool, Task)> {
     flow::live::assert_here(&t)?;
     let api = flow::task::h(&t);
     let pane = api.pane_get(t.at("link").at("reviewer").s("pane")).filter(|p| reviewers_pane(&t, p.s("terminal_id")));
-    let Some(pane) = pane else { crate::fail!("Its reviewer's terminal is gone. The review goes on by itself, or {} reviews it again.", crate::board::keys::key_name("sendBack")) };
-    let has_agent = api.agent_get(pane.s("pane_id"))?.is_some();
-    Ok((pane, has_agent, t))
+    let gone = || format!("Its reviewer's terminal is gone. The review goes on by itself, or {} reviews it again.", crate::board::keys::key_name("sendBack"));
+    let Some(pane) = pane else { crate::fail!("{}", gone()) };
+    let agent = api.agent_get(pane.s("pane_id"))?;
+    if runs_another(&t, "reviewer", &pane, agent.as_ref()) { crate::fail!("{}", gone()) }
+    Ok((pane, agent.is_some(), t))
 }

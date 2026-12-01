@@ -27,6 +27,16 @@ pub fn reviewers_pane(t: &Task, term: &str) -> bool {
     if !term.is_empty() && r.b("terminal") { return r.s("terminal") == term; }
     !ended(t)
 }
+/// Does someone else's agent run in pane `p` than the task's `role`'s ("agent" or "reviewer")? `agent`: what herdr says
+/// runs there (None: nothing). By the name the role's agent was started with (`link.agent`, `link.reviewer.agent`);
+/// on a link saved without one, by the terminals it was seen in. herdr hands a closed pane's id, and a space's root, to
+/// the next pane opened there: whatever runs in it is never put in front, nor saved, as the task's.
+pub fn runs_another(t: &Task, role: &str, p: &Value, agent: Option<&Value>) -> bool {
+    let Some(a) = agent else { return false };
+    let link = if role == "reviewer" { t.at("link").at("reviewer") } else { t.at("link") };
+    if link.b("agent") { return a.s("name") != link.s("agent"); }
+    !if role == "reviewer" { reviewers_pane(t, p.s("terminal_id")) } else { agents_pane(t, p.s("terminal_id")) }
+}
 /// Is pane `pane`, with terminal `term`, a coordinator's now: its saved pane, in the terminal saved with it? herdr never
 /// hands a terminal id out again, so no task's agent runs there, whatever pane and terminal a task has on record.
 pub fn coordinators_pane(socket: &str, pane: &str, term: &str) -> bool {
