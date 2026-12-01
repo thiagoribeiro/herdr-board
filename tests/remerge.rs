@@ -85,7 +85,7 @@ fn more_than_the_merge_needed_is_reviewed_again_a_file_that_did_not_conflict_or_
             let at = sw::clock::now(); sw::clock::set(Some(at));
             std::fs::File::options().write(true).open(&note).unwrap().set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_millis(at as u64 + 2000)).unwrap();
             let pane = t.at("link").t("pane");
-            w.patch(|s| { let seq = s.i("seq") + 1; s["seq"] = json!(seq); for p in s["panes"].as_array_mut().unwrap() { if p.s("pane_id") == pane { p["agent"]["status"] = json!("done"); p["agent"]["seq"] = json!(seq); p["agent"]["completion"] = json!(seq); } } });
+            pane_status(&w, &pane, "done", true);
             t = settle(&id); for _ in 0..2 { t = settle(&id); }
         }
         assert_eq!(t.s("stage"), "approval", "case {case}: {}", t.at("failure"));

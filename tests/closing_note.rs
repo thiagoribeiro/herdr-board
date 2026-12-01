@@ -16,7 +16,7 @@ fn write(file: &Path, text: &str, ahead: u64) {
 }
 fn end_turn(w: &World, t: &Obj) {
     let pane = t.at("link").t("pane");
-    w.patch(|s| { let seq = s.i("seq") + 1; s["seq"] = json!(seq); for p in s["panes"].as_array_mut().unwrap() { if p.s("pane_id") == pane { p["agent"]["status"] = json!("done"); p["agent"]["seq"] = json!(seq); p["agent"]["completion"] = json!(seq); } } });
+    pane_status(&w, &pane, "done", true);
 }
 /// A task whose agent is in its first turn, in a plain folder: no worktree, so it works in the folder itself.
 fn working(w: &World, title: &str) -> Obj {

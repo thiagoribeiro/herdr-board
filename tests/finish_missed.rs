@@ -5,7 +5,7 @@
 use crate::common;
 use common::*;
 use serde_json::{json, Value};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use sw::json::*;
 
 fn work(ends: &str) -> Value { json!({ "files": { "f.txt": "v1\n" }, "commit": "v1", "note": "Did v1.", "ends": ends, "hook": true }) }
@@ -30,7 +30,7 @@ fn a_helper_whose_own_conversation_ends_in_its_reply_is_back() {
     let _w = world();
     let started = sw::clock::now();
     let (launch, end) = (sw::clock::iso(started + 1000), sw::clock::iso(started + 5000));
-    let file = PathBuf::from(std::env::var("CLAUDE_CONFIG_DIR").unwrap()).join("projects").join("x").join("s1.jsonl");
+    let file = claude_log("s1");
     let own = file.with_extension("").join("subagents").join("agent-aback01.jsonl");
     write(&file, &[launched(&launch, "aback01")]);
     assert_eq!(sw::agents::helpers::running("claude", &file, started), 1);

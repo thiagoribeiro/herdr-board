@@ -28,6 +28,7 @@ macro_rules! tasks {
         mod housekeeping_once;
         mod install;
         mod journal;
+        mod journey;
         mod keeper_update;
         mod keys_list;
         mod lifecycle;

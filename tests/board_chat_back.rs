@@ -174,7 +174,7 @@ fn save_talk(w: &World, id: &str, said: &[(bool, String)]) {
         rows.push(if *yours { json!({ "type": "attachment", "timestamp": at(), "attachment": { "type": "queued_command", "commandMode": "prompt", "origin": { "kind": "human" }, "prompt": text } }) }
             else { json!({ "type": "assistant", "timestamp": at(), "message": { "id": format!("m{n}"), "role": "assistant", "content": [{ "type": "text", "text": text }] } }) });
     }
-    let file = std::path::PathBuf::from(std::env::var("CLAUDE_CONFIG_DIR").unwrap()).join("projects").join("x").join(format!("{}.jsonl", t.s("session")));
+    let file = claude_log(t.s("session"));
     std::fs::create_dir_all(file.parent().unwrap()).unwrap();
     std::fs::write(&file, rows.iter().map(|r| r.to_string()).collect::<Vec<_>>().join("\n") + "\n").unwrap();
 }

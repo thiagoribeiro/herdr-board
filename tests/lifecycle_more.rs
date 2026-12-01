@@ -7,7 +7,7 @@ use std::path::Path;
 use sw::json::*;
 
 fn mark_done(w: &World, pane: &str) {
-    w.patch(|s| { let seq = s.i("seq") + 1; s["seq"] = json!(seq); for p in s["panes"].as_array_mut().unwrap() { if p.s("pane_id") == pane { p["agent"]["status"] = json!("done"); p["agent"]["seq"] = json!(seq); p["agent"]["completion"] = json!(seq); } } });
+    pane_status(&w, &pane, "done", true);
 }
 fn later(file: &Path) { let at = std::time::SystemTime::now() + std::time::Duration::from_millis(2000); std::fs::File::options().write(true).open(file).unwrap().set_modified(at).unwrap(); }
 

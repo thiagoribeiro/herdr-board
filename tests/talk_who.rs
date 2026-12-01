@@ -28,7 +28,7 @@ fn each_thing_sent_to_a_tasks_agent_is_under_the_name_of_who_sent_it() {
     let t = task(&id);
     let rows: Vec<String> = prompts(&w, t.at("link").s("pane")).iter().enumerate().flat_map(|(n, p)| [json!({ "type": "user", "timestamp": sw::clock::iso(sw::clock::now()), "message": { "role": "user", "content": p } }),
         json!({ "type": "assistant", "timestamp": sw::clock::iso(sw::clock::now()), "message": { "id": format!("m{n}"), "role": "assistant", "content": [{ "type": "text", "text": format!("Done {n}.") }] } })]).map(|v| v.to_string()).collect();
-    let file = std::path::PathBuf::from(std::env::var("CLAUDE_CONFIG_DIR").unwrap()).join("projects").join("x").join(format!("{}.jsonl", t.s("session")));
+    let file = claude_log(t.s("session"));
     std::fs::create_dir_all(file.parent().unwrap()).unwrap(); std::fs::write(&file, rows.join("\n") + "\n").unwrap();
     s.load();
     let r = s.s.current().unwrap().clone();

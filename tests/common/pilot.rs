@@ -50,7 +50,7 @@ pub fn prompts_of(w: &World, co: &Co) -> Vec<String> { super::prompts(w, &pane_o
 /// Its agent's turn ends now, as herdr would see it: at rest, one more turn finished.
 pub fn end_turn(w: &World, co: &Co) {
     let pane = pane_of(co);
-    w.patch(|s| { let seq = s.i("seq") + 1; s["seq"] = json!(seq); for p in s["panes"].as_array_mut().unwrap() { if p.s("pane_id") == pane { p["agent"]["status"] = json!("done"); p["agent"]["seq"] = json!(seq); p["agent"]["completion"] = json!(seq); } } });
+    super::pane_status(w, &pane, "done", true);
 }
 /// Its agent starts a turn of its own (the human typed in its tab): working, nothing finished.
 pub fn busy(w: &World, co: &Co) {

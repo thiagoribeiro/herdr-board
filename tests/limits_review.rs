@@ -13,7 +13,7 @@ fn prompt(file: &Path, at: i64) { line(file, json!({ "type": "user", "uuid": for
 fn reply(file: &Path, at: i64, tokens: i64) { line(file, json!({ "type": "assistant", "uuid": format!("a{at}"), "timestamp": sw::clock::iso(at), "message": { "id": format!("msg_{at}"), "role": "assistant", "stop_reason": "end_turn", "usage": { "input_tokens": 10, "cache_creation_input_tokens": 20, "cache_read_input_tokens": tokens - 40, "output_tokens": 10 }, "content": [{ "type": "text", "text": "Done." }] } })); }
 fn pane(w: &World, id: &str, status: &str) {
     let p = task(id).at("link").t("pane");
-    w.patch(|s| { let seq = s.i("seq") + 1; s["seq"] = json!(seq); for x in s["panes"].as_array_mut().unwrap() { if x.s("pane_id") == p { x["agent"]["status"] = json!(status); x["agent"]["seq"] = json!(seq); x["agent"]["completion"] = json!(seq); } } });
+    pane_status(&w, &p, status, true);
     on_pane(w, &p);
 }
 fn reported(id: &str, file: &Path) { sw::turn::turn_ended(id, "agent", "tok", 0, &[json!({ "session_id": "s1", "transcript_path": file.display().to_string() }).to_string()]); }

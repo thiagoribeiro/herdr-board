@@ -21,7 +21,7 @@ fn end_turn(w: &World, t: &Obj, text: &str) {
     let later = std::time::SystemTime::now() + std::time::Duration::from_millis(2000);
     std::fs::File::options().write(true).open(&note).unwrap().set_modified(later).unwrap();
     let pane = t.at("link").t("pane");
-    w.patch(|s| { let seq = s.i("seq") + 1; s["seq"] = json!(seq); for p in s["panes"].as_array_mut().unwrap() { if p.s("pane_id") == pane { p["agent"]["status"] = json!("done"); p["agent"]["seq"] = json!(seq); p["agent"]["completion"] = json!(seq); } } });
+    pane_status(&w, &pane, "done", true);
 }
 
 #[test]
