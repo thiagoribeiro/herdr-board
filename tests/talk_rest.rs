@@ -5,12 +5,10 @@
 use crate::common;
 use common::*;
 use serde_json::{json, Value};
-use std::path::{Path, PathBuf};
 use sw::board::keys::key_name;
 use sw::board::view::talk::talk;
 use sw::json::*;
 
-fn jsonl(file: &Path, rows: &[Value]) -> PathBuf { std::fs::create_dir_all(file.parent().unwrap()).unwrap(); std::fs::write(file, rows.iter().map(|r| r.to_string()).collect::<Vec<_>>().join("\n") + "\n").unwrap(); file.to_path_buf() }
 fn ts(n: u32) -> String { format!("2026-10-13T12:00:{n:02}.000Z") }
 /// A Claude Code conversation as the program saves it: a prompt, then each thing said with a tool call and its result.
 fn claude_rows(prompt: &str, said: &[&str]) -> Vec<Value> {

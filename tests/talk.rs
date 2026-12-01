@@ -1,11 +1,10 @@
 //! What a chat shows of a conversation: only its words, whoever said them. The readers for each agent program (Claude
 //! Code, Codex, pi), the words on a screen for a program that cannot be read, and markdown read as text in the box.
 use serde_json::{json, Value};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use sw::agents::screen_text::screen_text;
 use sw::agents::talk::talk_of;
 
-fn jsonl(file: &Path, rows: &[Value]) -> PathBuf { std::fs::create_dir_all(file.parent().unwrap()).unwrap(); std::fs::write(file, rows.iter().map(|r| r.to_string()).collect::<Vec<_>>().join("\n") + "\n").unwrap(); file.to_path_buf() }
 fn ts(n: u32) -> String { format!("2026-10-13T12:00:{n:02}.000Z") }
 fn claude_rows(prompt: &str, said: &[&str]) -> Vec<Value> {
     let mut v = vec![json!({ "type": "user", "timestamp": ts(1), "message": { "role": "user", "content": prompt } })];

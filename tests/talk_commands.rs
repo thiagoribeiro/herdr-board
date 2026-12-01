@@ -4,11 +4,10 @@ use crate::common;
 use common::board::open;
 use common::*;
 use serde_json::{json, Value};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use sw::agents::talk::talk_of;
 use sw::json::*;
 
-fn jsonl(file: &Path, rows: &[Value]) -> PathBuf { std::fs::create_dir_all(file.parent().unwrap()).unwrap(); std::fs::write(file, rows.iter().map(|r| r.to_string()).collect::<Vec<_>>().join("\n") + "\n").unwrap(); file.to_path_buf() }
 fn ts(n: u32) -> String { format!("2026-10-13T12:00:{n:02}.000Z") }
 fn words(kind: &str, file: &Path) -> Vec<String> { talk_of(kind, Some(file), "", Path::new("/"), 50).unwrap_or_default().iter().map(|m| format!("{}: {}", if m.you { "you" } else { "them" }, m.text)).collect() }
 fn user(n: u32, content: &str) -> Value { json!({ "type": "user", "timestamp": ts(n), "version": "2.1.296", "message": { "role": "user", "content": content } }) }

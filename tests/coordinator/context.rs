@@ -62,7 +62,7 @@ fn claude_context_ignores_replayed_old_replies_and_incomplete_usage_parts() {
 #[test]
 fn coordinator_usage_includes_children_without_mistaking_their_context_for_its_own() {
     let w = world(); let co = Co::top(&w.socket);
-    let root = std::path::PathBuf::from(std::env::var("CLAUDE_CONFIG_DIR").unwrap()).join("projects/x/root.jsonl");
+    let root = claude_log("root");
     let reply = |id, input| json!({ "type": "assistant", "message": { "id": id, "usage": { "input_tokens": input, "output_tokens": 10 } } });
     write(&root, &[reply("root", 100)]);
     write(&root.with_extension("").join("subagents/agent-child.jsonl"), &[reply("child", 180000)]);

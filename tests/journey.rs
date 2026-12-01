@@ -65,9 +65,7 @@ fn words_typed_straight_into_the_agents_box_show_in_its_chat_but_not_in_the_brie
         said(6, "m1", json!([{ "type": "tool_use", "id": "t1", "name": "Bash", "input": { "command": "npm test" } }]), "tool_use"),
         json!({ "type": "user", "timestamp": at(7), "message": { "role": "user", "content": [{ "type": "tool_result", "tool_use_id": "t1", "content": "ok" }] } }),
         said(8, "m2", json!([{ "type": "text", "text": "Switched to v3." }]), "end_turn")];
-    let file = claude_log(t.s("session"));
-    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
-    std::fs::write(&file, rows.iter().map(|r| r.to_string() + "\n").collect::<String>()).unwrap();
+    let file = jsonl(&claude_log(t.s("session")), &rows);
     // What the board reads of the turn: its end, its last words, its tokens and when your words started it.
     let turn = sw::agents::read_turn::read_turn("claude", &file, sw::agents::read_turn::TAIL).unwrap();
     assert_eq!((turn.finished, turn.said.as_str(), turn.began), (true, "Switched to v3.", sw::clock::now() + 5000));
@@ -80,7 +78,7 @@ fn words_typed_straight_into_the_agents_box_show_in_its_chat_but_not_in_the_brie
     // The turn ends and the board handles it (its journal says so). The gap Phase 2 closes: the brief a next agent
     // gets (fallback, a restart that cannot resume) and the journal still know nothing of your words.
     let pane = t.at("link").t("pane");
-    w.patch(|s| { let seq = s.i("seq") + 1; s["seq"] = json!(seq); for p in s["panes"].as_array_mut().unwrap() { if p.s("pane_id") == pane { p["agent"]["status"] = json!("done"); p["agent"]["seq"] = json!(seq); p["agent"]["completion"] = json!(seq); } } });
+    pane_status(&w, &pane, "done", true);
     settle(&id);
     assert!(journal_kinds(&id).iter().any(|k| k == "agent.turn_ended"), "{:?}", journal_kinds(&id));
     assert!(!sw::delegate::brief::brief(&task(&id), "").contains(typed));

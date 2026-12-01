@@ -20,9 +20,7 @@ fn project_coordinators_and_workers_reserve_from_the_same_balance() {
     assert!(!machine.b("mark"));
     assert!(machine.s("error").contains("budget"));
     let session = state::get(&co).t("session");
-    let file = std::path::PathBuf::from(std::env::var("CLAUDE_CONFIG_DIR").unwrap()).join(format!("projects/x/{session}.jsonl"));
-    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
-    std::fs::write(&file, format!("{}\n", json!({ "type": "assistant", "message": { "id": "coord-reply", "usage": { "input_tokens": 1100, "output_tokens": 10 } } }))).unwrap();
+    jsonl(&claude_log(&session), &[json!({ "type": "assistant", "message": { "id": "coord-reply", "usage": { "input_tokens": 1100, "output_tokens": 10 } } })]);
     sw::clock::advance(3000);
     budget::runtime::tick(&sw::flow::live::board_for(&w.socket), &w.socket);
     assert!(state::get(&co).b("budgetStop"));

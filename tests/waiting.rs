@@ -14,7 +14,7 @@ fn says(file: &Path, at: i64, text: &str) { line(file, json!({ "type": "assistan
 /// herdr's reading of the pane, one of the two signals of a turn's end.
 fn pane(w: &World, id: &str, status: &str, complete: bool) {
     let p = task(id).at("link").t("pane");
-    w.patch(|s| { let seq = s.i("seq") + 1; s["seq"] = json!(seq); for x in s["panes"].as_array_mut().unwrap() { if x.s("pane_id") == p { x["agent"]["status"] = json!(status); x["agent"]["seq"] = json!(seq); if complete { x["agent"]["completion"] = json!(seq); } } } });
+    pane_status(&w, &p, status, complete);
     on_pane(w, &p);
 }
 /// The agent's own turn-end report, the other.

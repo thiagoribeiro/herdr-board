@@ -140,11 +140,15 @@ pub fn pi_folder(cwd: &Path) -> String { let p = cwd.display().to_string(); form
 /// The pane's agent, as the fake herdr has it now.
 pub fn agent_of(w: &World, pane: &str) -> Value { w.state().arr("panes").iter().find(|p| p.s("pane_id") == pane).map(|p| p.at("agent").clone()).unwrap_or(Value::Null) }
 pub fn prompts(w: &World, pane: &str) -> Vec<String> { agent_of(w, pane).arr("prompts").iter().map(prompt_text).collect() }
-/// The agent in this pane moves to `status`, as herdr would see it; then the hook looks.
-pub fn set_status(w: &World, pane: &str, status: &str) {
-    w.patch(|s| { let seq = s.i("seq") + 1; s["seq"] = json!(seq); for p in s["panes"].as_array_mut().unwrap() { if p.s("pane_id") == pane { p["agent"]["status"] = json!(status); p["agent"]["seq"] = json!(seq); } } });
-    sw::hook::on_pane(&w.socket, pane);
+/// The agent in this pane moves to `status`, as herdr would see it, and with `finished` one more turn ended; the hook
+/// does not look yet.
+pub fn pane_status(w: &World, pane: &str, status: &str, finished: bool) {
+    w.patch(|s| { let seq = s.i("seq") + 1; s["seq"] = json!(seq); for p in s["panes"].as_array_mut().unwrap() { if p.s("pane_id") == pane { p["agent"]["status"] = json!(status); p["agent"]["seq"] = json!(seq); if finished { p["agent"]["completion"] = json!(seq); } } } });
 }
+/// The agent in this pane moves to `status`, as herdr would see it; then the hook looks.
+pub fn set_status(w: &World, pane: &str, status: &str) { pane_status(w, pane, status, false); on_pane(w, pane); }
+/// Writes these rows as a JSON lines file (a saved conversation), its folder made first.
+pub fn jsonl(file: &Path, rows: &[Value]) -> PathBuf { std::fs::create_dir_all(file.parent().unwrap()).unwrap(); std::fs::write(file, rows.iter().map(|r| r.to_string()).collect::<Vec<_>>().join("\n") + "\n").unwrap(); file.to_path_buf() }
 pub fn on_pane(w: &World, pane: &str) { sw::hook::on_pane(&w.socket, pane); }
 /// A task made, delegated and taken through its agent's one commit, its check and its review: waiting for approval.
 pub fn to_approval(w: &World, title: &str) -> String {
