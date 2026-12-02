@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.7.0 (2026-12-02)
+
+- Evolution phase 1A: board always there, contextual hints (#35).
+- Evolution phase 1: execution board with task cards (#36).
+- Real cards, the board in its own space at the top, reviews from the last reviewed commit (#37).
+- Watcher: count its tokens, no model call only to guess a percent (#38).
+- Fork a Claude planner's conversation for the worker; coordinator context hint at 100k (#39).
+- Review fixes: the board's own space by its id, no fork past 150k of context (#40).
+
 ## 1.6.0 (2026-12-01)
 
 - Give Herdr Board its own project identity (#30).
