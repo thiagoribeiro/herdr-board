@@ -106,3 +106,31 @@ fn plan_agent_a_planner_in_a_tab_of_its_own_and_after_the_yes_the_worker_builds_
     b.load();
     assert!(b.text().contains("Planner used"), "{}", b.text());
 }
+
+#[test]
+fn a_claude_planner_s_conversation_is_forked_for_a_claude_worker_which_starts_knowing_the_plan_in_a_conversation_of_its_own() {
+    let w = plan_world(json!({ "plan.approve": "you", "plan.agent": "claude/claude-opus-5-5", "worker.agent": "claude/claude-sonnet-5-5", "review.when": "never" }));
+    w.script(json!({ "worker": [{ "plan": PLAN, "note": "Planned." }, { "status": "working" }] }));
+    let id = w.add("Work");
+    delegate(&id);
+    let t = settle(&id);
+    assert_eq!(t.s("stage"), "plan", "{}", t.at("failure"));
+    let planned = t.t("session");
+    assert!(!planned.is_empty(), "{t:?}");
+    // Its conversation, where `claude --resume` finds it from the worktree.
+    let cwd = std::fs::canonicalize(sw::store::repos::cwd_of(&t)).unwrap();
+    let dir = sw::agents::homes::claude_home().join("projects").join(cwd.display().to_string().chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '-' }).collect::<String>());
+    std::fs::create_dir_all(&dir).unwrap(); std::fs::write(dir.join(format!("{planned}.jsonl")), "{}\n").unwrap();
+    assert!(sw::agents::adapter::claude_here(&planned, &cwd).is_some());
+    approve(&id);
+    let t = started(&id);
+    assert_eq!(t.s("stage"), "working", "{}", t.at("failure"));
+    let args = args_of(&w, &t);
+    let at = |f: &str| args.iter().position(|a| a == f).map(|i| args[i + 1].clone());
+    assert_eq!(at("--resume"), Some(planned.clone()), "{args:?}");
+    assert!(args.iter().any(|a| a == "--fork-session") && at("--model").as_deref() == Some("claude-sonnet-5-5"), "{args:?}");
+    let own = at("--session-id").unwrap();
+    assert!(own != planned && t.s("session") == own, "the worker's own conversation: {own} {}", t.s("session"));
+    let first = prompts(&w, t.at("link").s("pane"))[0].clone();
+    assert!(first.starts_with("Your plan is approved. Build it now"), "the go words, not the whole brief again: {first}");
+}

@@ -95,6 +95,10 @@ pub fn standing(kind: &str, text: &str, dir: &Path) -> Res<Vec<String>> {
 pub fn has_standing(kind: &str) -> bool { kind == "codex" || super::kinds::kind(kind).map(|a| !a.standing.is_empty()).unwrap_or(false) }
 fn real(p: &Path) -> PathBuf { fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf()) }
 fn dashed(p: &Path) -> String { p.display().to_string().chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '-' }).collect() }
+/// Claude Code's conversation as `claude --resume` finds it from `cwd`: in that folder's own project, nowhere else.
+pub fn claude_here(session: &str, cwd: &Path) -> Option<PathBuf> {
+    Some(claude_home().join("projects").join(dashed(&real(cwd))).join(format!("{session}.jsonl"))).filter(|p| !session.is_empty() && p.exists())
+}
 /// Where a conversation is saved.
 pub fn transcript(kind: &str, session: &str, cwd: &Path) -> Option<PathBuf> {
     match kind {
