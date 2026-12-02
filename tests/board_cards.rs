@@ -30,11 +30,11 @@ fn board(w: &World, more: Vec<Obj>) -> State {
 }
 fn with(base: &str, more: Value) -> Obj { let mut o = obj(json!({ "agent": "claude", "app": "claude", "at": NOW - MIN, "title": base })); for (k, v) in more.as_object().unwrap() { o.insert(k.clone(), v.clone()); } o }
 fn screen(s: &mut State, w: usize, h: usize) -> Vec<String> { sw::board::view::screen(s, &Theme::default_dark(true), w, h).lines.iter().map(|l| l.text().trim_end().to_string()).collect() }
-/// The lines of the card whose first line holds `tag`, up to the next card or heading.
+/// The lines in the box of the card whose first line holds `tag`, without the box.
 fn card(lines: &[String], tag: &str) -> Vec<String> {
     let at = lines.iter().position(|l| l.contains(&format!(" {tag} "))).unwrap_or_else(|| panic!("no card {tag}:\n{}", lines.join("\n")));
-    let next = lines[at + 1..].iter().position(|l| regex::Regex::new(r"^[ ▌]+([◐◇◆?@!✗○●◌⟳…]|▾|↓)").unwrap().is_match(l) && !l.trim_start_matches(['▌', ' ']).starts_with(|c: char| c.is_ascii_digit())).map(|n| at + 1 + n).unwrap_or(lines.len());
-    lines[at..next].iter().map(|l| l.trim_start_matches('▌').to_string()).collect()
+    let end = lines[at..].iter().position(|l| l.contains('╰')).map(|n| at + n).unwrap_or(lines.len());
+    lines[at..end].iter().map(|l| { let x = l.trim_start_matches(['▌', ' ']); let x = x.strip_prefix("│ ").unwrap_or(x); x.trim_end().trim_end_matches('│').trim_end().to_string() }).collect()
 }
 fn when(at: i64) -> String { sw::after::far::clock(at) }
 
@@ -60,10 +60,10 @@ fn a_card_says_its_project_stage_who_is_on_it_what_it_does_what_is_next_and_when
     // Long names: the facts take more lines, and none is cut or left out, the update time least of all.
     let long = with("Teach the parser", json!({ "id": "a-project-with-a-long-name/30", "state": "working", "stage": "working", "msg": "Writing the tests", "steps": [{ "at": step, "msg": "Parser passes" }], "onIt": { "role": "agent", "program": "claude", "model": "claude-opus-with-a-long-model-name" } }));
     let mut s = board(&w, vec![long]); s.sel = "a-project-with-a-long-name/30".into(); relist(&mut s);
-    for cols in [60, 40] {
+    for cols in [60, 46] {
         let l = screen(&mut s, cols, 40);
         let at = l.iter().position(|x| x.contains("Teach the parser")).unwrap();
-        let facts: String = l[at + 1..].iter().take_while(|x| !x.contains("Writing the tests")).map(|x| x.trim_start_matches('▌').trim()).collect::<Vec<_>>().join(" ");
+        let facts: String = l[at + 1..].iter().take_while(|x| !x.contains("Writing the tests")).map(|x| x.trim_start_matches(['▌', ' ']).trim_matches('│').trim()).collect::<Vec<_>>().join(" ");
         for part in ["a-project-with-a-long-name", "working", "agent claude", "claude-opus-with-a-long-model-name", &format!("updated {}", when(step)), "(a step it reported)"] { assert!(facts.contains(part), "{part} at {cols}: {facts}"); }
     }
     sw::clock::set(None);
@@ -126,7 +126,7 @@ fn every_card_has_its_next_action_and_tasks_of_every_project_stand_in_one_column
     let l = screen(&mut s, 200, 200);
     let tags: Vec<String> = s.items.iter().filter(|r| !r.b("archivedAt")).map(|r| sw::board::tags::row_tag(r, &s.data.keys)).collect();
     for tag in &tags { let c = card(&l, tag); assert!(c.iter().any(|x| x.trim_start().starts_with("next ")), "{tag} has no next action: {c:?}"); }
-    let projects: std::collections::BTreeSet<String> = l.iter().filter_map(|x| x.trim_start().split(" · ").next().filter(|p| ["proj", "other"].contains(p)).map(String::from)).collect();
+    let projects: std::collections::BTreeSet<String> = l.iter().filter_map(|x| x.trim_start().trim_start_matches('│').trim_start().split(" · ").next().filter(|p| ["proj", "other"].contains(p)).map(String::from)).collect();
     assert_eq!(projects.len(), 2, "both projects, one list: {}", l.join("\n"));
     sw::clock::set(None);
 }
@@ -143,7 +143,7 @@ fn cards_are_bounded_every_line_is_the_tasks_and_a_small_list_is_the_compact_one
         // Every line of a card is its task's: a click anywhere on it is a click on the task.
         let mut runs: Vec<(String, usize)> = vec![];
         for id in &s.list_ids { match runs.last_mut() { Some((last, n)) if last == id => *n += 1, _ => runs.push((id.clone(), 1)) } }
-        let most = if cw < 80 { 6 } else { 5 };
+        let most = if cw < 80 { 6 } else { 5 } + 2; // and its box's top and bottom
         for (id, n) in runs.iter().filter(|(id, _)| id.starts_with("proj/")) { assert!(*n <= if *id == s.sel { most + 2 } else { most }, "{id}: {n} lines at {cw}:\n{}", l.join("\n")); }
         let (id, n) = runs.iter().find(|(id, _)| id.starts_with("proj/") && *id != s.sel).cloned().unwrap();
         let y = top + s.list_ids.iter().position(|x| *x == id).unwrap() + n - 1;
@@ -169,8 +169,8 @@ fn drawing_the_cards_asks_no_agent_and_no_helper_anything() {
     let w = world();
     w.script(json!({ "worker": [{ "status": "working", "screen": "● Editing\n" }] }));
     let id = w.add("Live one"); delegate(&id); settle(&id);
-    let mut b = common::board::open(&w.root, 40);
-    b.press(&["alt+v"]); assert!(b.s.cards);
+    let mut b = common::board::open_first(&w.root, 40);
+    assert!(b.s.cards, "a first board shows the cards");
     let (calls_before, events_before) = (calls(&w), sw::journal::read().0.len());
     for cols in [200, 120, 80, 60, 40] { b.screen(cols); }
     assert_eq!(calls(&w), calls_before, "drawing asks herdr and the agents nothing");

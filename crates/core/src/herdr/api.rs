@@ -185,8 +185,11 @@ impl Herdr {
     // ---- the rest
     /// The board in a tab of its own, an ordinary pane that stays when you go elsewhere. Answers that pane's id (herdr
     /// answers the pane itself).
-    pub fn open_board(&self) -> HRes<Option<String>> {
-        let p = self.call(args(&["plugin", "pane", "open", "--plugin", "herdr-board", "--entrypoint", "board", "--placement", "tab"]))?.at("plugin_pane").at("pane").clone();
+    /// `space`: the space it opens in, "" for the one herdr has in front.
+    pub fn open_board(&self, space: &str) -> HRes<Option<String>> {
+        let mut a = args(&["plugin", "pane", "open", "--plugin", "herdr-board", "--entrypoint", "board", "--placement", "tab"]);
+        if !space.is_empty() { a.extend(args(&["--workspace", space])); }
+        let p = self.call(a)?.at("plugin_pane").at("pane").clone();
         Ok(p.as_str().or(p.so("pane_id")).filter(|s| !s.is_empty()).map(String::from))
     }
     /// The board in herdr's popup. herdr refuses with `ui_busy` while a popup, anybody's, is open.

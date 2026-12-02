@@ -18,6 +18,14 @@ all, and it asks no agent anything: only herdr.
   to come up. herdr opens no tab before it has a space: a server started with no client (`herdr server`) has none, and
   there the board opens with the key once you are in.
 
+## Its own space, at the top of the sidebar
+
+**The board has a space of its own in Herdr, named `board`, first in Herdr's sidebar**, apart from the projects and
+the tasks' spaces. Opening a board (at herdr's start, with the board key, or the keeper) uses that space when there is
+one, else makes it (and closes the bare shell herdr opens in a new space), and moves it to the top. The sidebar's own
+ordering of the tasks' spaces leaves it there. Where herdr will not make a space, the board opens in a tab of the space
+in front, as before. The code is `open_tab` in `crates/board/src/board/run/place.rs`.
+
 ## Who gets the keyboard
 
 **Only a board it opened itself, at herdr's start, and only when you are not at work elsewhere.** With

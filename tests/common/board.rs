@@ -14,9 +14,16 @@ pub struct Chat { pub framed: bool, pub who: String, pub boxed: Vec<String>, pub
 pub struct Draft { pub rows: Vec<String>, pub above: usize, pub below: usize, pub cursor: (usize, usize), pub lines: Vec<String>, pub framed: bool }
 pub struct Board { pub s: State, pub rows: usize, pub cols: usize, pub closed: bool, pub theme: Theme }
 pub fn open(cwd: &std::path::Path, rows: usize) -> Board { open_with(cwd, rows, false) }
-/// `popup`: the board in herdr's popup, which closes on the last esc and when an agent is opened.
+/// `popup`: the board in herdr's popup, which closes on the last esc and when an agent is opened. A board with no view
+/// saved opens on the compact list here (a real one opens on the cards: `open_first`), as most tests read the list.
 pub fn open_with(cwd: &std::path::Path, rows: usize, popup: bool) -> Board {
-    let p = sw::board::run::prefs::read(popup);
+    let mut p = sw::board::run::prefs::read(popup);
+    if !p.get("cards").map(|c| c.is_boolean()).unwrap_or(false) { p.insert("cards".into(), Value::Bool(false)); }
+    opened(cwd, rows, popup, p)
+}
+/// The board as a first one opens, with nothing saved of its view: the cards.
+pub fn open_first(cwd: &std::path::Path, rows: usize) -> Board { opened(cwd, rows, false, sw::board::run::prefs::read(false)) }
+fn opened(cwd: &std::path::Path, rows: usize, popup: bool, p: sw::json::Obj) -> Board {
     let ctx = Ctx { cwd: cwd.display().to_string(), can_reload: true, leave_ms: 0, settle_ms: 0, popup, in_herdr: sw::herdr::cli::in_herdr(), ..Default::default() };
     let mut s = State::new(ctx, Default::default());
     sw::board::run::prefs::apply(&mut s, &p);

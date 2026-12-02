@@ -42,7 +42,27 @@ fn a_board_that_is_there_already_is_kept_where_it_is_and_never_closed_nor_opened
     assert_eq!(ensure(&w.socket, true), "w1:p1");
     assert!(boards(&w).is_empty(), "no second board beside the one that runs");
     assert_eq!(focus(&w).len(), seen);
-    assert!(!calls(&w).iter().any(|c| c.contains("popup") || c.contains("close")), "nothing closed: {:?}", calls(&w));
+    // The one close: the shell herdr opened in the board's own new space, once the board was in it.
+    assert!(!calls(&w).iter().any(|c| c.contains("popup") || (c.contains("close") && c != "pane close w1:p1")), "nothing closed: {:?}", calls(&w));
+}
+
+#[test]
+fn the_board_opens_in_a_space_of_its_own_at_the_top_of_herdrs_sidebar_and_reuses_it() {
+    let w = world();
+    herdr(&w);
+    w.patch(|s| { s["workspaces"] = json!([{ "workspace_id": "w7", "label": "proj", "cwd": "/tmp" }]); s["nextW"] = json!(8); s["panes"].as_array_mut().unwrap().push(json!({ "pane_id": "w7:p1", "workspace_id": "w7", "tab_id": "w7:t1", "terminal_id": "term_70", "cwd": "/tmp", "agent": null })); });
+    let first = ensure(&w.socket, true);
+    let spaces: Vec<String> = w.state().arr("workspaces").iter().map(|x| x.t("label")).collect();
+    assert_eq!(spaces, vec!["board", "proj"], "the board's space first: {:?}", calls(&w));
+    assert!(first.starts_with("w8:"), "the board is in its own space: {first}");
+    assert!(calls(&w).iter().any(|c| c == "pane close w8:p1"), "the bare shell of the new space goes");
+    // Opened again (closed by hand, then the key): the same space, no second one.
+    w.patch(|s| s["panes"].as_array_mut().unwrap().retain(|p| p.s("label") != PANE_LABEL));
+    w.patch(|s| { let mut ws = s["workspaces"].as_array().unwrap().clone(); ws.reverse(); s["workspaces"] = json!(ws); });
+    let again = ensure(&w.socket, true);
+    assert!(again.starts_with("w8:"), "{again}");
+    assert_eq!(w.state().arr("workspaces").iter().filter(|x| x.s("label") == "board").count(), 1);
+    assert_eq!(w.state().arr("workspaces")[0].t("label"), "board");
 }
 
 #[test]

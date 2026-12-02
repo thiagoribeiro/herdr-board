@@ -46,7 +46,7 @@ fn out_of_allowance_the_next_agent_takes_over_in_the_same_worktree_and_is_told_w
     b.s.side = false; b.press(&["alt+t", "alt+v"]);
     let cards = b.text();
     assert_eq!(cards.matches(&format!(" {} Runs out", short(&id))).count(), 1, "{cards}");
-    assert!(regex::Regex::new(r"\n[ ▌]+proj · working · agent codex · model unknown · updated ").unwrap().is_match(&cards), "{cards}");
+    assert!(regex::Regex::new(r"\n[ ▌│]+proj · working · agent codex · model unknown · updated ").unwrap().is_match(&cards), "{cards}");
 }
 
 #[test]

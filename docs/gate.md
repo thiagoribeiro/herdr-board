@@ -46,6 +46,8 @@ The severity says what the fault does:
 - **From the second round on**, the reviewer gets the earlier findings and only checks that each is fixed and that the
   fixes broke nothing. It may add a new finding only if it is critical, with proof. Anything smaller it notices late is
   left out (a pre-existing fault is still noted). A reply from you starts a full review again.
+  It is also told the commit the round before reviewed and starts from `git diff <that commit> <now>`, the fixes, reading
+  the rest of the branch again only where the fixes reach: a later round does not pay for reading the whole change twice.
 - **`review.rounds 0`** sends nothing back by itself: findings wait for you (`Ctrl+R` sends them). The review is still
   judged at `review.mustFix`, and a failed one never merges by itself.
 - **`review.timeout`** (`20m`, or `none`) is how long one review may take: past it the review fails (`review timed out
