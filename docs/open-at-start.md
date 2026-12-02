@@ -22,7 +22,8 @@ all, and it asks no agent anything: only herdr.
 
 **The board has a space of its own in Herdr, named `board`, first in Herdr's sidebar**, apart from the projects and
 the tasks' spaces. Opening a board (at herdr's start, with the board key, or the keeper) uses that space when there is
-one, else makes it (and closes the bare shell herdr opens in a new space), and moves it to the top. The sidebar's own
+one (the one it made, by the id it wrote down; else one named `board` that is no repo's: a repo called `board` has
+a space of that name too), else makes it (and closes the bare shell herdr opens in a new space), and moves it to the top. The sidebar's own
 ordering of the tasks' spaces leaves it there. Where herdr will not make a space, the board opens in a tab of the space
 in front, as before. The code is `open_tab` in `crates/board/src/board/run/place.rs`.
 

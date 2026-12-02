@@ -105,7 +105,8 @@ checked and what it is unsure of; and to stop.
   `claude --resume <planner's conversation> --fork-session` on its own model, in a conversation of its own: it knows
   what the planner read and decided and does not explore the repo again, and its first message is only that the plan
   is approved. The planner's conversation stays as it was. Another program on either side, or a planner's conversation
-  not saved for the worktree's folder: the worker starts fresh with the whole brief, as before.
+  not saved for the worktree's folder, or one past 150k tokens of context (the worker's model may have a smaller window):
+  the worker starts fresh with the whole brief, as before.
 
 ### The plan file
 

@@ -107,9 +107,8 @@ fn plan_agent_a_planner_in_a_tab_of_its_own_and_after_the_yes_the_worker_builds_
     assert!(b.text().contains("Planner used"), "{}", b.text());
 }
 
-#[test]
-fn a_claude_planner_s_conversation_is_forked_for_a_claude_worker_which_starts_knowing_the_plan_in_a_conversation_of_its_own() {
-    let w = plan_world(json!({ "plan.approve": "you", "plan.agent": "claude/claude-opus-5-5", "worker.agent": "claude/claude-sonnet-5-5", "review.when": "never" }));
+/// A Claude planner's task waiting for its yes, its conversation saved for the worktree with `line` in it.
+fn planned_by_claude(w: &World, line: &str) -> (String, String) {
     w.script(json!({ "worker": [{ "plan": PLAN, "note": "Planned." }, { "status": "working" }] }));
     let id = w.add("Work");
     delegate(&id);
@@ -120,8 +119,16 @@ fn a_claude_planner_s_conversation_is_forked_for_a_claude_worker_which_starts_kn
     // Its conversation, where `claude --resume` finds it from the worktree.
     let cwd = std::fs::canonicalize(sw::store::repos::cwd_of(&t)).unwrap();
     let dir = sw::agents::homes::claude_home().join("projects").join(cwd.display().to_string().chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '-' }).collect::<String>());
-    std::fs::create_dir_all(&dir).unwrap(); std::fs::write(dir.join(format!("{planned}.jsonl")), "{}\n").unwrap();
+    std::fs::create_dir_all(&dir).unwrap(); std::fs::write(dir.join(format!("{planned}.jsonl")), format!("{line}\n")).unwrap();
     assert!(sw::agents::adapter::claude_here(&planned, &cwd).is_some());
+    (id, planned)
+}
+fn claude_plan_world() -> World { plan_world(json!({ "plan.approve": "you", "plan.agent": "claude/claude-opus-5-5", "worker.agent": "claude/claude-sonnet-5-5", "review.when": "never" })) }
+
+#[test]
+fn a_claude_planner_s_conversation_is_forked_for_a_claude_worker_which_starts_knowing_the_plan_in_a_conversation_of_its_own() {
+    let w = claude_plan_world();
+    let (id, planned) = planned_by_claude(&w, "{}");
     approve(&id);
     let t = started(&id);
     assert_eq!(t.s("stage"), "working", "{}", t.at("failure"));
@@ -133,4 +140,16 @@ fn a_claude_planner_s_conversation_is_forked_for_a_claude_worker_which_starts_kn
     assert!(own != planned && t.s("session") == own, "the worker's own conversation: {own} {}", t.s("session"));
     let first = prompts(&w, t.at("link").s("pane"))[0].clone();
     assert!(first.starts_with("Your plan is approved. Build it now"), "the go words, not the whole brief again: {first}");
+}
+
+#[test]
+fn a_planner_s_conversation_too_large_for_the_worker_s_window_is_not_forked_the_worker_starts_fresh() {
+    let w = claude_plan_world();
+    let big = json!({ "type": "assistant", "message": { "id": "m1", "model": "claude-opus-5-5", "usage": { "input_tokens": 10, "cache_creation_input_tokens": 0, "cache_read_input_tokens": 400000, "output_tokens": 5 } } });
+    let (id, planned) = planned_by_claude(&w, &big.to_string());
+    approve(&id);
+    let t = started(&id);
+    let args = args_of(&w, &t);
+    assert!(!args.iter().any(|a| a == "--fork-session" || a == "--resume" || *a == planned), "{args:?}");
+    assert!(prompts(&w, t.at("link").s("pane"))[0].starts_with("Work board task proj/1, role: agent."));
 }
