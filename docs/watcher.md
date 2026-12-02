@@ -49,8 +49,12 @@ and no model call is made for the line**:
   went in, another program, or no conversation file. The screen Watcher looks at those as before.
 - It never decides the state: that is herdr's status and the turn-end hook, as before. A question or a block cannot be
   hidden by this.
-- **The percent is still the Watcher's**: an agent whose line is known is looked at for its percent only every fifth
-  time of `watcher.every` (five minutes at the default), and that look changes nothing but the percent.
+- **No call only to guess a percent.** An agent whose line is known costs no model call at all: its card shows the
+  line, and a percent only when the agent reports one itself. With `watcher.progress` on (off by default) it is looked
+  at for a guessed percent every fifth time of `watcher.every` (five minutes at the default), and that look changes
+  nothing but the percent.
+- **Its tokens are counted.** Claude answers the Watcher in its JSON envelope; each call's tokens are journaled
+  (`usage.observed`, role `watcher`), and `herdr-board metrics` lists them under `By role` with the others.
 - **The panel says where the line came from**: `Seen  in its conversation, 12s ago` (observed) or `Seen  Watcher's guess,
   40s ago` (inferred), and a percent beside an observed line is marked `guess`. A tool that runs a long time stays the
   line, and its age shows how long ago it was written. `herdr-board status --json` has the same as `seen`.

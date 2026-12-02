@@ -30,7 +30,7 @@ fn side(x: &Watched, id: &str) -> String { let mut b = open(&x.w.root, 44); b.s.
 
 #[test]
 fn a_tool_in_its_conversation_is_the_line_and_the_watcher_gives_only_the_percent() {
-    let x = watched(1, json!({}));
+    let x = watched(1, json!({ "watcher.progress": true }));
     say(&x, "proj/1", &[tool("Bash", json!({ "command": "cargo test" }))]);
     x.tick(0);
     assert_eq!(row("proj/1").s("note"), "Running `cargo test`", "the line is known before any call");
@@ -94,8 +94,24 @@ fn what_is_not_clear_goes_to_the_screen_as_before_and_a_question_is_never_hidden
 }
 
 #[test]
-fn a_line_that_stops_being_clear_is_looked_at_on_the_screen_even_when_the_screen_did_not_change() {
+fn by_default_no_call_is_made_only_to_guess_a_percent_and_a_calls_tokens_are_journaled() {
     let x = watched(1, json!({}));
+    say(&x, "proj/1", &[tool("Bash", json!({ "command": "cargo test" }))]);
+    for s in [0, 61, 122, 305, 610] { x.tick(s); }
+    assert_eq!((x.n(), row("proj/1").s("note")), (0, "Running `cargo test`"), "the line is the conversation's, and no call guesses a percent");
+    // A line that is not clear goes to the screen; the call's envelope gives its tokens, journaled for the watcher.
+    say(&x, "proj/1", &[result(), ended()]);
+    x.tick(700); assert_eq!(x.n(), 1);
+    assert!(x.calls.borrow()[0].cmd.args.windows(2).any(|a| a == ["--output-format", "json"]), "claude answers in its envelope");
+    x.answer(0, r#"{"type":"result","result":"[{\"n\": 1, \"msg\": \"finishing up\", \"progress\": 90}]","usage":{"input_tokens":900,"cache_creation_input_tokens":0,"cache_read_input_tokens":4000,"output_tokens":40}}"#, 0, "");
+    assert_eq!(row("proj/1").s("note"), "finishing up");
+    let m = sw::journal::metrics::report(0, "", "");
+    assert_eq!((m.at("roles").at("watcher").i("input"), m.at("roles").at("watcher").i("cacheRead"), m.at("roles").at("watcher").i("total")), (900, 4000, 4940), "{m}");
+}
+
+#[test]
+fn a_line_that_stops_being_clear_is_looked_at_on_the_screen_even_when_the_screen_did_not_change() {
+    let x = watched(1, json!({ "watcher.progress": true }));
     say(&x, "proj/1", &[tool("Bash", json!({ "command": "cargo test" }))]);
     x.tick(0); x.all(0, 1); // the percent look: the screen's words are kept
     say(&x, "proj/1", &[result(), ended()]);
