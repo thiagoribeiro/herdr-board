@@ -127,6 +127,8 @@ pub fn watch_tick_with(tasks: &[Obj], now_ms: i64, load: Option<f64>, run: Run) 
     let every = base * slow;
     let mut batch: Vec<(usize, String, String, String, bool)> = vec![]; // task index, role, lines, words, line already known
     let mut sessions: HashMap<String, Vec<Value>> = HashMap::new();
+    // An agent whose line its conversation gives is looked at only for a guessed percent: off unless `watcher.progress`.
+    if setting("watcher.progress", None) != json!(true) { rated.clear(); }
     let due = pace::riders(&busy, now_ms, every).into_iter().map(|i| (i, false)).chain(pace::riders(&rated, now_ms, every * pace::PROGRESS_TIMES).into_iter().map(|i| (i, true)));
     for (i, known) in due {
         if batch.len() >= pace::BATCH { break; }
@@ -159,14 +161,17 @@ pub fn watch_tick_with(tasks: &[Obj], now_ms: i64, load: Option<f64>, run: Run) 
         for b in &batch { if let Some(w) = p.looks.get_mut(tasks[b.0].s("id")) { w.at = now_ms; } }
         one::give_turn(); return;
     } };
-    if claim.is_some() { cmd.args.extend(["--output-format".into(), "json".into()]); }
+    // Claude answers in its JSON envelope, which carries the call's tokens: the Watcher's cost is measured, not guessed.
+    if claim.is_some() || kind == "claude" { cmd.args.extend(["--output-format".into(), "json".into()]); }
     for b in &batch { if let Some(w) = p.looks.get_mut(tasks[b.0].s("id")) { w.at = now_ms; w.words = Some(b.3.clone()); } }
     p.call_at = now_ms; p.running = true;
     let jobs: Vec<(String, String, String, String, bool)> = batch.iter().map(|b| (tasks[b.0].t("id"), b.1.clone(), tasks[b.0].t("stage"), turn_of(&tasks[b.0]), b.4)).collect();
     drop(p);
     // "Only the watcher should have autocompact 100k."
     run(cmd, &[("CLAUDE_CODE_AUTO_COMPACT_WINDOW", "100000")], Box::new(move |code, out, err| {
+        let measured = crate::budget::helpers::envelope(&out);
         let out = crate::budget::helpers::finish(claim, &out);
+        let out = measured.as_ref().map(|m| m.0.clone()).unwrap_or(out);
         let mut p = PACE.lock().unwrap();
         p.running = false; one::give_turn();
         let found = prompt::read_answer(&out, jobs.len());
@@ -175,8 +180,10 @@ pub fn watch_tick_with(tasks: &[Obj], now_ms: i64, load: Option<f64>, run: Run) 
         if found.is_empty() && !p.plain && code != 0 && old.is_match(&err) { p.plain = true; for j in &jobs { if let Some(w) = p.looks.get_mut(&j.0) { w.at = 0; w.words = None; } } return; }
         p.fails = if found.is_empty() { p.fails + 1 } else { 0 };
         let at = now();
-        // The call is journaled; its tokens are not known (a text answer carries none), so none are written.
-        crate::journal::write(&[crate::journal::event("watcher.called", None, json!({ "role": "watcher", "model": setting("watcher.agent", None), "looks": jobs.len(), "outcome": if found.is_empty() { "fail" } else { "ok" } }))]);
+        // The call is journaled, with its tokens when its envelope gave them (metrics: the watcher's role).
+        let mut ev = vec![crate::journal::event("watcher.called", None, json!({ "role": "watcher", "model": setting("watcher.agent", None), "looks": jobs.len(), "outcome": if found.is_empty() { "fail" } else { "ok" } }))];
+        if let Some((_, u)) = &measured { ev.push(crate::journal::event("usage.observed", None, json!({ "role": "watcher", "usage": u, "model": setting("watcher.agent", None) }))); }
+        crate::journal::write(&ev);
         for (i, (id, role, stage, turn, known)) in jobs.iter().enumerate() {
             let Some(got) = found.get(&(i + 1)) else { if let Some(w) = p.looks.get_mut(id) { w.words = None; } continue }; // no answer: its next look is not skipped as unchanged
             let mut watch = got.as_object().cloned().unwrap_or_default();

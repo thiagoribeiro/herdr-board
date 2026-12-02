@@ -22,3 +22,11 @@ pub fn finish(claim: Option<Claim>, out: &str) -> String {
     let _ = super::observe(&claim.owner, &claim.repo, used, true);
     measured.map(|e| e.s("result").to_string()).unwrap_or_else(|| out.into())
 }
+/// A one-shot's JSON envelope (`--output-format json`): its result text and its usage in the journal's shape. None for a
+/// plain answer, or an envelope that carries no usage.
+pub fn envelope(out: &str) -> Option<(String, Value)> {
+    let e = serde_json::from_str::<Value>(out.trim()).ok()?;
+    let u = e.at("usage");
+    if !e.at("result").is_string() || !u.at("input_tokens").is_number() { return None; }
+    Some((e.t("result"), json!({ "input": u.f("input_tokens"), "cacheWrite": u.f("cache_creation_input_tokens"), "cacheRead": u.f("cache_read_input_tokens"), "output": u.f("output_tokens"), "requests": 1.0 })))
+}
