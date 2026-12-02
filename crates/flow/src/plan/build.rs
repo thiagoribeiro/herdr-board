@@ -87,6 +87,8 @@ pub fn start_build_by(id: &str, g: &mut Guard, by: &str) -> Res<()> {
     crate::limits::spent::count(id, "agent", 10000);
     t = g.check()?;
     let planner = t.at("plan").b("home");
+    // The planner's conversation, when the worker can fork it: the same program (Claude Code) holds it here.
+    let fork_of = if planner { forkable(&t) } else { None };
     if planner {
         let was = (t.at("link").t("tab"), t.at("link").t("pane"));
         t = g.set(|t| {
@@ -97,6 +99,7 @@ pub fn start_build_by(id: &str, g: &mut Guard, by: &str) -> Res<()> {
             let l = t.obj_mut("link"); l.put("tab", home.at("tab").clone()); l.put("pane", home.at("pane").clone()); l.put("terminal", home.at("terminal").clone());
             t.put("agent", worker.clone()); t.put("app", worker);
             for k in FORGET { t.del(k); } // another program in another pane: nothing the board knew of the planner's is the worker's
+            if let Some(s) = &fork_of { if t.s("agent") == "claude" { t.obj_mut("plan").put("forkOf", s.clone()); } }
         })?;
         api.tab_close(&was.0); api.pane_close(&was.1);
     }
@@ -108,9 +111,14 @@ pub fn start_build_by(id: &str, g: &mut Guard, by: &str) -> Res<()> {
     }
     let waiting: Vec<String> = take_text(id)?.iter().map(|m| m.t("text")).collect();
     let r = (|| -> Res<()> {
-        if planner { start_agent(id, g, &std::iter::once(first_prompt(&t)).chain(waiting.iter().cloned()).collect::<Vec<_>>().join("\n\n"), None)?; return Ok(()); }
-        let a = api.agent_get(t.at("link").s("pane"))?;
         let words = std::iter::once(go_words(&t)).chain(waiting.iter().cloned()).collect::<Vec<_>>().join("\n\n");
+        if planner {
+            let fork = t.at("plan").t("forkOf");
+            if !fork.is_empty() { start_agent(id, g, &flow::send::with_tail(&t, &words), Some(&fork))?; }
+            else { start_agent(id, g, &std::iter::once(first_prompt(&t)).chain(waiting.iter().cloned()).collect::<Vec<_>>().join("\n\n"), None)?; }
+            return Ok(());
+        }
+        let a = api.agent_get(t.at("link").s("pane"))?;
         if a.is_some() && !t.at("plan").b("mode") {
             // The same program goes on in the same conversation: the turn this starts is the first of the work.
             t = g.set(|t| { t.put("stage", "working"); t.put("armedAt", now()); t.put("expectedWake", Value::Null); t.put("turnOpen", true); t.put("turnBy", "start"); t.put("msg", ""); t.put("watch", Value::Null); t.del("kind"); })?;
@@ -128,6 +136,12 @@ pub fn start_build_by(id: &str, g: &mut Guard, by: &str) -> Res<()> {
     let t = update_wait(id, 10000, |t| { let p = t.obj_mut("plan"); p.put("built", now()); p.put("locked", false); p.del("ignored"); t.del("kind"); Ok(Change::Write) })?;
     flow::sidebar::tell_sidebar(&t);
     Ok(())
+}
+/// The planner's conversation id when a worker on Claude Code can fork it: the planner is Claude Code too and its
+/// conversation is saved for the folder the worker starts in (the planner's mount is that folder, read-only).
+fn forkable(t: &Task) -> Option<String> {
+    let s = t.t("session");
+    (t.s("agent") == "claude" && crate::agents::adapter::claude_here(&s, &crate::store::repos::cwd_of(t)).is_some()).then_some(s)
 }
 /// The plan has its yes and the task is done several times at once: its attempts are made now, each queued for a slot
 /// of its own. The worktree, the branch and the tab the plan was written in are attempt A's.

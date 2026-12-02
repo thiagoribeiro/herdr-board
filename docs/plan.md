@@ -101,6 +101,11 @@ checked and what it is unsure of; and to stop.
 - A planner that is not installed here: the working agent plans, and the task's settings say so in a `Note`.
 - After the yes its tab closes, and **its time and tokens are kept on the task** (the plan's part of the task panel:
   `Planner used 51s · 18k in · 29 out`).
+- **A Claude Code planner's conversation is forked for a Claude Code worker.** The worker starts with
+  `claude --resume <planner's conversation> --fork-session` on its own model, in a conversation of its own: it knows
+  what the planner read and decided and does not explore the repo again, and its first message is only that the plan
+  is approved. The planner's conversation stays as it was. Another program on either side, or a planner's conversation
+  not saved for the worktree's folder: the worker starts fresh with the whole brief, as before.
 
 ### The plan file
 

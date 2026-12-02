@@ -69,11 +69,15 @@ fn launch(id: &str, g: &mut Guard, prompt: &str, resume: Option<&str>) -> Res<&'
     let taken: Vec<String> = api.agents().unwrap_or_default().iter().filter(|a| a.s("pane_id") != t.at("link").s("pane")).map(|a| a.t("name")).filter(|n| !n.is_empty()).collect();
     let name = agent_name(&t, &taken);
     if plan::planner(&t) { flow::tabs::name_tab(&api, t.at("link").s("tab"), flow::tabs::PLANNER_TAB); } else { flow::tabs::name_agent_tab(&api, t.at("link").s("tab"), Some(&t)); }
-    let x = launch_extras(&t, "agent", &kind, 0, &rules(&t), resume)?;
+    // A worker after a planner of its own on the same program forks the planner's conversation (plan/build.rs): it
+    // starts knowing what the planner read and decided, in a new conversation of its own.
+    let fork = resume.is_some() && resume == Some(t.at("plan").s("forkOf")) && crate::agents::kinds::kind(&kind).map(|a| a.name == "claude").unwrap_or(false);
+    let x = launch_extras(&t, "agent", &kind, 0, &rules(&t), if fork { None } else { resume })?;
     let fast = if plan::planner(&t) { None } else { Some(who.fast) };
     let args = |hooked: bool| -> Res<Vec<String>> {
         let mut extra = if hooked { x.hook.clone() } else { vec![] };
         extra.extend(x.rules.clone());
+        if fork { extra.push("--fork-session".into()); extra.extend(adapter::session_args(&kind, x.session.as_deref().unwrap_or(""))); }
         start::start_args(&kind, &start::StartOpts { model: model.clone(), effort: level.clone(), fast, access: who.access.clone(), resume: resume.unwrap_or("").into(), session: x.session.clone().unwrap_or_default(), extra, folder: cwd.clone() })
     };
     let (mut blocked, mut hooked) = (false, x.hooked);
@@ -99,7 +103,7 @@ fn launch(id: &str, g: &mut Guard, prompt: &str, resume: Option<&str>) -> Res<&'
     // herdr calls the program ready before it has drawn anything; text typed that early loses its enter (submit.rs).
     if !prompt.is_empty() && !blocked { let launch = std::iter::once(crate::agents::kinds::program(&kind).to_string()).chain(used).collect::<Vec<_>>().join(" "); crate::submit::settle(&api, &pane, &launch); }
     // The send time arms the pipeline: nothing older than this counts as the turn's end.
-    let (session, version, boxed) = (resume.map(String::from).or(x.session.clone()), x.version.clone(), plan::sandbox::boxed(&t));
+    let (session, version, boxed) = (if fork { x.session.clone() } else { resume.map(String::from).or(x.session.clone()) }, x.version.clone(), plan::sandbox::boxed(&t));
     let t = g.set(|t| {
         t.put("stage", "working"); t.put("armedAt", now()); t.put("expectedWake", Value::Null); t.put("turnOpen", true); t.put("turnBy", "start"); t.put("msg", ""); t.del("launching");
         t.obj_mut("link").put("agent", name.clone());

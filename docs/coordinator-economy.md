@@ -72,7 +72,7 @@ requirements and authorizations remain authoritative. The board never uses a sum
 At a natural boundary, after recording all unresolved context, `coordinator checkpoint` starts a fresh conversation
 on the same running program/model/effort and preserves memory, queued requests and original history. It must be the
 last command of the turn, as it replaces that conversation. Memory must be refreshed after the latest delivered
-request. `coordinator history` retains the prior session references. `coordinator.contextBudget` (160k by default)
+request. `coordinator history` retains the prior session references. `coordinator.contextBudget` (100k by default)
 adds a checkpoint hint when observed context exceeds it; `none` disables that hint. There is no reset after every message and no automatic
 lossy replacement of an unresolved conversation. The program's own normal compaction remains available.
 
