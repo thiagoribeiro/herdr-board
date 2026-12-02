@@ -1,7 +1,8 @@
 //! A task's row as a card, in the cards' view (the cards key, update/shows.rs): the row's own first line (row.rs), then
 //! its facts (project, stage, who is on it, when something was last recorded), what it does or asks, the next thing to
 //! do, and on a narrow screen the row's third line (row_tall.rs: progress, review, pull request, time). The same task
-//! record, list, selection, scrolling and clicks as the compact list, only taller; measured and drawn by one recipe.
+//! record, list, selection, scrolling and clicks as the compact list, each in a box of its own; measured and drawn by one
+//! recipe.
 use super::fields::{identity, is_auto, says_card, stand, updated};
 use super::hints::actions;
 use super::panel::kit::Kit;
@@ -49,12 +50,25 @@ fn body(s: &State, r: &Obj, room: usize) -> Vec<Inked> {
     if let Some(h) = actions(s, r).next() { out.push(Inked::of("next ", Ink::Muted).add(Inked::of(h.key, Ink::Accent)).add(Inked::of(format!(" {}", h.words), Ink::Soft)).cut(room)); }
     out
 }
-/// The lines a card takes at `width`, as `lines` draws it.
-pub fn height(s: &State, r: &Obj, width: usize, tall: bool) -> usize { 1 + body(s, r, width.saturating_sub(LEAD)).len() + usize::from(tall) }
-/// The card as drawn.
+/// A card is a box: its border and a cell of room on each side take this many columns, and two lines.
+const FRAME: usize = 4;
+/// The lines a card takes at `width`, as `lines` draws it: its box's top and bottom, and what is in it.
+pub fn height(s: &State, r: &Obj, width: usize, tall: bool) -> usize { 2 + 1 + body(s, r, inner(width).saturating_sub(LEAD)).len() + usize::from(tall) }
+fn inner(width: usize) -> usize { width.saturating_sub(FRAME).max(1) }
+/// The card as drawn: a box in the colour of where it stands (what needs you red, at work amber, …), the selected
+/// one's in the accent and bold, with the row's first line, its facts, what it does or asks and what to do next in it.
 pub fn lines(s: &State, t: &Theme, r: &Obj, width: usize, lay: &Layout) -> Vec<Inked> {
-    let mut out = vec![row(s, t, r, width, lay)];
-    out.extend(body(s, r, width.saturating_sub(LEAD)).into_iter().map(|l| Inked::spaces(LEAD.min(width)).add(l)));
-    if lay.tall { out.push(tall_line(s, t, r, width, lay)); }
+    let w = inner(width);
+    let mut inside = vec![row(s, t, r, w, lay)];
+    inside.extend(body(s, r, w.saturating_sub(LEAD)).into_iter().map(|l| Inked::spaces(LEAD.min(w)).add(l)));
+    if lay.tall { inside.push(tall_line(s, t, r, w, lay)); }
+    if width < FRAME + 1 { return inside; }
+    let sel = r.s("id") == s.sel;
+    let ink = if sel { Ink::Accent } else { status_ink(r) };
+    let edge = |t: String| if sel { Inked::of(t, ink).bold() } else { Inked::of(t, ink) };
+    let bar = "─".repeat(width - 2);
+    let mut out = vec![edge(format!("╭{bar}╮"))];
+    out.extend(inside.into_iter().map(|l| edge("│ ".into()).add(l.fit(w)).add(edge(" │".into()))));
+    out.push(edge(format!("╰{bar}╯")));
     out
 }

@@ -1,15 +1,21 @@
 # Cards
 
-**`Alt+V` shows the tasks as cards, and again goes back to the compact list.** The list is the default; the cards are the
-same rows, taller: the same tasks, grouping, filters, selection, scrolling and clicks, every project in one column. Your
-choice is kept with the board's view.
+**The board shows the tasks as cards: each task in a box of its own.** `Alt+V` goes to the compact list, and again back
+to the cards. The cards are the default; your choice is kept with the board's view. The cards are the same tasks,
+grouping, filters, selection, scrolling and clicks as the list, every project in one column.
 
 ```
- ◐ #5     Max length for task titles                              60% 11m left                  1m
-   proj · working · agent claude · opus · updated 14:32, 3m ago (a step it reported)
-   Found the cause; now checking every caller of the resize handler for the same mistake
-   next alt+o open this task's agent
+  ╭──────────────────────────────────────────────────────────────────────────────────────────────╮
+  │  ◐ #5     Max length for task titles                          60% 11m left                1m │
+  │    proj · working · agent claude · opus · updated 14:32, 3m ago (a step it reported)         │
+  │    Found the cause; now checking every caller of the resize handler for the same mistake     │
+  │    next alt+o open this task's agent                                                         │
+  ╰──────────────────────────────────────────────────────────────────────────────────────────────╯
 ```
+
+**The box is in the colour of where the task stands**: what needs you red, at work amber, under review green, and so
+on, as its mark is. The selected card's box is in the accent colour, bold. A click anywhere in the box, its border too,
+is a click on the task.
 
 ## What a card says
 

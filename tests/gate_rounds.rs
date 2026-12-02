@@ -75,6 +75,9 @@ fn a_pre_existing_fault_is_a_note_in_the_review_no_task_no_extra_round_nothing_e
     let ch = Obj::new();
     let change = json!({ "head": "abc", "range": "a..b" });
     let brief = sw::finish::review_brief::review_brief(&t, &sw::finish::review_brief::Brief { text: "", change: Some(&change), to_land: true, ch: &ch, earlier: Some(t.at("review").arr("findings")), check: "" });
+    // A later round starts from the diff since the commit the round before reviewed.
+    let before = sw::store::reviews::review_history(&t).into_iter().filter(sw::gate::is_tagged).last().unwrap().t("head");
+    assert!(!before.is_empty() && brief.contains(&format!("The round before reviewed commit {before}. What changed since then, the fixes: `git diff {before} abc`")), "{brief}");
     assert!(brief.contains("\nAlready known to the human (they were there before this change): do not report these again, in these words or in others.\n- [critical] The importer drops the last row (import.js)\n- [minor] The old exporter is slow (export.js)\n"), "{brief}");
     // word for word the same finding is one that says the same thing about the same place, whatever its proof
     let with = |k: &str, v: &str| { let mut f = old.clone(); f[k] = json!(v); f };

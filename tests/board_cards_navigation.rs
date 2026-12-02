@@ -167,8 +167,9 @@ fn the_popup_that_went_into_an_agent_reopens_on_the_same_row_and_scroll_once() {
 fn the_cards_hide_the_chat_the_list_keeps_its_own_and_both_come_back_as_left() {
     let w = world();
     let id = w.add("A task");
-    let mut b = on(&w, &id);
-    assert!(b.s.chat_open);
+    let mut b = common::board::open_first(&w.root, 40); b.s.side = false; b.s.sel = id.clone(); b.load();
+    assert!(b.s.cards && !b.s.chat_open, "a first board shows the cards, with the chat hidden");
+    b.press(&["alt+v"]); assert!(!b.s.cards && b.s.chat_open, "the list's chat, open");
     b.press(&["alt+v"]); assert!(b.s.cards && !b.s.chat_open, "the cards start with the chat hidden");
     b.press(&["alt+v"]); assert!(!b.s.cards && b.s.chat_open, "the list's chat as it was");
     // A chat closed on the list is never opened by the way back.

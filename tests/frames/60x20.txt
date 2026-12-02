@@ -127,19 +127,19 @@
 == the cards
  herdr-board  proj
  All 18   Need 5   Blk 4   Work 9   Rev 2   Todo 2   Done 1
-   ◇ #4     Max length for task titles
-     proj · working · no update recorded
-     Starting
-     next alt+o open this task's agent
-                                                          1m
-▌  ◐ #5     Max length for task titles
-▌    proj · working · agent claude · opus
-▌    no update recorded
-▌    Found the cause; now checking every caller of the
-▌    resize handler for the same mistake
-▌    next alt+o open this task's agent
-▌           ██████░░░░  60% 11m left                      1m
- ↓ 9 more · ↑ 7 more
+▌ ╭────────────────────────────────────────────────────────╮
+▌ │  ◐ #5     Max length for task titles                   │
+▌ │    proj · working · agent claude · opus                │
+▌ │    no update recorded                                  │
+▌ │    Found the cause; now checking every caller of the   │
+▌ │    resize handler for the same mistake                 │
+▌ │    next alt+o open this task's agent                   │
+▌ │           ████░░  60% 11m left                      1m │
+▌ ╰────────────────────────────────────────────────────────╯
+
+
+
+ ↓ 9 more · ↑ 8 more
 
 ────────────────────────────────────────────────────────────
 ❯ Add a task

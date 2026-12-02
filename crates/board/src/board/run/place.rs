@@ -114,11 +114,33 @@ pub fn show(on: Option<&str>, keep: bool) -> String {
     say(pane.s("pane_id"), &told, "yellow", &socket);
     pane.t("pane_id")
 }
-/// A new board in a tab of its own, named `board` (herdr gives that tab the keyboard): its pane as herdr has it.
+/// A new board in a tab named `board` (herdr gives that tab the keyboard), in the board's own space at the top of
+/// herdr's sidebar: its pane as herdr has it. Where herdr makes no space, in the space in front, as before.
 pub(super) fn open_tab(api: &Herdr) -> Option<Value> {
-    let pane = api.pane_get(&api.open_board().ok()??)?;
+    let (space, shell) = board_space(api).unwrap_or_default();
+    let pane = api.pane_get(&api.open_board(&space).ok()??)?;
     api.tab_rename(pane.s("tab_id"), "board");
+    if !shell.is_empty() { api.pane_close(&shell); }
+    if !space.is_empty() { to_top(api, &space); }
     Some(pane)
+}
+/// The name of the board's own space in herdr's sidebar.
+pub const BOARD_SPACE: &str = "board";
+/// The board's space: the one named so, else a new one (and the shell herdr opens in it, to close once the board is in).
+fn board_space(api: &Herdr) -> Option<(String, String)> {
+    let all = api.workspaces().ok()?;
+    if let Some(w) = all.iter().find(|w| w.s("label") == BOARD_SPACE) { return Some((w.t("workspace_id"), String::new())); }
+    let made = api.workspace_create(&crate::store::files::user_home().display().to_string(), BOARD_SPACE, &[]).ok()?;
+    let id = made.at("workspace").t("workspace_id");
+    (!id.is_empty()).then(|| (id, made.at("root_pane").t("pane_id")))
+}
+/// The board's space first in herdr's sidebar. The sidebar's tree keeps every space that is no task's where it is.
+pub fn to_top(api: &Herdr, space: &str) {
+    let Ok(all) = api.workspaces() else { return };
+    let ids: Vec<String> = all.iter().map(|w| w.t("workspace_id")).collect();
+    if ids.first().map(|f| f == space).unwrap_or(true) || !ids.iter().any(|i| i == space) { return; }
+    let want: Vec<String> = std::iter::once(space.to_string()).chain(ids.into_iter().filter(|i| i != space)).collect();
+    let _ = crate::herdr::socket::ask("workspace.move_block", &json!({ "workspace_ids": want }), api.socket.as_deref());
 }
 /// The task whose agent (or reviewer) runs in a pane: the popup opens on the task you were looking at.
 pub fn task_at(pane: &str) -> Option<Obj> {

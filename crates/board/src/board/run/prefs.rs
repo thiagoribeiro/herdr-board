@@ -25,8 +25,10 @@ pub fn apply(s: &mut State, p: &Obj) {
     if p.at("away").b("text") { let a = p.at("away"); s.draft_away = Some(Away { text: a.t("text"), to: a.t("to"), cwd: if a.b("cwd") { a.t("cwd") } else { p.t("cwd") }, warned: false }); }
     s.chat_open = p.s("chat") != "closed";
     // The cards' view, and the compact list's chat while the cards show (update/shows.rs: cards).
-    s.cards = p.b("cards");
+    s.cards = p.at("cards").as_bool().unwrap_or(true); // cards unless you chose the compact list
     s.other_chat = if p.at("listChat").is_boolean() { p.b("listChat") } else { s.chat_open };
+    // A first board shows the cards, with the chat's message hidden, as the cards key does (update/shows.rs: cards).
+    if !p.at("cards").is_boolean() { s.other_chat = s.chat_open; s.chat_open = false; }
     s.sidebar_from = p.at("sidebarFrom").as_str().map(String::from);
     // The filter shown and the third grouping (update/shows.rs, update/keys.rs).
     s.show = crate::board::update::shows::by_name(p.at("show"));

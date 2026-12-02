@@ -30,6 +30,10 @@ pub fn review_brief(t: &Obj, b: &Brief) -> String {
     };
     let evidence = if b.ch.b("review.evidence") { format!("Curate evidence that genuinely helps the human judge this work. Choose a small set of distinct, useful items (aim for at most six); no duplicates, scratch files, exhaustive output dumps, or decorative reports. A single navigable review page will combine the work summary, your verdict and only the evidence you explicitly list in your verdict. Do not make your own wrapper page. Each caption should name what matters; each detail should explain what that item proves, or how to try it.\n- Something with a screen (a page, an app, a game, a chart): screenshots of it working, and of anything broken.\n- Something that moves or is interactive: a short screen recording, if you are able to make one.\n- Something a person can use: a link to try it themselves.\n- Logic, a library, a script: the output of the tests or commands you ran, saved as a text file.\n- A tiny or obvious change (a typo, a rename, a one-line fix): no artifact is needed. Do not manufacture any.\nSave evidence files in {dir}/ (the board's own folder for this review, outside the folder you are in), using plain file names. Do not include secrets or private credentials in evidence.\n{share}") } else { String::new() };
     let change_line = if b.to_land { let c = b.change.cloned().unwrap_or(Value::Null); format!("The change is everything on this branch since it started{}. The commit under review is {}. See all of it yourself, it is not pasted here: `git diff {}`", if c.b("stat") { format!(" ({})", c.s("stat")) } else { String::new() }, c.s("head"), c.s("range")) } else { String::new() };
+    // A later round starts from what changed since the commit the round before reviewed: the rest of the branch was
+    // read then, and is read again only where the fixes reach (docs/coordinator-economy.md).
+    let since = if b.to_land && b.earlier.is_some() { last_reviewed(t) } else { String::new() };
+    let change_line = if since.is_empty() || since == head { change_line } else { format!("{change_line}\n\nThe round before reviewed commit {since}. What changed since then, the fixes: `git diff {since} {head}`. Start there; read the rest of the branch again only where the fixes reach.") };
     let later = if b.earlier.is_some() {
         format!("This is a later round: the agent was sent back with the findings of the round before, listed below. Your job now is narrower. Check that each one is fixed, and that the fixes broke nothing. Return each one that is still not fixed, with its `id`; leave out the ones that are fixed. You may add a new finding (with no id) only if it is critical. Anything smaller that you notice only now is left out: do not report it. The one exception is a fault that was already there before this change: report it, marked `preexisting`: it is a note for the human and never sends the work back.\n{}{}",
             if open.is_empty() { "Earlier findings: none of the task's own.".to_string() } else { format!("Earlier findings:\n{}", open.iter().map(|f| format!("- {} {}", f.s("id"), gate::finding_line(f))).collect::<Vec<_>>().join("\n")) },
@@ -52,6 +56,10 @@ pub fn review_brief(t: &Obj, b: &Brief) -> String {
         format!("You do not decide whether this {} or goes back, and you give no score: the board decides from your findings by a fixed rule. A critical finding with an empty proof is counted as major. If nothing qualifies, return an empty list and say so. Do not invent findings to have something to report.", if b.to_land { "merges" } else { "is accepted" }),
         later, verdict,
     ].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join("\n\n")
+}
+/// The commit the latest review round reviewed, "" when none is known.
+fn last_reviewed(t: &Obj) -> String {
+    crate::store::reviews::review_history(t).into_iter().filter(gate::is_tagged).last().map(|v| v.t("head")).unwrap_or_default()
 }
 /// The board's rules applied to whatever the reviewer wrote. None: a verdict for another commit (ignored).
 pub fn parse_verdict(raw: &str, head: &str, earlier: Option<&[Value]>, used: &[String]) -> Res<Option<Obj>> {

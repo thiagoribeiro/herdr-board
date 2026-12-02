@@ -179,11 +179,12 @@ impl FakeHerdr {
                 let placement = flag("--placement").unwrap_or_else(|| "popup".into());
                 st["boardPlacement"] = json!(placement);
                 if placement != "tab" || st.arr("workspaces").is_empty() { return ok(json!({ "type": "ok" })); }
-                let wid = st["workspaces"][0].t("workspace_id");
-                let n = st["workspaces"][0].i("nextT").max(2);
-                let t = Self::new_tab(&mut st, 0, &format!("{wid}:t{n}"), &n.to_string());
+                let wi = flag("--workspace").and_then(|w| st.arr("workspaces").iter().position(|x| x.s("workspace_id") == w)).unwrap_or(0);
+                let wid = st["workspaces"][wi].t("workspace_id");
+                let n = st["workspaces"][wi].i("nextT").max(2);
+                let t = Self::new_tab(&mut st, wi, &format!("{wid}:t{n}"), &n.to_string());
                 let np = st.i("nextP"); st["nextP"] = json!(np + 1);
-                let q = json!({ "pane_id": format!("{wid}:board"), "workspace_id": wid, "tab_id": t.at("tab_id"), "terminal_id": format!("term_{np}"), "cwd": st["workspaces"][0].at("cwd"), "agent": Value::Null, "label": "Work board", "board": true });
+                let q = json!({ "pane_id": format!("{wid}:board"), "workspace_id": wid, "tab_id": t.at("tab_id"), "terminal_id": format!("term_{np}"), "cwd": st["workspaces"][wi].at("cwd"), "agent": Value::Null, "label": "Work board", "board": true });
                 arr(&mut st, "panes").push(q.clone());
                 return ok(json!({ "type": "plugin_pane_opened", "plugin_pane": { "entrypoint": "board", "plugin_id": "herdr-board", "pane": Self::pane_out(&q) } }));
             }
