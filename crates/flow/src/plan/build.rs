@@ -139,10 +139,15 @@ pub fn start_build_by(id: &str, g: &mut Guard, by: &str) -> Res<()> {
 }
 /// The planner's conversation id when a worker on Claude Code can fork it: the planner is Claude Code too and its
 /// conversation is saved for the folder the worker starts in (the planner's mount is that folder, read-only).
+/// A conversation larger than FORK_MAX is not forked: the worker's model may have a smaller window than the planner's.
 fn forkable(t: &Task) -> Option<String> {
     let s = t.t("session");
-    (t.s("agent") == "claude" && crate::agents::adapter::claude_here(&s, &crate::store::repos::cwd_of(t)).is_some()).then_some(s)
+    if t.s("agent") != "claude" { return None; }
+    let file = crate::agents::adapter::claude_here(&s, &crate::store::repos::cwd_of(t))?;
+    let context = crate::agents::read_tokens::tokens("claude", &file, &Value::Null).map(|u| u.i("lastContext")).unwrap_or(0);
+    (context <= FORK_MAX).then_some(s)
 }
+const FORK_MAX: i64 = 150_000;
 /// The plan has its yes and the task is done several times at once: its attempts are made now, each queued for a slot
 /// of its own. The worktree, the branch and the tab the plan was written in are attempt A's.
 fn fan_out(g: &mut Guard, agents: &[String]) -> Res<Task> {

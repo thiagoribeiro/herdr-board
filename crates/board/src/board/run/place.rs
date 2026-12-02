@@ -126,13 +126,20 @@ pub(super) fn open_tab(api: &Herdr) -> Option<Value> {
 }
 /// The name of the board's own space in herdr's sidebar.
 pub const BOARD_SPACE: &str = "board";
-/// The board's space: the one named so, else a new one (and the shell herdr opens in it, to close once the board is in).
+fn space_file(api: &Herdr) -> std::path::PathBuf { data_dir().join(format!("board-space-{}.json", session_name(&api.socket_path()))) }
+/// The board's space: the one it made (its id is written down), else one named so that is no repo's (a repo called
+/// `board` has a space of that name too), else a new one, and the shell herdr opens in it, to close once the board is in.
 fn board_space(api: &Herdr) -> Option<(String, String)> {
     let all = api.workspaces().ok()?;
-    if let Some(w) = all.iter().find(|w| w.s("label") == BOARD_SPACE) { return Some((w.t("workspace_id"), String::new())); }
-    let made = api.workspace_create(&crate::store::files::user_home().display().to_string(), BOARD_SPACE, &[]).ok()?;
-    let id = made.at("workspace").t("workspace_id");
-    (!id.is_empty()).then(|| (id, made.at("root_pane").t("pane_id")))
+    let kept = read_json(&space_file(api)).map(|n| n.t("space")).unwrap_or_default();
+    let found = all.iter().find(|w| w.s("workspace_id") == kept).or_else(|| all.iter().find(|w| w.s("label") == BOARD_SPACE && !w.b("worktree")));
+    let (id, shell) = match found {
+        Some(w) => (w.t("workspace_id"), String::new()),
+        None => { let m = api.workspace_create(&crate::store::files::user_home().display().to_string(), BOARD_SPACE, &[]).ok()?; (m.at("workspace").t("workspace_id"), m.at("root_pane").t("pane_id")) }
+    };
+    if id.is_empty() { return None; }
+    if id != kept { let _ = write_json(&space_file(api), &json!({ "space": id })); }
+    Some((id, shell))
 }
 /// The board's space first in herdr's sidebar. The sidebar's tree keeps every space that is no task's where it is.
 pub fn to_top(api: &Herdr, space: &str) {
