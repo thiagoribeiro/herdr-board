@@ -76,6 +76,15 @@ fn once_herdr_runs_the_new_plugin_the_keys_action_follows_and_the_old_plugin_is_
     let config = read(&m.p.herdr_config);
     let again = n.run(&Fake::default());
     assert!(again.said.is_empty() && read(&m.p.herdr_config) == config);
+    // herdr not switching the old plugin off (its server down) leaves the key and the step as they were, to be tried again.
+    let m4 = machine(&w.base);
+    m4.board_1x();
+    m4.run(&Fake::default());
+    let n4 = m4.as_new_plugin();
+    let before = read(&m4.p.herdr_config);
+    let r = n4.run(&Fake { off_fails: true, ..Default::default() });
+    assert!(r.left.iter().any(|l| l.contains("could not be switched off")) && read(&m4.p.herdr_config) == before, "{:?}", r.left);
+    assert_eq!(read_obj(&m4.at(".herdr-cooker/moved.json")).unwrap().at("takeOver").s("boardPlugin"), "due");
     // herdr refusing the change leaves the plugin's part due, to be done by a later run.
     let m3 = machine(&w.base);
     m3.board_1x();

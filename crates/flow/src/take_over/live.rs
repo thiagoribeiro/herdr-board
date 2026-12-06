@@ -46,11 +46,12 @@ impl Sys for Live {
     fn new_plugin_installed(&self) -> bool { crate::brand::installed_ids().map(|ids| ids.iter().any(|i| i == crate::brand::NAME)).unwrap_or(false) }
     /// An older plugin (herdr-superwork's, herdr-board's), when herdr still has it on: switched off (not removed), so its
     /// hooks no longer run the old program on the moved board. Never by itself.
-    fn old_plugin_off(&self, old: &str) -> bool {
-        if std::env::var("HERDR_PLUGIN_ID").as_deref() == Ok(old) { return false; }
+    fn old_plugin_off(&self, old: &str) -> Option<bool> {
+        if std::env::var("HERDR_PLUGIN_ID").as_deref() == Ok(old) { return None; }
         let run = |a: &[&str]| crate::herdr::cli::launch(None, &a.iter().map(|s| s.to_string()).collect::<Vec<_>>(), "", 15000).ok();
-        let Some(list) = run(&["plugin", "list"]) else { return false };
+        let list = run(&["plugin", "list"])?;
         let on = list.stdout.lines().any(|l| l.trim_start().starts_with(&format!("- {old} (")) && l.contains(" enabled"));
-        on && run(&["plugin", "disable", old]).map(|r| r.status == 0).unwrap_or(false)
+        if !on { return Some(false); }
+        run(&["plugin", "disable", old]).filter(|r| r.status == 0).map(|_| true)
     }
 }
