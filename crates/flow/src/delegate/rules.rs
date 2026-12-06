@@ -7,7 +7,7 @@ use crate::chat_only as c;
 use crate::flow::{send::shim, task::note_file};
 use crate::json::*;
 use crate::plan;
-use super::rules_topics as topics;
+use super::rules_topics::{self as topics, Topic};
 use crate::research as r;
 use crate::store::keys::{repo_keys, say_id};
 use crate::store::settings::lookup::work;
@@ -43,11 +43,11 @@ pub fn rules(t: &Obj) -> String {
         format!("If you cannot continue without the human, run this and then stop: {cmd} report {} --state blocked --kind <question|permission|auth> --msg \"<why, in one line>\"  (question: the human must type an answer; permission: you need approval to do something; auth: a login, token or credential is missing). Write the reason like these: \"Need a GitHub login to open the PR\", \"Should the old settings file be removed\", \"Need your OK to delete the test data\".{}", t.s("id"), if chat { "" } else { " Do not end with a question otherwise." }),
         if chat { c::CHAT_WAIT.into() } else { WAIT_RULE.into() },
         if chat || planner { String::new() } else { format!("After each step you have verified (a test or check run and its result, a commit), note it with the report command: {cmd} report {} --state working --msg \"<the step: its result, its evidence (the commit, the file, the command)>\". It changes nothing on the task. If another agent must take over before you finish, these notes are what it is handed.", t.s("id")) },
-        if chat { "Work that should be done (a follow-up, a bug you come across) you suggest in words in your answer: do not do it and do not add it as a task. Nothing else is done with it.".into() } else if moved.contains(&"noticed") { String::new() } else { topics::noticed(t) },
+        if chat { "Work that should be done (a follow-up, a bug you come across) you suggest in words in your answer: do not do it and do not add it as a task. Nothing else is done with it.".into() } else { Topic::Noticed.inline(t, &moved) },
         agent_board_rule(),
         crate::automations::told::automation_rule(t),
         crate::autopilot::allow::told(t),
-        if chat || moved.contains(&"reports") { String::new() } else { r::report_rule(t) },
+        if chat { String::new() } else { Topic::Reports.inline(t, &moved) },
         topics::pointer(t, &moved),
         format!("Before you stop, also write {} to {} (the board's own folder for this task, not the folder you work in). It is the board's fallback when it cannot read your last message.", if chat { "your last message to the human" } else { "your closing summary (or your question to the human)" }, note_file(t).display()),
     ];
