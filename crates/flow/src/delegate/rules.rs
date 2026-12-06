@@ -72,6 +72,7 @@ pub fn task_line_as(t: &Obj, role: &str, round: i64) -> String {
 /// With a launch flag for standing rules the rules stay in force for the whole session and are not repeated here.
 pub fn first_prompt(t: &Obj) -> String {
     let standing = has_standing(t.s("agent"));
-    [task_line(t), t.t("title"), t.t("description"), crate::after::handed::words(t), if plan::open(t) { plan::FIRST.to_string() } else { plan::handed(t) }, if standing { String::new() } else { rules(t) }]
-        .into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join("\n\n")
+    let p = [task_line(t), t.t("title"), t.t("description"), crate::after::handed::words(t), if plan::open(t) { plan::FIRST.to_string() } else { plan::handed(t) }, if standing { String::new() } else { rules(t) }];
+    crate::journal::context::composed("worker", Some(t), &[("task", &p[0]), ("task", &p[1]), ("task", &p[2]), ("handoff", &p[3]), ("plan", &p[4]), ("rules", &p[5])]);
+    p.into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join("\n\n")
 }

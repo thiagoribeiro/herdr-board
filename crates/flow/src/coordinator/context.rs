@@ -22,9 +22,15 @@ pub fn capture(where_: &Value, text: &str, sender: &Value) -> Value {
         "selectedTask": where_.at("task"), "delegate": where_.at("delegate"), "sender": sender,
         "tasks": relevant(text, where_.s("task")).iter().map(crate::task_status::snapshot).collect::<Vec<_>>() })
 }
-pub fn wrap(co: &Co, message: &Value, words: &str) -> String {
+/// The words of `message` with its head (the intro or news, rules_news.rs) and its context block; each part is measured.
+pub fn wrap(co: &Co, message: &Value, head: Option<String>) -> String {
     use crate::store::settings::{coord::Coord, lookup::{lookup, Scope}, places::yours};
-    if lookup("coordinator.context", &Scope::coord(Coord::of(&co.settings_key())), &yours()).is_ok_and(|f| f.value == json!(false)) { return words.into(); }
+    let (said, rules) = (message.s("text"), head.as_deref().unwrap_or(""));
+    let words = super::rules_news::with_head(head.as_deref(), said, message.b("autopilot"));
+    if lookup("coordinator.context", &Scope::coord(Coord::of(&co.settings_key())), &yours()).is_ok_and(|f| f.value == json!(false)) {
+        crate::journal::context::composed("coordinator", None, &[("rules", rules), ("user", said)]);
+        return words;
+    }
     let mut ctx = if message.at("context").is_object() { message.at("context").clone() } else { capture(message.at("where"), message.s("said"), message.at("sender")) };
     ctx["requestId"] = message.at("id").clone();
     let budget = crate::budget::view::snapshot(&crate::budget::admission::coordinator_owner(co), co.repo().unwrap_or(""));
@@ -39,6 +45,10 @@ pub fn wrap(co: &Co, message: &Value, words: &str) -> String {
     if ctx.to_string().len() > 48000 {
         if let Some(tasks) = ctx["tasks"].as_array_mut() { for task in tasks { if task.b("summary") { task["summaryAvailable"] = json!(true); task.as_object_mut().unwrap().remove("summary"); } } }
         ctx["detailsAvailable"] = json!("Use status/summary for selected ids; original requirements are in details");
+    }
+    if crate::journal::context::enabled() {
+        let part = |k: &str| if ctx.at(k).is_null() { String::new() } else { ctx[k].to_string() };
+        crate::journal::context::composed("coordinator", None, &[("rules", rules), ("user", said), ("snapshot", &part("tasks")), ("memory", &part("memory")), ("budget", &part("sharedBudget"))]);
     }
     format!("{words}{OPEN}{ctx}{CLOSE}")
 }

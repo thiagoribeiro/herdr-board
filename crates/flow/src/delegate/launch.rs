@@ -123,7 +123,9 @@ fn launch(id: &str, g: &mut Guard, prompt: &str, resume: Option<&str>) -> Res<&'
     let mut extra = Obj::new();
     if resume.is_none() { extra.put("first", true); }
     if blocked { queue_text(id, prompt, extra)?; return Ok("queued"); }
-    flow::send::deliver(&t, prompt, None, resume.is_none())
+    let how = flow::send::deliver(&t, prompt, None, resume.is_none())?;
+    if resume.is_none() { crate::journal::context::delivered("worker", Some(&t), prompt); } // a conversation resumed has had its first words
+    Ok(how)
 }
 /// Which program works on the task is `worker.agent` as it reads when the agent starts, not when it was queued. Only
 /// a conversation that is reopened keeps its program, which is the one that holds it.

@@ -10,7 +10,7 @@ fn write(file: &Path, rows: &[Value]) {
     std::fs::write(file, rows.iter().map(|r| format!("{r}\n")).collect::<String>()).unwrap();
 }
 fn wrapped(co: &Co) -> Value {
-    let words = context::wrap(co, &json!({ "id": "request", "context": {} }), "continue");
+    let words = context::wrap(co, &json!({ "id": "request", "text": "continue", "context": {} }), None);
     serde_json::from_str(words.split(context::OPEN).nth(1).unwrap().strip_suffix(context::CLOSE).unwrap()).unwrap()
 }
 

@@ -21,6 +21,6 @@ pub fn before_next(co: &Co, c: &Obj, wake: bool) -> (Option<String>, String) {
 }
 /// The words typed in: the message with the board's line (`head`). The line goes first, but after a wake, which keeps
 /// its first words (`Autopilot:`, what its rules know a wake by).
-pub fn with_head(head: Option<String>, text: &str, wake: bool) -> String {
+pub fn with_head(head: Option<&str>, text: &str, wake: bool) -> String {
     match head { Some(h) if wake => format!("{text}\n\n{h}"), Some(h) => format!("{h}\n\n{text}"), None => text.to_string() }
 }

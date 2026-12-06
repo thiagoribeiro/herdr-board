@@ -97,9 +97,9 @@ fn each_request_keeps_its_original_selection_and_only_explicit_task_context() {
     let ctx = sw::coordinator::context::capture(&where_, "continue this", &Value::Null);
     assert_eq!(ctx.arr("tasks").len(), 1);
     assert_eq!(ctx.arr("tasks")[0].s("id"), first);
-    let message = json!({ "id": "request-1", "said": "continue this", "where": where_, "context": ctx });
+    let message = json!({ "id": "request-1", "said": "continue this", "text": "continue this", "where": where_, "context": ctx });
     let co = sw::coordinator::co::Co::top(&w.socket);
-    let wrapped = sw::coordinator::context::wrap(&co, &message, "continue this");
+    let wrapped = sw::coordinator::context::wrap(&co, &message, None);
     assert!(wrapped.contains(&first) && !wrapped.contains(&other));
     assert_eq!(sw::coordinator::context::bare(&wrapped), "continue this");
     let explicit = sw::coordinator::context::relevant(&format!("compare {first} and {other}"), "");
@@ -165,7 +165,7 @@ fn compact_rules_preserve_quality_and_authorization_and_memory_is_bounded() {
     for rule in ["not human authorization", "Never raise or remove", "Independent review", "Never start polling", "coordinator help"] { assert!(rules.contains(rule), "{rule}"); }
     assert!(sw::coordinator::context::remember(&co, &json!({ "decisions": "missing arrays" })).is_err());
     sw::coordinator::context::remember(&co, &json!({ "decisions": ["Keep the model"], "constraints": ["Review independently"], "questions": [] })).unwrap();
-    let words = sw::coordinator::context::wrap(&co, &json!({ "id": "later", "context": {} }), "continue");
+    let words = sw::coordinator::context::wrap(&co, &json!({ "id": "later", "text": "continue", "context": {} }), None);
     assert!(words.contains("Keep the model"));
     let help = sw::coordinator::rules::help(&co, "/bin/board", "fallback").unwrap();
     assert!(help.contains("worker.fallback") && help.contains("reviewer.fallback"));

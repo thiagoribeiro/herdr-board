@@ -41,7 +41,9 @@ pub fn watcher_prompt(looks: &[Look], now: i64) -> String {
     out.push("--- end ---".into());
     out.push("Each status line is written like these examples: \"Updating file locations and running checks\", \"Waiting for the PR review on GitHub\", \"Fixing the two failing tests\".".into());
     out.push(format!("Reply with only this JSON and nothing else{}: [{{\"n\": <the number above>, \"msg\": \"<what it is doing right now: at most 8 plain words, present tense, no tool or command names>\", \"progress\": <whole number 0 to 99: your best guess of how far through its current assignment it is>}}]", if many { ", one entry for each number above" } else { "" }));
-    out.join("\n")
+    let text = out.join("\n");
+    crate::journal::context::composed("watcher", None, &[("watcher", &text)]);
+    text
 }
 /// The answer as n -> {msg, progress}. A single object is taken as the answer for the only agent asked about.
 pub fn read_answer(out: &str, count: usize) -> BTreeMap<usize, Value> {

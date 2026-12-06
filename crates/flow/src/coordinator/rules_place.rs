@@ -36,6 +36,7 @@ pub fn rules_file(co: &Co) -> PathBuf { if co.repo().is_some() { dir_of(co).join
 /// Its rules put in place for a program of kind `k`: whether that program reads them by itself, and the launch
 /// arguments that carry them (a project coordinator's only).
 pub fn put_rules(co: &Co, k: &str, text: &str) -> Res<(bool, Vec<String>)> {
+    crate::journal::context::composed("coordinator", None, &[("rules_file", text)]);
     if co.repo().is_none() { let (_, reads) = write_rules(&home(co), k, text)?; return Ok((reads, vec![])); }
     let dir = dir_of(co);
     std::fs::create_dir_all(&dir)?;

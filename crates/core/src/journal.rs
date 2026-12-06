@@ -2,6 +2,7 @@
 //! only appended to, under one lock so that every process can write; rotated when it grows, the oldest dropped, off
 //! with `board.journal` and deleted with `herdr-cooker metrics --delete`. A line holds what happened (its type, the
 //! task, the role, the model, the tokens it used) and never what was said: no prompt, no code, no secret.
+pub mod context;
 pub mod metrics;
 pub mod observe;
 

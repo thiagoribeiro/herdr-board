@@ -82,7 +82,8 @@ pub fn tick_with(tasks: &[Obj], run: Run) {
             release(&expected, now); continue;
         }
         let lean = !task.at("digestAttempt").b("plain");
-        let Some(mut cmd) = one_shot(&who.kind, &who.model, "", &prompt::prompt(&input), prompt::SYSTEM, lean) else {
+        let text = prompt::measured(&input);
+        let Some(mut cmd) = one_shot(&who.kind, &who.model, "", &text, prompt::SYSTEM, lean) else {
             failed(&id, &expected, "Summary program has no one-shot mode", now); release(&expected, now); continue;
         };
         if who.kind == "claude" { cmd.args.extend(["--output-format".into(), "json".into()]); }
@@ -93,6 +94,7 @@ pub fn tick_with(tasks: &[Obj], run: Run) {
                 release(&expected, now); continue;
             }
         };
+        crate::journal::context::delivered("summarizer", None, &text);
         run(cmd, &[], Box::new(move |code, out, err| {
             let _ = crate::budget::helpers::finish(claim, &out); // keep the original envelope for delivery evidence below
             if code != 0 && lean && crate::re!(r"(?i)unknown (option|argument)|unrecognized|unexpected argument").is_match(&err) {

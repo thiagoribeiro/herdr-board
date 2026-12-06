@@ -95,3 +95,16 @@ not proof that a model or configuration is universally better.
 
 No results are saved implicitly. Temporary inputs and trial records stay outside repositories; a final evaluation
 report follows the ordinary [research report](research.md) flow and is never committed.
+
+## Baseline: the context the board composes
+
+`tests/context_baseline.rs` composes one scenario per role (a Coordinator message with tasks and memory, a worker's first
+prompt, a reviewer's brief, a Watcher batch, a summary input) through the real builders, with `board.journalContext` on:
+no agent, no model, no quota, the same on every run. It asserts only that each category is measured, never a size. To
+keep the figures before and after a change, run it twice and compare the two files (`--fresh`, as a passed test is
+remembered):
+
+    CONTEXT_BASELINE_OUT=$TMPDIR/before.json npm run check context_baseline -- --fresh
+
+The figures are the `context` block of [metrics](metrics.md#context-composed). What a real board composes comes from
+turning `board.journalContext` on there and reading `herdr-cooker metrics --json`.
