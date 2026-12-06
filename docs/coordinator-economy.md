@@ -25,6 +25,19 @@ order asked and stay whole while they fit; from the first that does not, the res
 owner and availability. Nothing is dropped or cut in the middle of a text, and the words, request id, selected task,
 sender, memory, shared budget and the checkpoint hint are never cut. No model is called to choose or shorten anything.
 
+`delta` is `minimal` that sends each part once. A part is a task's projection, the memory or the shared budget, and
+each has a revision (the first 12 hex digits of a hash of what it holds). The block says its own `revision` (the hash
+of the revisions the Coordinator has after it) and `revs`, the revision of every part of this message. The first block
+of a conversation is full (`full: true`). Later ones (`since`: the revision before) carry the body only of the parts
+whose revision differs from the cursor; a part with the same revision is in `revs` alone, so its body is the one in an
+earlier block. A part that was there and is gone is named in `cleared`; a task changed in any field is sent whole, so
+cleared fields are cleared too. The cursor (per coordinator and conversation, kept in its state) moves only when the board
+confirmed that the words were typed in: a message that is tried again, or lost between sending and confirming, gets the
+same block again. A full block goes instead of a delta when there is no cursor yet, when the conversation is another (new,
+checkpoint, fallback handover), when its observed context tokens fell by more than a third since the cursor moved (a
+compaction took the earlier blocks away), after 25 deltas in a row, and when the Coordinator runs `coordinator resync`
+(every delta says so). The cursor holds the parts of the last full block and the deltas since. No model is called.
+
 The coordinator's standing rules are shorter. `coordinator help TOPIC` loads only that topic (plan, automations,
 attempts, fallback, limits, research, chat, settings, models, merge, archive, dependencies); omit the topic for the
 full reference. The core rules retain human authorization, settings and limit boundaries, research/chat modes,

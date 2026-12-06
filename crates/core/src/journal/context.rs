@@ -13,7 +13,8 @@ const READ_BY_AGENT: &str = "rules_file";
 pub fn enabled() -> bool { on() && crate::store::settings::lookup::setting("board.journalContext", None) == json!(true) }
 /// The estimate: a token is at most 4 bytes, so this errs on the high side. The provider's count is the true one.
 fn tokens(bytes: usize) -> usize { bytes.div_ceil(4) }
-fn hash(text: &str) -> String { sha1_smol::Sha1::from(text).digest().to_string() }
+/// A hash of a text, in hex: what the journal keeps of it instead of the text, and what a context revision is made of.
+pub fn hash(text: &str) -> String { sha1_smol::Sha1::from(text).digest().to_string() }
 
 /// What was put together for `role` (on `task`), in parts: (category, text). A category may come in several parts.
 pub fn composed(role: &str, task: Option<&Obj>, parts: &[(&str, &str)]) {

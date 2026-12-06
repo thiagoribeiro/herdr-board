@@ -106,7 +106,7 @@ fn autopilot_can_save_and_checkpoint_only_its_own_conversation_without_widening_
 
 /// The context block as the coordinator is sent it for `text`, selecting `id`, captured now (as it is at enqueue).
 fn asked(co: &Co, id: &str, text: &str) -> (String, Value) {
-    let words = context::wrap(co, &json!({ "id": "request", "text": text, "said": text, "context": context::capture(&json!({ "task": id }), text, &json!({})) }), None);
+    let words = context::wrap(co, &json!({ "id": "request", "text": text, "said": text, "context": context::capture(co, &json!({ "task": id }), text, &json!({})) }), None);
     let block = words.split(context::OPEN).nth(1).unwrap().strip_suffix(context::CLOSE).unwrap().to_string();
     let v = serde_json::from_str(&block).unwrap();
     (block, v)
@@ -164,7 +164,13 @@ fn the_models_memory_and_budget_stay_and_the_task_budget_only_shrinks_the_option
     assert!(tasks[0].b("blocked") && !tasks[24].b("blocked"));
     assert!(tasks.iter().all(|t| ["id", "title", "stage", "state", "owner"].iter().all(|k| t.b(k))), "the identity is never cut");
     assert!(tasks[0].s("blocked").ends_with('é') && block.len() < 40000);
-    let (_, v) = asked(&co, &ids[24], &ids.join(" "));
-    assert!(v["tasks"][0].b("blocked"), "the selected task is whole wherever it stands, and what is shrunk stays shrunk");
-    assert_eq!(v["tasks"].as_array().unwrap().iter().position(|t| !t.b("blocked")), v["tasks"].as_array().unwrap().iter().rposition(|t| t.b("blocked")).map(|i| i + 1));
+    // The selected task is whole wherever it stands, even after others that used up the budget: a request whose
+    // captured tasks came with the selected one last.
+    let last = ids.last().unwrap();
+    let stubs: Vec<Value> = ids.iter().map(|i| json!({ "id": i })).collect();
+    let words = context::wrap(&co, &json!({ "id": "r", "text": "x", "context": { "selectedTask": last, "tasks": stubs } }), None);
+    let v: Value = serde_json::from_str(words.split(context::OPEN).nth(1).unwrap().strip_suffix(context::CLOSE).unwrap()).unwrap();
+    let tasks = v["tasks"].as_array().unwrap();
+    assert!(tasks[24].b("blocked") && tasks[24].s("id") == last.as_str(), "the selected task, last of 25, is not shrunk");
+    assert!(!tasks[23].b("blocked"), "the ones before it are, once the budget is spent");
 }

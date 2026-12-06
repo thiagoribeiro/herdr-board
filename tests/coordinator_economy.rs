@@ -94,11 +94,11 @@ fn each_request_keeps_its_original_selection_and_only_explicit_task_context() {
     let first = delivery(&w);
     let other = w.add("Unrelated task");
     let where_ = json!({ "repo": "proj", "root": w.root_str(), "task": first, "delegate": true });
-    let ctx = sw::coordinator::context::capture(&where_, "continue this", &Value::Null);
+    let co = sw::coordinator::co::Co::top(&w.socket);
+    let ctx = sw::coordinator::context::capture(&co, &where_, "continue this", &Value::Null);
     assert_eq!(ctx.arr("tasks").len(), 1);
     assert_eq!(ctx.arr("tasks")[0].s("id"), first);
     let message = json!({ "id": "request-1", "said": "continue this", "text": "continue this", "where": where_, "context": ctx });
-    let co = sw::coordinator::co::Co::top(&w.socket);
     let wrapped = sw::coordinator::context::wrap(&co, &message, None);
     assert!(wrapped.contains(&first) && !wrapped.contains(&other));
     assert_eq!(sw::coordinator::context::bare(&wrapped), "continue this");

@@ -26,19 +26,24 @@ pub fn snapshot(t: &Obj) -> Value {
     v.as_object_mut().unwrap().retain(|_, x| !x.is_null());
     v
 }
-/// What the model is shown of a task (`coordinator.contextMode` minimal), made from its snapshot: nothing that changes by
-/// itself between two messages (ages, times, how long it has stood still, the agent's live status), no usage, findings or summary text
-/// (`summaryAvailable` says one exists). Its agent's availability only when it is not simply live; its review's head and
-/// verdict, and its text only for the `selected` task.
-pub fn projection(s: &Value, selected: bool) -> Value {
-    const KEEP: [&str; 14] = ["id", "title", "stage", "state", "owner", "whose", "pr", "head", "waiting", "blocked", "budgetStop", "budgetWait", "syncBlocked", "failure"];
-    let mut v: Obj = KEEP.iter().filter(|k| !s.at(k).is_null()).map(|k| (k.to_string(), s.at(k).clone())).collect();
-    let (stall, a, r) = (s.at("stall"), s.at("availability"), s.at("review"));
-    v.insert("next".into(), json!(if stall.s("event") == "stalled" { s.s("next").replace(stall.s("why"), crate::stall::NO_CHANGE) } else { s.t("next") }));
-    if a.is_string() || a.b("down") || a.b("gone") || a.b("away") { v.insert("availability".into(), a.clone()); }
+/// A summary's text is not carried where room is short: `summaryAvailable` says one exists.
+pub fn drop_summary(t: &mut Obj) {
+    if t.b("summary") { t.insert("summaryAvailable".into(), json!(true)); t.remove("summary"); }
+}
+/// What the model is shown of a task (`coordinator.contextMode` minimal), made from its snapshot, which it takes: nothing
+/// that changes by itself between two messages (ages, times, how long it has stood still, the agent's live status), no
+/// usage, findings or summary text (`drop_summary`). Its agent's availability only when it is not simply live; its
+/// review's head and verdict, and its text only for the `selected` task.
+pub fn projection(mut v: Obj, selected: bool) -> Obj {
+    const KEEP: [&str; 15] = ["id", "title", "stage", "state", "owner", "whose", "pr", "head", "waiting", "blocked", "budgetStop", "budgetWait", "syncBlocked", "failure", "summaryAvailable"];
+    drop_summary(&mut v);
+    let [stall, a, r] = ["stall", "availability", "review"].map(|k| v.remove(k).unwrap_or_default());
+    let next = if stall.s("event") == "stalled" { v.s("next").replace(stall.s("why"), crate::stall::NO_CHANGE) } else { v.t("next") };
+    v.retain(|k, x| KEEP.contains(&k.as_str()) && !x.is_null());
+    v.insert("next".into(), json!(next));
+    if a.is_string() || a.b("down") || a.b("gone") || a.b("away") { v.insert("availability".into(), a); }
     if r.is_object() { v.insert("review".into(), if selected { json!({ "head": r.at("head"), "meets": r.at("meets"), "text": r.at("text") }) } else { json!({ "head": r.at("head"), "meets": r.at("meets") }) }); }
-    if s.b("summary") { v.insert("summaryAvailable".into(), json!(true)); }
-    Value::Object(v)
+    v
 }
 pub fn next_step(t: &Obj) -> (&'static str, String) {
     let r = if t.b("state") { t.clone() } else { crate::flow::live::saved(t) };

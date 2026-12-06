@@ -13,6 +13,7 @@ use sw::json::*;
 mod commands;
 /// A task's run that ended reaches its coordinator's chat; a follow-up is handed the task it continues.
 mod context;
+mod context_delta;
 mod evaluation;
 mod fallback;
 mod followup;
