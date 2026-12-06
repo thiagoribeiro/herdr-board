@@ -1,5 +1,5 @@
 //! Talking to a task's agent: a reply, what every human-started turn does to a task, stop.
-use super::plan::{awaits_plan, plan_reply, sent_back, start_build_job, unbuilt};
+use super::plan::{approvable, awaits_plan, plan_reply, sent_back, start_build_job};
 use super::shared::{is_agent_stage, say, Said};
 use super::start::delegate;
 use super::stop_ends::{end_launched, Ended};
@@ -66,8 +66,9 @@ pub fn tell_as(id: &str, text: &str, keep_intent: bool, chat: bool) -> Res<Said>
     cleaning_up(&cur)?;
     crate::budget::admission::task(&cur, "agent")?;
     // A reply after the yes starts the build and goes to the builder with the approved plan.
-    if unbuilt(&cur) {
-        let t = start_build_job(&cur, Some(&words))?;
+    if crate::plan::approved(&cur) && approvable(&cur) {
+        queue_text(&cid, &words, Obj::new())?;
+        let t = start_build_job(&cur)?;
         return Ok(say(t, format!("{cid}: the plan is approved, the build starts with your message")));
     }
     // A reply to work that ended and was cleaned up starts a new round with that message, in a fresh worktree.

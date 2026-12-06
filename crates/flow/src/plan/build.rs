@@ -103,18 +103,18 @@ pub fn start_build_by(id: &str, g: &mut Guard, by: &str) -> Res<()> {
     }
     let many = attempts_now(&t);
     let waiting: Vec<String> = take_text(id)?.iter().map(|m| m.t("text")).collect();
-    let r = (|| -> Res<()> {
+    let r = (|| -> Res<bool> { // true: fan_out recorded the build on the parent
         if many.len() > 1 {
             if !planner && api.agent_get(t.at("link").s("pane"))?.is_some() && !api.pane_quit(t.at("link").s("pane"), 6000) { crate::fail!("The plan writer's program could not be ended to start the attempts. Close its terminal, then retry."); }
             fan_out(g, &many, &waiting)?;
-            return Ok(());
+            return Ok(true);
         }
         let words = std::iter::once(go_words(&t)).chain(waiting.iter().cloned()).collect::<Vec<_>>().join("\n\n");
         if planner {
             let fork = t.at("plan").t("forkOf");
             if !fork.is_empty() { start_agent(id, g, &flow::send::with_tail(&t, &words), Some(&fork))?; }
             else { start_agent(id, g, &std::iter::once(first_prompt(&t)).chain(waiting.iter().cloned()).collect::<Vec<_>>().join("\n\n"), None)?; }
-            return Ok(());
+            return Ok(false);
         }
         let a = api.agent_get(t.at("link").s("pane"))?;
         if a.is_some() && !t.at("plan").b("mode") {
@@ -128,10 +128,13 @@ pub fn start_build_by(id: &str, g: &mut Guard, by: &str) -> Res<()> {
             if resumable(&t) { start_agent(id, g, &flow::send::with_tail(&t, &words), Some(t.s("session")))?; }
             else { start_agent(id, g, &std::iter::once(first_prompt(&t)).chain(waiting.iter().cloned()).collect::<Vec<_>>().join("\n\n"), None)?; }
         }
-        Ok(())
+        Ok(false)
     })();
-    if let Err(e) = r { if !waiting.is_empty() { untake_text(id, waiting.len())?; } return Err(e); }
-    if many.len() > 1 { return Ok(()); } // fan_out recorded the build on the parent
+    match r {
+        Err(e) => { if !waiting.is_empty() { untake_text(id, waiting.len())?; } return Err(e); }
+        Ok(true) => return Ok(()),
+        Ok(false) => {}
+    }
     let t = update_wait(id, 10000, |t| { let p = t.obj_mut("plan"); p.put("built", now()); p.put("locked", false); t.del("kind"); Ok(Change::Write) })?;
     flow::sidebar::tell_sidebar(&t);
     Ok(())

@@ -8,38 +8,32 @@ use crate::flow;
 use crate::json::*;
 use crate::plan;
 use crate::runner::{runner_alive, spawn_runner};
-use crate::store::inbox::queue_text;
 use crate::store::tasks::{assert_unarchived, find, update, Change, Task};
 
 pub fn awaits_plan(t: &Task) -> bool { t.s("stage") == "plan" && plan::open(t) }
-/// A plan your yes builds: one that waits for it, or one whose step failed once it was written, also after the yes
-/// (never the plan you sent back, come back unchanged).
+/// A plan your yes builds: one that waits for it, one whose yes is starting its build, or one whose step failed once it
+/// was written, also after the yes (never the plan you sent back, come back unchanged).
 pub fn approvable(t: &Task) -> bool {
-    if t.s("stage") == "plan" { return plan::pending(t); }
+    if ["plan", "starting"].contains(&t.s("stage")) { return plan::pending(t); } // "starting": the yes is given, the build not yet
     if t.s("stage") != "failed" || !plan::pending(t) { return false; }
     if plan::approved(t) { return ["plan", "start"].contains(&t.at("failure").s("stage")); }
     let sent_back = t.at("plan").b("was") && plan::plan_mark(t) == t.at("plan").s("was");
     t.at("failure").s("stage") == "plan" && !sent_back && !plan::read_plan(t).is_empty()
 }
-/// The yes has been given and its build has not started: the build is what a yes or a word of yours starts.
-pub fn unbuilt(t: &Task) -> bool { plan::approved(t) && plan::pending(t) }
 /// Yes: the plan is approved as it stands, and the build starts (plan/build.rs, in a runner: a program is started).
 pub fn approve_plan(id: &str) -> Res<Said> {
     let cur = find(id)?;
     assert_unarchived(&cur)?;
-    let t = start_build_job(&cur, None)?;
+    let t = start_build_job(&cur)?;
     let msg = format!("{}: plan approved, the build starts", t.s("id"));
     Ok(say(t, msg))
 }
-/// The build starts now, with `words` waiting for its agent: the yes is written down if it is not yet, once the task is
-/// one a yes (or a word after it) builds.
-pub(super) fn start_build_job(cur: &Task, words: Option<&str>) -> Res<Task> {
+/// The build starts now, once the task is one a yes builds (`approvable`): the yes is written down if it is not yet.
+pub(super) fn start_build_job(cur: &Task) -> Res<Task> {
     flow::live::assert_live(cur)?;
     let t = update(cur.s("id"), |t| {
-        let ready = if words.is_some() { unbuilt(t) } else { approvable(t) };
-        if !ready { crate::fail!("{} has no plan that waits for a yes.", t.s("id")); }
+        if !approvable(t) { crate::fail!("{} has no plan that waits for a yes.", t.s("id")); }
         if runner_alive(t) { crate::fail!("{} is busy. Try again in a moment.", t.s("id")); }
-        if let Some(w) = words { queue_text(t.s("id"), w, Obj::new())?; }
         if !plan::approved(t) { let p = t.obj_mut("plan"); p.put("approvedAt", now()); p.put("approvedBy", "you"); }
         t.put("stage", "starting"); t.put("msg", "Starting the build"); t.del("kind"); t.put("since", now()); t.put("failure", Value::Null);
         Ok(Change::Write)
