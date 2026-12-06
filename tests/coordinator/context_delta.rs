@@ -107,7 +107,7 @@ fn the_other_modes_keep_no_cursor_and_capture_only_what_the_models_view_needs() 
     let a = w.add("Fix the parser");
     state::change(&co, |c| { c.put("session", "s1"); true }).unwrap();
     let ctx = |co: &Co| context::capture(co, &json!({ "task": a }), "x", &json!({}));
-    assert!(ctx(&co)["tasks"][0].b("ageMs"), "legacy captures the snapshot");
+    assert!(ctx(&co)["tasks"][0]["ageMs"].is_number(), "legacy captures the snapshot");
     mode("minimal");
     assert_eq!(ctx(&co)["tasks"][0], json!({ "id": a }), "minimal captures the id: the view is made once, when it is sent");
     let (_, v) = block(&co, "r1", &[&a]);
