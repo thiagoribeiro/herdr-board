@@ -13,26 +13,32 @@ use crate::store::tasks::{get, Task};
 
 /// The longest closing note handed over, in characters: a longer one is cut, and its task's `details` has the rest.
 const NOTE_MAX: usize = 4000;
+/// With `worker.handoff compact`: all the notes handed over together are about this long, each at least NOTE_MIN and
+/// at most NOTE_MAX, and a review's findings are never cut.
+const NOTES_MAX: usize = 12000;
+const NOTE_MIN: usize = 1000;
 /// A task's closing note, wherever the board has it: the note itself, the copy the finish line kept, what it said last.
 fn note_of(d: &Task) -> String {
     if let Some((_, n)) = note_stat(d) { if !n.is_empty() { return n; } }
     if let Ok(n) = std::fs::read_to_string(dir_of(d.s("id")).join("closing.md")) { if !n.trim().is_empty() { return n.trim().to_string(); } }
     [d.t("summary"), d.t("said")].into_iter().map(|s| s.trim().to_string()).find(|s| !s.is_empty()).unwrap_or_default()
 }
-/// At most NOTE_MAX characters, and a longer text says where it was cut and where the rest is.
-fn cut(text: &str, id: &str) -> String {
-    match text.char_indices().nth(NOTE_MAX) { Some((i, _)) => format!("{}\n[Cut here: board details {id} has the rest.]", &text[..i]), None => text.to_string() }
+/// At most `max` characters, and a longer text says where it was cut and where the rest is.
+fn cut(text: &str, id: &str, max: usize) -> String {
+    match text.char_indices().nth(max) { Some((i, _)) => format!("{}\n[Cut here: board details {id} has the rest.]", &text[..i]), None => text.to_string() }
 }
 /// One task waited for, as it is now.
-pub fn of(id: &str) -> Value {
+pub fn of(id: &str) -> Value { of_in(id, None) }
+/// `share`: the characters of its note under `compact` (its review is then left whole); none: NOTE_MAX for both.
+fn of_in(id: &str, share: Option<usize>) -> Value {
     if super::far::is_far(id) { return super::far::handed(id); } // a task of another machine: what it said last
     let Some(d) = get(id) else { return json!({ "id": id, "gone": true }) };
     let mut o = obj(json!({ "id": id, "title": d.at("title"), "repo": d.at("repo"), "done": stand_of(id) == Stand::Done, "stage": d.at("stage"), "research": is_research(&d) }));
-    let note = cut(&note_of(&d), id);
+    let note = cut(&note_of(&d), id, share.unwrap_or(NOTE_MAX));
     if !note.is_empty() { o.put("note", note); }
     if d.b("pr") { o.put("pr", d.at("pr").clone()); }
     if d.b("branch") { o.put("branch", d.at("branch").clone()); }
-    if let Some(rv) = crate::store::reviews::current_review(&d) { let f = cut(&crate::gate::findings_text(rv, true), id); if !f.trim().is_empty() { o.put("review", f); } }
+    if let Some(rv) = crate::store::reviews::current_review(&d) { let f = crate::gate::findings_text(rv, true); let f = if share.is_some() { f } else { cut(&f, id, NOTE_MAX) }; if !f.trim().is_empty() { o.put("review", f); } }
     if d.b("prMerged") || d.s("prState") == "merged" || d.b("mergeCommit") { o.put("merged", true); }
     if d.b("mergeCommit") { o.put("commit", d.at("mergeCommit").clone()); }
     if d.at("report").b("link") { o.put("report", d.at("report").at("link").clone()); }
@@ -41,7 +47,9 @@ pub fn of(id: &str) -> Value {
 /// The wait is over (or cut short by you, `early`): the task goes on to a slot like any delegated one, with what it
 /// waited for kept for its first prompt.
 pub fn hand_over(t: &mut Task, early: bool) {
-    let done: Vec<Value> = after_of(t).iter().map(|id| of(id)).collect();
+    let ids = after_of(t);
+    let share = crate::plan::handoff::compact(t).then(|| (NOTES_MAX / ids.len().max(1)).clamp(NOTE_MIN, NOTE_MAX));
+    let done: Vec<Value> = ids.iter().map(|id| of_in(id, share)).collect();
     t.put("afterDone", done);
     if early { t.put("afterEarly", true); }
     for k in ["afterLeft", "afterBlocked"] { t.del(k); }

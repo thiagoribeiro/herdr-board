@@ -6,6 +6,7 @@
 //! mount, so started again after the yes), at/words (when last written, its first line), rounds, was (the plan that went back), review, undone, locked,
 //! ignored, approvedAt/approvedBy, usage/took. The steps are in plan/.
 pub mod build;
+pub mod handoff;
 pub mod lock;
 pub mod presented;
 pub mod review;
@@ -50,7 +51,7 @@ pub const FIRST: &str = "This task starts with a plan (your rules say how): writ
 /// The working agent that writes its own plan. The rule holds for the whole conversation, so it says when it ends.
 pub fn plan_rule(t: &Obj) -> String { format!("This task starts with a plan, and nothing is changed before the plan is approved. Until a message from the board says that your plan is approved: {NOTHING} {WHAT} {} Stopping with the plan written is right in this step: it is not taken for finished work, and nothing is checked or reviewed. {AFTER} Once a message says the plan is approved, build exactly that plan under the rules below; where you have to leave it, say where and why in your closing summary.", how(t)) }
 /// A planner of its own: it never builds.
-pub fn planner_rule(t: &Obj) -> String { format!("You are the planner of this task: you write the plan, and another agent builds from it after the plan is approved. You build nothing: {NOTHING} {WHAT} Write it for an agent that has not seen what you read: name the files and the steps. {} {AFTER}", how(t)) }
+pub fn planner_rule(t: &Obj) -> String { format!("You are the planner of this task: you write the plan, and another agent builds from it after the plan is approved. You build nothing: {NOTHING} {WHAT} Write it for an agent that has not seen what you read: name the files and the steps. {} {AFTER}{}", how(t), if handoff::compact(t) { format!(" {}", handoff::rule(t)) } else { String::new() }) }
 /// The yes, as the plan's own writer hears it.
 pub fn go_words(t: &Obj) -> String {
     if t.at("plan").s("approvedBy") == "nobody" && read_plan(t).is_empty() { return "The plan step is over: it was taken off for this task before a plan was written. Do the task now: from here on the task's rules for the work hold. Do the work, check it, and stop only when it is finished.".into(); }
@@ -59,7 +60,11 @@ pub fn go_words(t: &Obj) -> String {
 /// The same, for an agent that did not write the plan.
 pub fn build_words(t: &Obj) -> String { format!("This task has an approved plan, written by {}: read {} first, and build exactly that plan. Where you have to leave it, say where and why in your closing summary: the review checks the work against the task and against this plan.", if t.at("plan").b("writer") { "a planner" } else { "the agent before you" }, plan_file(t).display()) }
 /// What a builder's first prompt ends with when its task has an approved plan.
-pub fn handed(t: &Task) -> String { let of = source(t); if approved(&of) && !read_plan(&of).is_empty() { build_words(&of) } else { String::new() } }
+pub fn handed(t: &Task) -> String {
+    let of = source(t);
+    if !approved(&of) || read_plan(&of).is_empty() { return String::new(); }
+    match handoff::given(t, &of) { Some(h) => format!("{}\n\n{}", build_words(&of), handoff::words(&h)), None => build_words(&of) }
+}
 /// The plan goes back to its writer.
 pub fn back_words(t: &Obj, words: &str) -> String { back_words_from(t, words, "the human") }
 pub fn back_words_from(t: &Obj, words: &str, from: &str) -> String {
@@ -68,5 +73,6 @@ pub fn back_words_from(t: &Obj, words: &str, from: &str) -> String {
 /// The reviewer of the finished work: against the task and against the plan.
 pub fn review_rule(t: &Task) -> String {
     let of = source(t);
-    if approved(&of) && !read_plan(&of).is_empty() { format!("This task was built from a plan that was approved before the work began: {}. Read it, and check the work against it as well as against the task. Say where the build left the plan, one sentence each, in `offPlan` in your verdict (an empty list when it kept to it). Leaving the plan is a finding only when the result is worse for it or does not do what was asked: then report it by what it does.", plan_file(&of).display()) } else { String::new() }
+    let asked = handoff::given(t, &of).map(|h| format!(" The planner's requirements for the approved plan:\n{}\n", handoff::requirements(&h))).unwrap_or_default();
+    if approved(&of) && !read_plan(&of).is_empty() { format!("This task was built from a plan that was approved before the work began: {}.{asked} Read it, and check the work against it as well as against the task. Say where the build left the plan, one sentence each, in `offPlan` in your verdict (an empty list when it kept to it). Leaving the plan is a finding only when the result is worse for it or does not do what was asked: then report it by what it does.", plan_file(&of).display()) } else { String::new() }
 }
