@@ -14,7 +14,8 @@ pub fn awaits_plan(t: &Task) -> bool { t.s("stage") == "plan" && plan::open(t) }
 /// A plan your yes builds: one that waits for it, one whose yes is starting its build, or one whose step failed once it
 /// was written, also after the yes (never the plan you sent back, come back unchanged).
 pub fn approvable(t: &Task) -> bool {
-    if ["plan", "starting"].contains(&t.s("stage")) { return plan::pending(t); } // "starting": the yes is given, the build not yet
+    if t.s("stage") == "plan" { return plan::pending(t); }
+    if t.s("stage") == "starting" { return plan::approved(t) && plan::pending(t); } // the yes is given, the build not yet
     if t.s("stage") != "failed" || !plan::pending(t) { return false; }
     if plan::approved(t) { return ["plan", "start"].contains(&t.at("failure").s("stage")); }
     let sent_back = t.at("plan").b("was") && plan::plan_mark(t) == t.at("plan").s("was");

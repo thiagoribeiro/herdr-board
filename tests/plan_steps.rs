@@ -162,6 +162,18 @@ fn a_plan_sent_back_once_builds_after_the_revised_plan_is_approved() {
 }
 
 #[test]
+fn a_yes_while_the_plan_step_restarts_does_not_approve_a_plan_nobody_saw() {
+    let w = plan_world(json!({ "plan.approve": "you", "worker.agent": "codex", "review.when": "never" }), "bwrap");
+    w.script(json!({ "worker": [{ "plan": PLAN, "note": "Written." }] }));
+    let id = w.add("Restart");
+    delegate(&id);
+    assert_eq!(settle(&id).s("stage"), "plan");
+    sw::store::tasks::update(&id, |t| { t.put("stage", "starting"); Ok(sw::store::tasks::Change::Write) }).unwrap();
+    assert!(sw::actions::finish_line::approve(&id, None, false).is_err());
+    assert!(!task(&id).at("plan").b("approvedAt"));
+}
+
+#[test]
 fn tell_on_an_approved_plan_still_in_the_plan_stage_starts_the_build_with_the_message() {
     let w = plan_world(json!({ "plan.approve": "you", "worker.agent": "codex", "review.when": "never" }), "bwrap");
     w.script(json!({ "worker": [{ "plan": PLAN, "note": "Written." }, { "status": "working" }] }));

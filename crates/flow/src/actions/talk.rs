@@ -66,8 +66,9 @@ pub fn tell_as(id: &str, text: &str, keep_intent: bool, chat: bool) -> Res<Said>
     cleaning_up(&cur)?;
     crate::budget::admission::task(&cur, "agent")?;
     // A reply after the yes starts the build and goes to the builder with the approved plan.
-    if crate::plan::approved(&cur) && approvable(&cur) {
+    if crate::plan::approved(&cur) && cur.s("stage") != "failed" && approvable(&cur) {
         queue_text(&cid, &words, Obj::new())?;
+        if runner_alive(&cur) { return Ok(say(cur, format!("{cid}: the build is starting: your message goes with it"))); } // the build takes what waits
         let t = start_build_job(&cur)?;
         return Ok(say(t, format!("{cid}: the plan is approved, the build starts with your message")));
     }
