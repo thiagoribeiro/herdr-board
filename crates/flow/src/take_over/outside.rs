@@ -78,21 +78,25 @@ pub fn skill_dirs(p: &Places, env: &Env) -> Vec<PathBuf> {
 }
 /// herdr-superwork's how-to folders: the ones it wrote down, and one in each agent program's skills folder that holds
 /// only its SKILL.md. Taken out of the moved extras.json too. Returns what was removed.
-pub fn undo_superwork_skill(p: &Places, skill_dirs: &[PathBuf]) -> Vec<String> {
+pub fn undo_superwork_skill(p: &Places, skill_dirs: &[PathBuf]) -> Vec<String> { undo_skill(p, skill_dirs, "herdr-superwork") }
+/// The same for the how-to of any older name (`herdr-board`, 1.x's): the extras.json of this version's home folder
+/// lists the folders it wrote, by either name.
+pub fn undo_skill(p: &Places, skill_dirs: &[PathBuf], name: &str) -> Vec<String> {
+    let tail = format!("/{name}");
     let file = p.to.join("data").join("extras.json");
     let mut rec = read_obj(&file).unwrap_or_default();
     let listed = strings(rec.at("skillPaths"));
     // Only inside this home folder: a path written down on another machine (a copied board) is not this one's.
-    let mut dirs: Vec<PathBuf> = listed.iter().filter(|d| d.ends_with("/herdr-superwork")).map(PathBuf::from).filter(|d| d.starts_with(&p.home)).collect();
-    dirs.extend(skill_dirs.iter().map(|d| d.join("herdr-superwork")));
+    let mut dirs: Vec<PathBuf> = listed.iter().filter(|d| d.ends_with(&tail)).map(PathBuf::from).filter(|d| d.starts_with(&p.home)).collect();
+    dirs.extend(skill_dirs.iter().map(|d| d.join(name)));
     let mut gone = vec![];
     for d in dirs {
         if gone.contains(&d.display().to_string()) || !lstat(&d).map(|m| m.is_dir()).unwrap_or(false) { continue; }
         let only = fs::read_dir(&d).map(|r| r.flatten().all(|e| e.file_name() == "SKILL.md")).unwrap_or(false);
-        let named = fs::read_to_string(d.join("SKILL.md")).map(|t| t.contains("name: herdr-superwork")).unwrap_or(false);
+        let named = fs::read_to_string(d.join("SKILL.md")).map(|t| t.contains(&format!("name: {name}\n"))).unwrap_or(false);
         if only && named && fs::remove_dir_all(&d).is_ok() { gone.push(d.display().to_string()); }
     }
-    let keep: Vec<String> = listed.into_iter().filter(|d| !d.ends_with("/herdr-superwork")).collect();
+    let keep: Vec<String> = listed.into_iter().filter(|d| !d.ends_with(&tail)).collect();
     if rec.b("skillPaths") && keep.len() != strings(rec.at("skillPaths")).len() { rec.put("skillPaths", json!(keep)); let _ = crate::store::files::write_json(&file, &Value::Object(rec)); }
     gone
 }

@@ -21,9 +21,9 @@ The setting `board.diffTool` (yours only, as every `board.*` setting) is the com
 Some choices:
 
 ```
-herdr-board set board.diffTool lazygit
-herdr-board set board.diffTool 'git diff {from} | delta --paging always'
-herdr-board set board.diffTool 'nvim -c "DiffviewOpen {from}"'
+herdr-cooker set board.diffTool lazygit
+herdr-cooker set board.diffTool 'git diff {from} | delta --paging always'
+herdr-cooker set board.diffTool 'nvim -c "DiffviewOpen {from}"'
 ```
 
 A command without `{from}` runs as it is. The pane runs it at its own shell with `; exit` after it, so it closes when

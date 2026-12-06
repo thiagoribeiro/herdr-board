@@ -19,7 +19,7 @@ pub fn ask() -> Herdr {
         .map(|j| if j.at("result").at("plugins").is_array() { j.at("result").arr("plugins").to_vec() } else { j.arr("plugins").to_vec() });
     Herdr { version, plugins }
 }
-pub const ID: &str = "herdr-board";
+pub const ID: &str = crate::brand::NAME;
 /// The oldest herdr the plugin works with, where herdr does not say it (herdr-plugin.toml `min_herdr_version`).
 pub const MIN_HERDR: &str = "0.9.3";
 fn ours(h: &Herdr) -> Option<&Value> { h.plugins.as_ref().ok()?.iter().find(|p| p.s("plugin_id") == ID) }
@@ -32,10 +32,16 @@ pub fn check(h: &Herdr) -> Vec<Found> {
     let mut out = vec![];
     let min = ours(h).map(|p| p.t("min_herdr_version")).filter(|m| !m.is_empty()).unwrap_or_else(|| MIN_HERDR.into());
     if newer(&min, v) { out.push(Found::bad(format!("herdr {v} is older than {min}, the oldest the plugin works with"), "Update Herdr, then restart its server.")); }
+    let old = crate::brand::OLD_NAME;
     let Some(p) = list.iter().find(|p| p.s("plugin_id") == ID) else {
-        out.push(Found::bad(format!("The {ID} plugin is not installed in herdr {v}"), format!("Run: herdr plugin install {REPO}")));
+        if list.iter().any(|p| p.s("plugin_id") == old) {
+            out.push(Found::bad(format!("herdr {v} has this program's plugin only by its old name, {old}"), format!("Run: herdr plugin install {REPO} (the {old} plugin is switched off by itself once the new one runs)")));
+        } else { out.push(Found::bad(format!("The {ID} plugin is not installed in herdr {v}"), format!("Run: herdr plugin install {REPO}"))); }
         return out;
     };
+    if list.iter().any(|p| p.s("plugin_id") == old && p.at("enabled") != &json!(false)) {
+        out.push(Found::bad(format!("The old {old} plugin is still on beside {ID}: both answer herdr's events"), format!("Run: herdr plugin disable {old} (or uninstall it)")));
+    }
     let root = p.s("plugin_root");
     let from = if p.at("source").s("kind") == "local" { format!("linked from {}", tilde(root)) } else { "installed from GitHub".into() };
     if !std::path::Path::new(root).join("herdr-plugin.toml").exists() {

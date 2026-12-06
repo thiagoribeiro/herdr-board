@@ -1,5 +1,5 @@
 == the list
- herdr-board  proj
+ herdr-cooker  proj
  All 18  tab next
 ▌ ◐ #5     Max length for task
 ▌          titles
@@ -12,7 +12,7 @@
 ──────────────────────────────
   alt+o open this task's agent
 == the task beside it
- herdr-board  proj
+ herdr-cooker  proj
  All 18  tab next
 ▌ ◐ #5     Max length for task
 ▌          titles
@@ -51,7 +51,7 @@
 ──────────────────────────────
   ↑↓ pick a key · type to find
 == a draft
- herdr-board  proj
+ herdr-cooker  proj
  All 18  tab next
 ▌ ◐ #5     Max length for task
 ▌          titles
@@ -64,7 +64,7 @@
 ──────────────────────────────
   enter add it as a task
 == the next that needs you, answered
- herdr-board  proj
+ herdr-cooker  proj
  All 18  tab next
  ▾ this machine  1 project · …
   ▾ needs you
@@ -77,7 +77,7 @@
 ╰────────────────────────────╯
   enter send to #9's agent
 == the cards
- herdr-board  proj
+ herdr-cooker  proj
  All 18  tab next
 ▌ ◐ #5     Max length for task
 ▌          titles

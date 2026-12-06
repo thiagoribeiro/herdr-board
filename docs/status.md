@@ -1,10 +1,10 @@
 # Status
 
-**`herdr-board status` says in one line per task where every active task stands, and whose move it is.** Nothing is
+**`herdr-cooker status` says in one line per task where every active task stands, and whose move it is.** Nothing is
 asked of a model: it reads the board's own records, as the board's rows do.
 
 ```
-$ herdr-board status
+$ herdr-cooker status
 BRD-1     Finish the review page          ready to approve 2h   you     approve PR#64 · Pass · 1 minor
 BRD-3     Sidebar tree                    working          14h  you     No change for 14h · Finishing
 BRD-7     Dark mode                       to do            1d   you     delegate it
@@ -28,11 +28,11 @@ Pass task ids (or comma-separated ids) to select tasks, including completed ones
 
 ## For scripts
 
-`herdr-board status --json` prints the same as a list, one object per task:
+`herdr-cooker status --json` prints the same as a list, one object per task:
 
 | Field | What it is |
 |---|---|
-| `id` | the task's id (`herdr-board/3`) |
+| `id` | the task's id (`herdr-cooker/3`) |
 | `title`, `stage` | its title and the board's stage for it |
 | `state` | where it stands, in the list's words |
 | `since`, `for` | since when (milliseconds since 1970), and how long, in words (`14h`) |

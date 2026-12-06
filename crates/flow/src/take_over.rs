@@ -1,8 +1,10 @@
 //! Older installs on this machine, taken over by the first run of this version (any run: the board, a command, a hook)
-//! and looked at again by `herdr-board doctor` and `install`: the old herdr-board 0.2's projects set aside and
-//! its entries in herdr's and the agent programs' settings taken out; herdr-superwork's home folder moved into this
-//! one, its paths fixed, its processes and its plugin replaced by this version's, its extras made this version's.
-//! The files are store/old_installs/; what else changes is here. docs/old-installs.md has the whole story.
+//! and looked at again by `herdr-cooker doctor` and `install`: the old herdr-board 0.2's projects set aside and
+//! its entries in herdr's and the agent programs' settings taken out; herdr-superwork's home folder and herdr-board
+//! 1.x's moved into this one, their paths fixed, their processes and plugins replaced by this version's, their extras
+//! made this version's (take_over/board.rs for herdr-board's). The files are store/old_installs/; what else changes is
+//! here. docs/old-installs.md has the whole story.
+pub mod board;
 pub mod herdr_config;
 pub mod look;
 pub mod live;
@@ -19,11 +21,22 @@ use std::path::{Path, PathBuf};
 pub trait Sys {
     /// This version's launcher, as it writes it (flow/send.rs): what the one agents were handed by the old name runs.
     fn launcher(&self) -> Option<String>;
-    /// herdr-superwork's keeper and page server, stopped. Returns what was.
-    fn stop_old(&self, data: &Path) -> Vec<String>;
+    /// An older version's keeper and page server (its program's file named `old…`), stopped. Returns what was.
+    fn stop_old(&self, data: &Path, old: &str) -> Vec<String>;
     fn start_new(&self, stopped: &[String]);
     fn write_config(&self, file: &Path, next: &str) -> Result<(), String>;
-    fn old_plugin_off(&self) -> bool;
+    /// The plugin of an older id, switched off in herdr when it is on.
+    fn old_plugin_off(&self, old: &str) -> bool;
+    /// herdr has this version's plugin (herdr-cooker) installed.
+    fn new_plugin_installed(&self) -> bool;
+}
+/// The launcher an older version handed its agents by its own name, made to run this version: the same text as this
+/// one's, and a program still (written whole, then made runnable again).
+pub fn keep_launcher(old: &Path, sys: &dyn Sys) {
+    let Some(l) = sys.launcher() else { return };
+    if !old.exists() || std::fs::read_to_string(old).ok().as_deref() == Some(l.as_str()) { return; }
+    use std::os::unix::fs::PermissionsExt;
+    if crate::store::files::write_atomic(old, l.as_bytes()).is_ok() { let _ = std::fs::set_permissions(old, std::fs::Permissions::from_mode(0o755)); }
 }
 #[derive(Default, Debug)]
 pub struct Report { pub said: Vec<String>, pub left: Vec<String>, pub stay: Option<PathBuf> }
@@ -41,9 +54,11 @@ fn config_said(what: &[&str]) -> String { format!("the old herdr-board' {}", wha
 /// at what a move just made due.
 pub fn take_over(p: &Places, env: &Env, sys: &dyn Sys, force: bool, wait_ms: i64, swap: &dyn Fn(&Path, &Path) -> bool) -> Report {
     let mut r = Report::default();
-    let (aside, took) = take_files(p, wait_ms, swap);
-    if aside.busy { r.left.push(format!("{} still holds the old herdr-board' projects: its ticker did not stop. Run herdr-board doctor again.", short(&p.to, &p.home))); }
+    let taken = take_files(p, wait_ms, swap);
+    let (aside, took) = (taken.aside, taken.superwork);
+    if aside.busy { r.left.push(format!("{} still holds the old herdr-board' projects: its ticker did not stop. Run herdr-cooker doctor again.", short(&p.board, &p.home))); }
     if took.busy { r.stay = Some(p.superwork.clone()); return r; } // this run works where the folder is
+    if taken.board.busy { r.stay = Some(p.board.clone()); return r; }
     // The rest by one run at a time: another one at it (a process this one started, say) is left to it.
     let Some(_held) = Lock::beside(p, "taking-over", 0) else { return r };
     let file = superwork::record_file(p);
@@ -58,7 +73,7 @@ pub fn take_over(p: &Places, env: &Env, sys: &dyn Sys, force: bool, wait_ms: i64
         r.said.push(legacy_line(&aside.moved, &p.home));
     }
     let home_moved = rec.at("home").s("state") == "done";
-    if took.how.is_some() { r.said.push(format!("herdr-superwork is herdr-board now: everything in {} (tasks, settings, reports, the Coordinator's chat) moved into {}, and {} is a link to it, so whatever still runs carries on.", short(&p.superwork, &p.home), short(&p.to, &p.home), short(&p.superwork, &p.home))); }
+    if took.how.is_some() { r.said.push(format!("herdr-superwork is herdr-cooker now: everything in {} (tasks, settings, reports, the Coordinator's chat) moved into {}, and {} is a link to it, so whatever still runs carries on.", short(&p.superwork, &p.home), short(&p.to, &p.home), short(&p.superwork, &p.home))); }
     // The old version's entries outside its folders.
     let mut text = std::fs::read_to_string(&p.herdr_config).unwrap_or_default();
     let mut config_what: Vec<&str> = vec![];
@@ -78,9 +93,9 @@ pub fn take_over(p: &Places, env: &Env, sys: &dyn Sys, force: bool, wait_ms: i64
     if (force && home_moved) || t.s("superwork") == "due" {
         let data = p.to.join("data");
         let old_launcher = data.join("bin").join(crate::store::move_home::OLD_NAME);
-        if old_launcher.exists() { if let Some(l) = sys.launcher() { if std::fs::read_to_string(&old_launcher).ok().as_deref() != Some(l.as_str()) { let _ = crate::store::files::write_atomic(&old_launcher, l.as_bytes()); } } }
-        let stopped = sys.stop_old(&data);
-        let off = sys.old_plugin_off();
+        keep_launcher(&old_launcher, sys);
+        let stopped = sys.stop_old(&data, crate::store::old_installs::OLD_ID);
+        let off = sys.old_plugin_off(crate::store::old_installs::OLD_ID);
         let fixed = superwork::fix_paths(p);
         superwork::take_plugin_dirs(p);
         let skills = outside::undo_superwork_skill(p, &outside::skill_dirs(p, env));
@@ -95,12 +110,20 @@ pub fn take_over(p: &Places, env: &Env, sys: &dyn Sys, force: bool, wait_ms: i64
         if !done.is_empty() { r.said.push(format!("herdr-superwork: {}.", done.join(", "))); }
         if t.s("superwork") == "due" { t.put("superwork", "done"); }
     }
-    if !config_what.is_empty() || superwork_text {
+    // herdr-board 1.x's: its files once it moved, then its plugin once herdr runs this one.
+    let board_moved = rec.at("board").s("state") == "done";
+    let b = board::files(p, env, sys, &mut t, &mut text, &mut r, force, board_moved);
+    if let Some(s) = b.restart { restart = Some(restart.unwrap_or_default().into_iter().chain(s).collect()); }
+    let plugin = board::plugin(env, sys, &mut t, &mut text, &mut r, force);
+    let board_text = b.config | plugin.unwrap_or(false);
+    let mut written = true;
+    if !config_what.is_empty() || superwork_text || board_text {
         match sys.write_config(&p.herdr_config, &text) {
-            Ok(()) => { if !config_what.is_empty() { r.said.push(format!("Taken out of herdr's config: the old herdr-board' {} (a backup is beside it).", config_what.join(", "))); } if superwork_text { r.said.push("herdr-superwork's key and sidebar rows in herdr's config are herdr-board' now.".into()); } }
-            Err(why) => r.left.push(format!("{} still holds {}: {why}", short(&p.herdr_config, &p.home), if config_what.is_empty() { "herdr-superwork's key and sidebar rows".to_string() } else { config_said(&config_what) })),
+            Ok(()) => { if !config_what.is_empty() { r.said.push(format!("Taken out of herdr's config: the old herdr-board' {} (a backup is beside it).", config_what.join(", "))); } if superwork_text { r.said.push("herdr-superwork's key and sidebar rows in herdr's config are herdr-cooker's now.".into()); } if board_text { r.said.push("herdr-board's key and sidebar rows in herdr's config are herdr-cooker's now.".into()); } }
+            Err(why) => { written = false; r.left.push(format!("{} still holds {}: {why}", short(&p.herdr_config, &p.home), if !config_what.is_empty() { config_said(&config_what) } else if superwork_text { "herdr-superwork's key and sidebar rows".to_string() } else { "herdr-board's key and sidebar rows".to_string() })); }
         }
     }
+    if plugin.is_some() && written { t.put("boardPlugin", "done"); }
     if !t.is_empty() { rec.put("takeOver", Value::Object(t)); }
     if !r.said.is_empty() && !force { add_line(&mut rec, &r.said.join(" ")); }
     if rec != before { let _ = write_json(&file, &Value::Object(rec)); }
@@ -111,7 +134,10 @@ pub fn take_over(p: &Places, env: &Env, sys: &dyn Sys, force: bool, wait_ms: i64
 /// Anything to take over? A look made at every start, so it only looks at what is there.
 pub fn due(p: &Places) -> bool {
     let rec = read_obj(&superwork::record_file(p)).unwrap_or_default();
-    superwork::due(p) || legacy::due(p) || rec.at("takeOver").as_object().map(|t| t.values().any(|v| v == "due")).unwrap_or(false)
+    let t = rec.at("takeOver");
+    // The plugin's part waits for a run of the herdr-cooker plugin: not looked for at every start before that.
+    superwork::due(p) || legacy::due(p) || crate::store::old_installs::board::due(p) || board::plugin_due_here(t)
+        || t.as_object().map(|o| o.iter().any(|(k, v)| k != "boardPlugin" && v == "due")).unwrap_or(false)
 }
 /// Commands that read and change nothing.
 const LOOKS: [&str; 5] = ["help", "--skill", "skill", "version", "docs"];
@@ -123,5 +149,5 @@ pub fn at_start(cmd: &str) {
     let p = places(&home, &env);
     if !due(&p) { return; }
     let r = take_over(&p, &env, &live::Live, false, 3000, &swap_now);
-    if let Some(h) = r.stay { unsafe { std::env::set_var("HERDR_BOARD_HOME", h) }; }
+    if let Some(h) = r.stay { unsafe { std::env::set_var("HERDR_COOKER_HOME", h) }; }
 }

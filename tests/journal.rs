@@ -1,4 +1,4 @@
-//! The local journal and `herdr-board metrics`: lines written by several writers at once stay whole, a half-written
+//! The local journal and `herdr-cooker metrics`: lines written by several writers at once stay whole, a half-written
 //! line spoils nothing, a counter read twice is counted once, the report splits working from waiting for you, what is
 //! not known is not zero, and the journal can be turned off and deleted.
 use crate::common;

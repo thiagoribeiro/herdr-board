@@ -33,7 +33,7 @@ fn built_keys_table() -> Result<String, String> {
     // Another chord for the same thing is named in its row (the shifted and "return" twins of a key are not).
     let also = |k: &crate::board::keys::Key| { let more: Vec<String> = k.keys.iter().skip(1).filter(|c| !c.starts_with("shift+") && **c != "return").map(|c| written(c)).collect(); if more.is_empty() { String::new() } else { format!(". {} does the same", more.join(", ")) } };
     // The command that does the same, each one once (the ? menu shows the one for the selected row, filled in).
-    let cli = |k: &crate::board::keys::Key| { let mut t: Vec<&str> = vec![]; for (_, x) in k.cli { if !t.contains(x) { t.push(x); } } if t.is_empty() { String::new() } else { format!(". From the command line: {}", t.iter().map(|t| format!("`herdr-board {t}`")).collect::<Vec<_>>().join(", ")) } };
+    let cli = |k: &crate::board::keys::Key| { let mut t: Vec<&str> = vec![]; for (_, x) in k.cli { if !t.contains(x) { t.push(x); } } if t.is_empty() { String::new() } else { format!(". From the command line: {}", t.iter().map(|t| format!("`herdr-cooker {t}`")).collect::<Vec<_>>().join(", ")) } };
     let rows = |pick: &dyn Fn(&crate::board::keys::Key) -> bool| -> Result<Vec<Vec<String>>, String> { KEYS.iter().filter(|k| k.doc.is_some() && pick(k)).map(|k| Ok(vec![written(&pair(k.id)), format!("{}{}{}", key_words(k.doc.unwrap())?, also(k), cli(k))])).collect() };
     let heads = |g: &str| match g { "plain" => ("**Plain keys**", "Does"), "ctrl" => ("**`Ctrl`: does something**", "Does"), _ => ("**`Alt`: only shows or hides**", "Shows or hides") };
     let mut parts = vec![];
@@ -57,7 +57,7 @@ fn with_part(file: &str, id: &str, from: &str, body: &str) -> Result<String, Str
     let (start, end) = (format!("<!-- made:{id} "), format!("<!-- /made:{id} -->"));
     let (Some(a), Some(b)) = (text.find(&start), text.find(&end)) else { return Err(format!("{file} has no \"{start}…\" and \"{end}\" lines for its made part")) };
     if b < a { return Err(format!("{file}: its made part's lines are the wrong way round")); }
-    Ok(format!("{}{start}Made by `herdr-board docs` from {from}. Do not edit between these two lines. -->\n{body}\n{}", &text[..a], &text[b..]))
+    Ok(format!("{}{start}Made by `herdr-cooker docs` from {from}. Do not edit between these two lines. -->\n{body}\n{}", &text[..a], &text[b..]))
 }
 /// Every made page that is in git, as it should be now.
 pub fn pages() -> Result<Vec<(String, String)>, String> { PARTS.iter().map(|(f, id, from, make)| Ok((f.to_string(), with_part(f, id, from, &make()?)?))).collect() }

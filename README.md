@@ -1,6 +1,8 @@
-<p align="center"><img src="https://img.shields.io/badge/Herdr%20Board-terminal%20work%20board%20for%20Herdr-2ea44f?style=flat-square&labelColor=24292f" alt="Herdr Board | terminal work board for Herdr" /></p>
+<p align="center"><img src="https://img.shields.io/badge/Herdr%20Cooker-efficiency--first%20orchestration%20for%20Herdr-2ea44f?style=flat-square&labelColor=24292f" alt="Herdr Cooker | efficiency-first orchestration plugin for Herdr" /></p>
 
-<p align="center"><a href="docs/get-started.md"><img src="assets/buttons/install-herdr-board.svg" alt="Install herdr-board" /></a></p>
+<p align="center"><b>Let your agents cook. Less context. Less waste. More software.</b></p>
+
+<p align="center"><a href="docs/get-started.md"><img src="assets/buttons/install-herdr-cooker.svg" alt="Install herdr-cooker" /></a></p>
 
 <p align="center"><sub>✓&nbsp;Free,&nbsp;MIT&nbsp;licensed &nbsp; ✓&nbsp;Runs&nbsp;on&nbsp;your&nbsp;machines,&nbsp;no&nbsp;hosted&nbsp;service &nbsp; ✓&nbsp;Linux&nbsp;and&nbsp;macOS,&nbsp;Herdr&nbsp;0.9.3+</sub></p>
 
@@ -8,9 +10,12 @@ You get back from the coffee machine. In the board's list, one task sits under `
 limit halfway through the work. Another sits there too: the reviewer found a problem in a change. You want to know
 what each one needs from you, and you don't want to walk through four panes to find out.
 
-That is the whole job of Herdr Board. It runs your coding agents in [Herdr](https://herdr.dev), one task per
-worktree and branch, keeps track of where each one stands, and holds the merge until you say yes. Your own checkout
-is never touched.
+That is the whole job of Herdr Cooker, the efficiency-first orchestration plugin for Herdr. It runs your coding agents
+in [Herdr](https://herdr.dev), one task per worktree and branch, keeps track of where each one stands on its work
+board, and holds the merge until you say yes. Your own checkout is never touched.
+
+Herdr Cooker was called herdr-board up to 1.x. An older install moves over by itself:
+[older installs](docs/old-installs.md).
 
 ## A task from start to merge
 
@@ -41,10 +46,10 @@ reply.
 ## What sets it apart
 
 - **Routing per task.** Set `route.mode coordinator` and the Coordinator picks a model for each task from your own
-  catalog (`~/.herdr-board/models.toml`) and records the reason. The default is `none`: every task runs on the agent
+  catalog (`~/.herdr-cooker/models.toml`) and records the reason. The default is `none`: every task runs on the agent
   you set. You can also name a program and model per role, for every task, one repo or one task, and the nearest
-  setting wins: `herdr-board delegate 12 --worker.agent codex/gpt-6.1-sol` for one task, or
-  `herdr-board set reviewer.agent claude/opus --repo my-app` for a repo. [Models and effort](docs/models.md) and
+  setting wins: `herdr-cooker delegate 12 --worker.agent codex/gpt-6.1-sol` for one task, or
+  `herdr-cooker set reviewer.agent claude/opus --repo my-app` for a repo. [Models and effort](docs/models.md) and
   [agent programs](docs/agents.md) list what each program accepts.
 - **Fallback when an agent cannot go on.** `worker.fallback` is a list of agents tried in order, and it is `none` by
   default, so nothing changes until you set one. The next agent takes over only when the working agent's provider is
@@ -53,7 +58,7 @@ reply.
   way. Nothing is promised beyond that: a takeover does not fix a bad plan, and when the list runs out the task waits
   for you. [Fallback](docs/fallback.md) and [handing over](docs/handing-over.md) describe the details.
 - **Notes per project.** `worker.notes` gives an agent only the Markdown notes that bear on its task, from a repo's
-  entry or from one task. A repo's `.herdr-board.json` names its setup and check commands. The Coordinator reads a
+  entry or from one task. A repo's `.herdr-cooker.json` names its setup and check commands. The Coordinator reads a
   folder of your own notes separately ([the Coordinator's notes](docs/coordinator-notes.md)); see
   [task notes](docs/task-notes.md).
 - **Plans, attempts and limits.** Ask for [a plan first](docs/plan.md), [several attempts with one kept](docs/attempts.md),
@@ -74,8 +79,8 @@ You need:
 Install the plugin and open the board:
 
 ```bash
-herdr plugin install thiagoribeiro/herdr-board
-herdr plugin action invoke open --plugin herdr-board   # or run the action "Open the work board" in Herdr
+herdr plugin install thiagoribeiro/herdr-cooker
+herdr plugin action invoke open --plugin herdr-cooker   # or run the action "Open the work board" in Herdr
 ```
 
 On Linux the plugin downloads one prebuilt program. On macOS the install builds the same program with Cargo, which
@@ -86,15 +91,15 @@ takes a few minutes. There is no Node and no npm. Then:
 - Press `?` to see every key.
 
 [Getting started](docs/get-started.md) covers the first run and [installing](docs/install.md) covers removing the plugin.
-Check the setup at any time with `herdr-board doctor`: it checks the program, the plugin, your agent programs, free
+Check the setup at any time with `herdr-cooker doctor`: it checks the program, the plugin, your agent programs, free
 disk space and leftover worktrees, and exits non-zero when something needs fixing.
 [Troubleshooting](docs/troubleshooting.md#the-health-check) lists every check.
 
 To update:
 
 ```bash
-herdr-board update           # the newest release
-herdr-board update 1.5.1     # a given version
+herdr-cooker update           # the newest release
+herdr-cooker update 1.5.1     # a given version
 ```
 
 ## Questions
@@ -120,7 +125,7 @@ removed, unless they hold unsaved or unmerged work. `workspace.cleanup false` ke
 
 ### Where do tasks live?
 
-In `~/.herdr-board/` by default: settings, one folder per task with its closing note and review evidence, the
+In `~/.herdr-cooker/` by default: settings, one folder per task with its closing note and review evidence, the
 Coordinator's chat, automations and reports. [The home folder](docs/home-folder.md) lists every file.
 
 ### Can I run several boards?
@@ -156,9 +161,9 @@ an automation runs with nobody watching. Use `worker.access ask`, [a plan first]
 
 ## License
 
-Herdr Board is released under the [MIT License](LICENSE). Copyright (c) 2026 Elias Stravik.
+Herdr Cooker is released under the [MIT License](LICENSE). Copyright (c) 2026 Elias Stravik.
 
 ## Acknowledgments
 
-Herdr Board started from [herdr-projects](https://github.com/eliasstravik/shepherdr/tree/legacy-herdr-projects) by
+Herdr Cooker started from [herdr-projects](https://github.com/eliasstravik/shepherdr/tree/legacy-herdr-projects) by
 Elias Stravik, the terminal board for Herdr that this project grew out of. Thank you for the original design.

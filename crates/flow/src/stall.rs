@@ -1,6 +1,6 @@
 //! A task that stopped moving, found by fixed rules and never by a model: too long in the same stage (`stall.after`),
 //! a pull request GitHub finds in conflict with main (`prConflict`, housekeeping/prs.rs), or main that could not be
-//! fetched, with the time of the last try. The board's row, herdr's sidebar and `herdr-board status` say it, and the
+//! fetched, with the time of the last try. The board's row, herdr's sidebar and `herdr-cooker status` say it, and the
 //! first two are also `board.notify` events (notify.rs). docs/troubleshooting.md.
 use crate::json::*;
 use crate::shown::words::age;

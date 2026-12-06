@@ -37,8 +37,9 @@ fn the_old_herdr_projects_alone_is_set_aside_whole_and_its_entries_outside_are_t
     assert!(!exists(&m.at(".config/herdr-board")) && !exists(&m.p.plugin_state.join("herdr-board")));
     assert_eq!(read(&m.p.plugin_state.join("herdr-board-legacy/handoff.json")), "{}");
     // This version's home folder holds only its own record now.
-    assert_eq!(std::fs::read_dir(m.at(".herdr-board")).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect::<Vec<_>>(), vec!["moved.json"]);
-    assert_eq!(r.said[0], "The old herdr-board (0.2) kept its projects in ~/.herdr-board: they are in ~/.herdr-board-legacy now, as they were, its settings in ~/.config/herdr-board-legacy. Nothing in them was changed or deleted.");
+    // This version's home folder holds only its own record now; the old name is free.
+    assert_eq!(std::fs::read_dir(m.at(".herdr-cooker")).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect::<Vec<_>>(), vec!["moved.json"]);
+    assert!(!exists(&m.at(".herdr-board")));
     // Its key, its tab bar line and its sidebar rows are gone from herdr's config; herdr's own rows come back; another
     // binding stays.
     let c = read(&m.p.herdr_config);
@@ -52,7 +53,7 @@ fn the_old_herdr_projects_alone_is_set_aside_whole_and_its_entries_outside_are_t
     assert!(!exists(&m.at(".claude/skills/autoproject")) && !exists(&m.at(".local/bin/herdr-board")));
     assert!(r.said.iter().any(|l| l == "Taken out of herdr's config: the old herdr-board' tab bar, sidebar, key (a backup is beside it)."), "{:?}", r.said);
     assert_eq!(*f.calls.borrow(), vec!["config"]);
-    let rec = read_obj(&m.at(".herdr-board/moved.json")).unwrap();
+    let rec = read_obj(&m.at(".herdr-cooker/moved.json")).unwrap();
     assert_eq!((rec.at("takeOver").s("legacy"), rec.at("told")), ("done", &json!(false)));
     assert!(rec.s("line").starts_with("The old herdr-board (0.2) kept its projects"));
     // A second run finds nothing to do and changes nothing.
@@ -72,11 +73,11 @@ fn herdr_superwork_alone_moves_into_the_new_home_with_its_paths_fixed_and_its_ex
     let m = machine(&w.base);
     m.superwork();
     let s = m.at(".herdr-superwork");
-    let (old, new) = (s.display().to_string(), m.at(".herdr-board").display().to_string());
+    let (old, new) = (s.display().to_string(), m.at(".herdr-cooker").display().to_string());
     let before = all(&s);
     let f = Fake { old_running: true, plugin_on: std::cell::RefCell::new(true), ..Default::default() };
     let r = m.run(&f);
-    let to = m.at(".herdr-board");
+    let to = m.at(".herdr-cooker");
     // The folder itself moved; the old name is a link to it, so an old path still reaches every file.
     assert!(is_link(&s) && std::fs::canonicalize(&s).unwrap() == to);
     assert!(!is_link(&to) && to.is_dir());
@@ -84,33 +85,33 @@ fn herdr_superwork_alone_moves_into_the_new_home_with_its_paths_fixed_and_its_ex
     // The paths the board reads back are the new ones; the repo's name in a task's id stays; another folder's path
     // that only starts the same stays.
     let t = read(&to.join("data/tasks/herdr-superwork/7/task.json"));
-    assert_eq!(t, format!(r#"{{"id":"herdr-superwork/7","repo":"herdr-superwork","note":"{new}/data/tasks/herdr-superwork/7/closing-note.md","report":"~/.herdr-board/reports/herdr-superwork/7/","other":"{old}-elsewhere/x"}}"#));
-    assert!(read(&to.join("data/tasks/herdr-superwork/7/hook-agent.json")).contains(&format!("'{new}/data/bin/herdr-board' turn-ended")));
+    assert_eq!(t, format!(r#"{{"id":"herdr-superwork/7","repo":"herdr-superwork","note":"{new}/data/tasks/herdr-superwork/7/closing-note.md","report":"~/.herdr-cooker/reports/herdr-superwork/7/","other":"{old}-elsewhere/x"}}"#));
+    assert!(read(&to.join("data/tasks/herdr-superwork/7/hook-agent.json")).contains(&format!("'{new}/data/bin/herdr-cooker' turn-ended")));
     // What is kept as it was stays so: an artifact, the Coordinator's chat folder, a report, an older copy.
     for f in ["data/tasks/herdr-superwork/7/artifacts/check.txt", "data/coordinator/default/chat/notes.md", "reports/herdr-superwork/7/report.md", "data-0.2.0/keeper.json"] { assert_eq!(read(&to.join(f)), before[f], "{f}"); }
     // The launcher agents were handed by the old name runs this version.
     assert_eq!(read(&to.join("data/bin/herdr-superwork")), LAUNCHER);
     // Its processes: stopped, and this version's started last, once the record says all is done (what they start
     // finds nothing left to take over); its plugin switched off.
-    assert_eq!(*f.calls.borrow(), vec![format!("stop {new}/data"), "config".into(), "start keeper,page server".into()]);
+    assert_eq!(*f.calls.borrow(), vec![format!("stop herdr-superwork {new}/data"), "config".into(), "start keeper,page server".into()]);
     // herdr's config: its blocks are this version's, with the same key; a binding of one of its actions names ours.
     let c = read(&m.p.herdr_config);
     assert!(!c.contains("herdr-superwork"), "{c}");
-    assert!(c.contains(&sw::extras::block_text("key", "prefix+a")) && c.contains(&sw::extras::block_text("sidebar", "")) && c.contains("command = \"herdr-board.coordinator\""), "{c}");
+    assert!(c.contains(&sw::extras::block_text("key", "prefix+a")) && c.contains(&sw::extras::block_text("sidebar", "")) && c.contains("command = \"herdr-cooker.coordinator\""), "{c}");
     // Its how-to folders are gone, and from the record of what the plugin wrote; another path there stays.
     for d in [".claude/skills", ".codex/skills"] { assert!(!exists(&m.at(d).join("herdr-superwork"))); }
     let x = read_obj(&to.join("data/extras.json")).unwrap();
     assert_eq!(strings(x.at("skillPaths")), vec![m.at("elsewhere/mine").display().to_string()]);
     assert_eq!(x.at("webUiLinks"), &json!([{ "https": 8751, "now": "http://127.0.0.1:7327" }])); // the web UI's link carries over
-    // herdr's folders for the plugin: what herdr-superwork's held is herdr-board' now.
-    assert_eq!(read(&m.p.plugin_config.join("herdr-board/settings.toml")), "x = 1\n");
+    // herdr's folders for the plugin: what herdr-superwork's held is herdr-cooker's now.
+    assert_eq!(read(&m.p.plugin_config.join("herdr-cooker/settings.toml")), "x = 1\n");
     assert!(!exists(&m.p.plugin_config.join("herdr-superwork")) && !exists(&m.p.plugin_state.join("herdr-superwork")));
     // The record: the old moves stay as they were, this one beside them, and the Coordinator's old folder is found.
     let rec = read_obj(&to.join("moved.json")).unwrap();
     assert_eq!(rec.at("data").s("to"), format!("{old}/data"));
     assert_eq!((rec.at("home").s("from"), rec.at("home").s("to"), rec.at("home").s("state")), (old.as_str(), new.as_str(), "done"));
     assert_eq!(rec.at("takeOver").s("superwork"), "done");
-    assert!(r.said[0].starts_with("herdr-superwork is herdr-board now: everything in ~/.herdr-superwork (tasks, settings, reports, the Coordinator's chat) moved into ~/.herdr-board"), "{:?}", r.said);
+    assert!(r.said[0].starts_with("herdr-superwork is herdr-cooker now: everything in ~/.herdr-superwork (tasks, settings, reports, the Coordinator's chat) moved into ~/.herdr-cooker"), "{:?}", r.said);
     assert!(r.said[1].contains("its keeper and page server restarted on this version, its plugin switched off in herdr, its how-to replaced"), "{:?}", r.said);
     assert_eq!((rec.s("line"), rec.at("told")), (r.said.join(" ").as_str(), &json!(false)));
     // Twice: nothing more happens.
@@ -121,7 +122,7 @@ fn herdr_superwork_alone_moves_into_the_new_home_with_its_paths_fixed_and_its_ex
     assert!(again.said.is_empty() && f2.calls.borrow().is_empty());
     assert_eq!((all(&m.home), read(&m.p.herdr_config)), (home, config));
     let d = m.doctor(&Fake::default());
-    assert!(d.iter().any(|l| l.starts_with("herdr-superwork: moved into ~/.herdr-board on ") && l.contains("~/.herdr-superwork is a link to it")), "{d:?}");
+    assert!(d.iter().any(|l| l.starts_with("herdr-superwork: moved into ~/.herdr-cooker on ") && l.contains("~/.herdr-superwork is a link to it")), "{d:?}");
 }
 
 #[test]
@@ -133,11 +134,11 @@ fn both_the_old_projects_are_set_aside_first_and_herdr_superwork_takes_the_name_
     let (root, sw_files) = (all(&m.at(".herdr-board")), all(&m.at(".herdr-superwork")).into_keys().collect::<Vec<_>>());
     let r = m.run(&Fake::default());
     assert_eq!(all(&m.at(".herdr-board-legacy")), root);
-    let to = m.at(".herdr-board");
+    let to = m.at(".herdr-cooker");
     let now: Vec<String> = all(&to).into_keys().collect();
     assert!(sw_files.iter().all(|f| now.contains(f)));
     assert!(!now.iter().any(|f| f.contains("PROJECT.md") || f.starts_with(".ticker")), "{now:?}");
-    assert!(r.said[0].starts_with("The old herdr-board (0.2) kept its projects") && r.said[1].starts_with("herdr-superwork is herdr-board now"), "{:?}", r.said);
+    assert!(r.said[0].starts_with("The old herdr-board (0.2) kept its projects") && r.said[1].starts_with("herdr-superwork is herdr-cooker now"), "{:?}", r.said);
     // herdr's config: the old version's entries gone, herdr-superwork's made this version's, in one change.
     let c = read(&m.p.herdr_config);
     assert!(!c.contains("herdr-superwork") && !c.contains("open-popup") && !c.contains("$hp_") && c.contains(&sw::extras::block_text("key", "prefix+a")), "{c}");

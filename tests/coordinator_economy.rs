@@ -242,9 +242,9 @@ fn real_programs_summary_survives_the_originating_command() {
     std::fs::set_permissions(&helper, std::fs::Permissions::from_mode(0o755)).unwrap();
     let reply = w.base.join("reply.json");
     std::fs::write(&reply, json!({ "result": body().to_string(), "usage": { "input_tokens": 17, "output_tokens": 9 } }).to_string()).unwrap();
-    let output = std::process::Command::new(env!("CARGO_BIN_EXE_herdr-board"))
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_herdr-cooker"))
         .args(["housekeep"]).current_dir(&w.root).process_group(0)
-        .env("PATH", format!("{}:/usr/bin:/bin", bin.display())).env("HERDR_BOARD_INLINE", "0")
+        .env("PATH", format!("{}:/usr/bin:/bin", bin.display())).env("HERDR_COOKER_INLINE", "0")
         .env("HERDR_SOCKET_PATH", "/nonexistent").env("SUMMARY_REPLY_FILE", &reply).output().unwrap();
     assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);

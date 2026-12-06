@@ -1,5 +1,5 @@
 == the list
- herdr-board  proj
+ herdr-cooker  proj
  All 18   Needs 5   Blocked 4   Working 9   Review 2   To do 2   Done 1
    ! #12    Max length for task titles                        R#1 PR#123456   1m
             The pull request's checks fail
@@ -24,7 +24,7 @@
 ────────────────────────────────────────────────────────────────────────────────
   alt+o open this task's agent · space talk to the agent · ? all keys
 == the task beside it
- herdr-board  proj
+ herdr-cooker  proj
  All 18   Needs 5   Blocked 4   Working 9   Review 2   To do 2   Done 1
    ✗ #13    Max length for task titles                                        1m
             Conflict with main
@@ -99,7 +99,7 @@
 ────────────────────────────────────────────────────────────────────────────────
   ↑↓ pick a key · enter press it · esc close the menu · type to find
 == a draft
- herdr-board  proj
+ herdr-cooker  proj
  All 18   Needs 5   Blocked 4   Working 9   Review 2   To do 2   Done 1
    ! #12    Max length for task titles                        R#1 PR#123456   1m
             The pull request's checks fail
@@ -124,7 +124,7 @@
 ────────────────────────────────────────────────────────────────────────────────
   enter add it as a task · ctrl+s add it and put an agent on it · esc put away
 == the next that needs you, answered
- herdr-board  proj
+ herdr-cooker  proj
  All 18   Needs 5   Blocked 4   Working 9   Review 2   To do 2   Done 1
  ▾ this machine  1 project · 18 tasks
    ▾ needs you
@@ -149,7 +149,7 @@
 ╰──────────────────────────────────────────────────────────────────────────────╯
   enter send to #9's agent · shift+enter new line · esc put away
 == the cards
- herdr-board  proj
+ herdr-cooker  proj
  All 18   Needs 5   Blocked 4   Working 9   Review 2   To do 2   Done 1
   ╭────────────────────────────────────────────────────────────────────────────╮
   │  ◇ #4     Max length for task titles                                    1m │

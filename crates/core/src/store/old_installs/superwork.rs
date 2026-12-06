@@ -1,5 +1,5 @@
 //! herdr-superwork's home folder, taken over: ~/.herdr-superwork (its data, settings, reports, the Coordinator's chat,
-//! the copies an older version kept) becomes ~/.herdr-board in the three whole steps of the one-time move
+//! the copies an older version kept) becomes ~/.herdr-cooker in the three whole steps of the one-time move
 //! (move_home.rs: no moment without either path, a cut-off run finished by the next), and ~/.herdr-superwork is left a
 //! link to it, so an agent or a process that still holds an old path carries on. Then the paths written inside the
 //! board's own files are made the new ones, and so is the command agents were handed.
@@ -24,7 +24,7 @@ pub struct Took { pub how: Option<String>, pub busy: bool }
 pub fn take_home(p: &Places, swap: &dyn Fn(&Path, &Path) -> bool) -> Took {
     if !due(p) { return Took::default(); }
     if !old_entries(&p.to).is_empty() { return Took { busy: true, ..Default::default() }; } // never mixed with them
-    let part = Part { what: "home", from: p.superwork.clone(), to: p.to.clone(), key: "HERDR_BOARD_HOME" };
+    let part = Part { what: "home", from: p.superwork.clone(), to: p.to.clone(), key: "HERDR_COOKER_HOME" };
     let file = p.superwork.join("moved.json");
     let mut rec = read_obj(&file).unwrap_or_default();
     let how = move_one(&part, &mut rec, &file, &p.superwork.join("set-aside"), swap).ok().flatten();
@@ -42,11 +42,13 @@ pub fn take_home(p: &Places, swap: &dyn Fn(&Path, &Path) -> bool) -> Took {
 
 /// `text` with every path into the old folder made the same path into the new one; the launcher agents were handed
 /// becomes the new one. Only whole names: `~/.herdr-superwork-x` is another folder and stays.
-pub fn fix_text(text: &str, p: &Places) -> String {
-    let (from, to) = (p.superwork.display().to_string(), p.to.display().to_string());
+pub fn fix_text(text: &str, p: &Places) -> String { fix_text_from(text, p, &p.superwork, super::OLD_ID) }
+/// The same for any older home folder `old`, whose launcher went by the name `old_bin`.
+pub fn fix_text_from(text: &str, p: &Places, old: &Path, old_bin: &str) -> String {
+    let (from, to, bin) = (old.display().to_string(), p.to.display().to_string(), super::ID);
     let tilde = |x: &Path| x.strip_prefix(&p.home).ok().map(|r| format!("~/{}", r.display()));
-    let mut pairs = vec![(format!("{from}/data/bin/herdr-superwork"), format!("{to}/data/bin/herdr-board")), (from.clone(), to.clone())];
-    if let (Some(f), Some(t)) = (tilde(&p.superwork), tilde(&p.to)) { pairs.push((format!("{f}/data/bin/herdr-superwork"), format!("{t}/data/bin/herdr-board"))); pairs.push((f, t)); }
+    let mut pairs = vec![(format!("{from}/data/bin/{old_bin}"), format!("{to}/data/bin/{bin}")), (from.clone(), to.clone())];
+    if let (Some(f), Some(t)) = (tilde(old), tilde(&p.to)) { pairs.push((format!("{f}/data/bin/{old_bin}"), format!("{t}/data/bin/{bin}"))); pairs.push((f, t)); }
     let mut out = text.to_string();
     for (a, b) in pairs { out = replace_whole(&out, &a, &b); }
     out
@@ -68,16 +70,19 @@ fn replace_whole(text: &str, a: &str, b: &str) -> String {
 /// The board's own files in the moved folder, fixed: what it reads back (json, jsonl, a task's rules and notes).
 /// Not what is kept as it was: a task's artifacts, the Coordinator's chat folder, reports, the older copies. A
 /// changed file keeps its time, which some of the board's looks go by. Returns how many files changed.
-pub fn fix_paths(p: &Places) -> usize {
-    fn walk(d: &Path, p: &Places, n: &mut usize) {
+pub fn fix_paths(p: &Places) -> usize { fix_paths_from(p, &p.superwork, super::OLD_ID) }
+/// The same for any older home folder `old`, whose launcher went by the name `old_bin`.
+pub fn fix_paths_from(p: &Places, old: &Path, old_bin: &str) -> usize {
+    let fix = |text: &str| fix_text_from(text, p, old, old_bin);
+    fn walk(d: &Path, fix: &dyn Fn(&str) -> String, n: &mut usize) {
         for e in fs::read_dir(d).into_iter().flatten().flatten() {
             let f = e.path();
             let Ok(m) = fs::symlink_metadata(&f) else { continue };
             let name = e.file_name().to_string_lossy().into_owned();
-            if m.is_dir() { if !["artifacts", "chat", "locks"].contains(&name.as_str()) { walk(&f, p, n); } continue; }
+            if m.is_dir() { if !["artifacts", "chat", "locks"].contains(&name.as_str()) { walk(&f, fix, n); } continue; }
             if !m.is_file() || !(name.ends_with(".json") || name.ends_with(".jsonl") || name.ends_with(".md")) { continue; }
             let Ok(text) = fs::read_to_string(&f) else { continue };
-            let next = fix_text(&text, p);
+            let next = fix(&text);
             if next == text { continue; }
             let tmp = PathBuf::from(format!("{}.{}.fix", f.display(), std::process::id()));
             if fs::write(&tmp, &next).is_err() { let _ = fs::remove_file(&tmp); continue; }
@@ -87,15 +92,17 @@ pub fn fix_paths(p: &Places) -> usize {
         }
     }
     let mut n = 0;
-    for d in ["data", "settings"] { walk(&p.to.join(d), p, &mut n); } // not moved.json: its old moves stay as they were
+    for d in ["data", "settings"] { walk(&p.to.join(d), &fix, &mut n); } // not moved.json: its old moves stay as they were
     n
 }
-/// herdr's config and state folders for herdr-superwork, taken over into herdr-board': each thing in them that the
+/// herdr's config and state folders for herdr-superwork, taken over into herdr-cooker's (any older id's: take_plugin_dirs_from): each thing in them that the
 /// new one does not have goes there. An emptied old folder goes. Returns what moved.
-pub fn take_plugin_dirs(p: &Places) -> Vec<String> {
+pub fn take_plugin_dirs(p: &Places) -> Vec<String> { take_plugin_dirs_from(p, super::OLD_ID) }
+/// The same for the plugin of any older id.
+pub fn take_plugin_dirs_from(p: &Places, old_id: &str) -> Vec<String> {
     let mut moved = vec![];
     for base in [&p.plugin_config, &p.plugin_state] {
-        let (from, to) = (base.join(super::OLD_ID), base.join(super::ID));
+        let (from, to) = (base.join(old_id), base.join(super::ID));
         if !lstat(&from).map(|m| m.is_dir()).unwrap_or(false) { continue; }
         for e in fs::read_dir(&from).into_iter().flatten().flatten() {
             let dest = to.join(e.file_name());

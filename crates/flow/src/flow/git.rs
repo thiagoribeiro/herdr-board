@@ -105,8 +105,8 @@ pub fn brings_nothing(dir: &Path, tip: &str, onto: &str) -> bool {
     match (git_out(dir, &["merge-tree", "--write-tree", onto, tip]), tree(onto)) { (Ok(m), Ok(t)) => m.lines().next() == Some(t.as_str()), _ => false }
 }
 /// The board's own comments on a pull request are posted as the logged-in user: each ends with this mark.
-pub const BOARD_COMMENT: &str = "\n\n<!-- herdr-board -->";
-pub fn board_comment(body: &str) -> bool { body.contains("<!-- herdr-board -->") || { let b = body.trim_start(); b.starts_with("**Review ·") || (b.starts_with("**Review ") && b[9..].split(' ').next().map(|n| n.bytes().all(|c| c.is_ascii_digit())).unwrap_or(false) && b.contains(" · ")) } }
+pub const BOARD_COMMENT: &str = "\n\n<!-- herdr-cooker -->";
+pub fn board_comment(body: &str) -> bool { body.contains("<!-- herdr-cooker -->") || { let b = body.trim_start(); b.starts_with("**Review ·") || (b.starts_with("**Review ") && b[9..].split(' ').next().map(|n| n.bytes().all(|c| c.is_ascii_digit())).unwrap_or(false) && b.contains(" · ")) } }
 /// Who is logged in to GitHub here: the human. Asked once a day; "" when gh cannot say.
 pub fn gh_user(cwd: &Path) -> String {
     let file = data_dir().join("gh-user.json");

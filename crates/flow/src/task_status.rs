@@ -40,7 +40,7 @@ pub fn tasks(ids: &[String], all: bool, repo: &str) -> Res<Vec<Obj>> {
     let found = if ids.is_empty() { list(ListOpts { include_archived: all, ..Default::default() }) } else { ids.iter().flat_map(|s| s.split(',')).map(find).collect::<Res<_>>()? };
     Ok(found.into_iter().filter(|t| repo.is_empty() || t.s("repo") == repo).collect())
 }
-/// What `herdr-board status` and the chat's `!status` say: a snapshot of each task named, else of each one not done
+/// What `herdr-cooker status` and the chat's `!status` say: a snapshot of each task named, else of each one not done
 /// (`all`: every one), of `repo` when one is given, as it is live now.
 pub fn status(ids: &[String], all: bool, repo: &str) -> Res<Vec<Value>> {
     let live = crate::flow::live::board(true);

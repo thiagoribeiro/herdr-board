@@ -1,12 +1,12 @@
 # Evaluating agents: quality, usage and friction
 
-`herdr-board evaluate` provides a fixed initial suite, records explicit assessments of real tasks, and compares paired
+`herdr-cooker evaluate` provides a fixed initial suite, records explicit assessments of real tasks, and compares paired
 trials. It never starts an agent, creates a task, approves work or changes a model. Running a real evaluation is opt-in
 through ordinary tasks and their usual limits, checks and independent review.
 
 ## The initial suite
 
-`herdr-board evaluate cases --json` lists the setup, request and acceptance criteria for eight scenarios:
+`herdr-cooker evaluate cases --json` lists the setup, request and acceptance criteria for eight scenarios:
 
 | Case | What it exercises |
 |---|---|
@@ -65,8 +65,8 @@ does not automatically verify the truth of human evidence or claim that a named 
 For example, with the tasks already executed on a scratch board:
 
 ```sh
-export HERDR_BOARD_HOME=/tmp/herdr-evaluation/board
-herdr-board evaluate record proj/1 --assessment /tmp/herdr-evaluation/assessment.json --json
+export HERDR_COOKER_HOME=/tmp/herdr-evaluation/board
+herdr-cooker evaluate record proj/1 --assessment /tmp/herdr-evaluation/assessment.json --json
 ```
 
 The command prints a versioned record. It refreshes task usage and includes delivery/check/review references. Work
@@ -78,7 +78,7 @@ failure. A positive assessment never changes the task's approval or gate.
 Collect each variant's temporary records outside repositories as JSON Lines or a JSON array, then run:
 
 ```sh
-herdr-board evaluate compare /tmp/herdr-evaluation/baseline.jsonl /tmp/herdr-evaluation/candidate.jsonl --json
+herdr-cooker evaluate compare /tmp/herdr-evaluation/baseline.jsonl /tmp/herdr-evaluation/candidate.jsonl --json
 ```
 
 Every case, input identity and trial number must have a counterpart. Duplicate trials, mixed variants and inconsistent

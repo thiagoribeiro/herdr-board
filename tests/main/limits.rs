@@ -14,6 +14,7 @@ macro_rules! limits {
         mod merge_rest;
         mod model_refused;
         mod notify;
+        mod old_names;
         mod old_suggestions;
         mod plan;
         mod plan_modes;

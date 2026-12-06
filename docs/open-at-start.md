@@ -1,7 +1,7 @@
 # The board at herdr's start
 
 **When herdr starts, the board is there, once.** herdr's startup hook (`[[startup]]` in `herdr-plugin.toml`) starts
-`herdr-board ensure-open`, a process of its own, so herdr's start waits for nothing. It also opens with no tasks at
+`herdr-cooker ensure-open`, a process of its own, so herdr's start waits for nothing. It also opens with no tasks at
 all, and it asks no agent anything: only herdr.
 
 - **One board, never two.** It keeps the board that runs (its note in the board's data folder, its process alive), or
@@ -57,9 +57,9 @@ keyboard stays where it was). A board the keeper never saw is left to herdr's st
 
 | Setting | Default | |
 |---|---|---|
-| `board.openOnStartup` | `true` | `herdr-board set board.openOnStartup false`: herdr's start opens nothing; the board key still does |
-| `board.keepOpen` | `true` | `herdr-board set board.keepOpen false`: a board that crashed or whose tab closed stays closed |
-| `board.focusOnStartup` | `true` | `herdr-board set board.focusOnStartup false`: it opens, and the keyboard stays where herdr put it |
+| `board.openOnStartup` | `true` | `herdr-cooker set board.openOnStartup false`: herdr's start opens nothing; the board key still does |
+| `board.keepOpen` | `true` | `herdr-cooker set board.keepOpen false`: a board that crashed or whose tab closed stays closed |
+| `board.focusOnStartup` | `true` | `herdr-cooker set board.focusOnStartup false`: it opens, and the keyboard stays where herdr put it |
 
 With `board.open` set to `popup`, herdr's start opens nothing: the popup is the key's only ([the board](board.md)).
 

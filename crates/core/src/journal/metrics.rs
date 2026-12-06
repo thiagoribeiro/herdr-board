@@ -1,4 +1,4 @@
-//! `herdr-board metrics [--since 7d] [--repo NAME] [--task ID] [--json] [--delete]`: the journal read into small
+//! `herdr-cooker metrics [--since 7d] [--repo NAME] [--task ID] [--json] [--delete]`: the journal read into small
 //! numbers, with no model call: tokens per task and per role, review rounds, and the time from creation to merge split
 //! into working and waiting for you. What the journal does not know is `null` / `-`, never 0: a task with no usage
 //! event has unknown tokens, a task whose creation or merge is out of the window has no lead time.

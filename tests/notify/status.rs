@@ -1,4 +1,4 @@
-//! `herdr-board status`: one line per active task with where it stands, for how long, whose turn it is and the next
+//! `herdr-cooker status`: one line per active task with where it stands, for how long, whose turn it is and the next
 //! step; `--json` for scripts; done tasks only with `--all` (docs/status.md).
 use crate::common;
 use common::*;

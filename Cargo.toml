@@ -1,8 +1,8 @@
 [package]
-name = "herdr-board"
+name = "herdr-cooker"
 version.workspace = true
 edition.workspace = true
-description = "A work board for herdr: one list of tasks, each delegated one running as an ordinary herdr agent."
+description = "Efficiency-first orchestration plugin for herdr: one work board of tasks, each delegated one running as an ordinary herdr agent."
 license.workspace = true
 publish = false
 # The tests are one program (tests/main.rs, every file in tests/ a module of it), not one program per file.
@@ -13,7 +13,7 @@ name = "sw"
 path = "src/lib.rs"
 
 [[bin]]
-name = "herdr-board"
+name = "herdr-cooker"
 path = "src/main.rs"
 
 [[test]]

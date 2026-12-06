@@ -21,7 +21,7 @@ fn stamp(repos: &Obj) -> String {
     let own = super::keys_given::record_file();
     let whole = |f: &std::path::Path| read_text(f).unwrap_or_default();
     let mut stamp = vec![data_dir().display().to_string(), cfg.display().to_string(), whole(&cfg), whole(&own)];
-    for (name, root) in repos { stamp.push(name.clone()); stamp.push(text(root)); for f in [places::REPO_FILE, places::OLD_REPO_FILE] { stamp.push(whole(&std::path::Path::new(&text(root)).join(f))); } }
+    for (name, root) in repos { stamp.push(name.clone()); stamp.push(text(root)); for f in places::REPO_FILES { stamp.push(whole(&std::path::Path::new(&text(root)).join(f))); } }
     stamp.join("\n")
 }
 /// Every key that is said, with who says it. Asked on every look at the board, so the answer is kept until one of
@@ -67,7 +67,7 @@ pub fn repo_keys() -> Keys {
     out
 }
 fn number_of(id: &str) -> &str { let n = id.rsplit('/').next().unwrap_or(""); if !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()) { n } else { "" } }
-/// `hsw-134` -> `herdr-board/134`, in any letter case; "" when it is not a key and a number, or no repo has it. With
+/// `hsw-134` -> `herdr-cooker/134`, in any letter case; "" when it is not a key and a number, or no repo has it. With
 /// no keys given, every key a repo ever went by counts too, after the ones they go by now.
 pub fn id_of_key(reference: &str, keys: Option<&Keys>) -> String {
     let s = reference.trim();

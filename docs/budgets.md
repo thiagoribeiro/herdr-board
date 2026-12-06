@@ -7,16 +7,16 @@ across machines, even when the main Coordinator can see their tasks.
 Both caps are `none` until the human sets them. These commands are examples; installing this code sets no cap:
 
 ```sh
-herdr-board set budget.tokens 5m
-herdr-board set budget.projectTokens 2m --repo my-app
-herdr-board set budget.period 24h
-herdr-board set budget.reserve 100k
-herdr-board set budget.reviewPercent 20
-herdr-board budget --json
+herdr-cooker set budget.tokens 5m
+herdr-cooker set budget.projectTokens 2m --repo my-app
+herdr-cooker set budget.period 24h
+herdr-cooker set budget.reserve 100k
+herdr-cooker set budget.reviewPercent 20
+herdr-cooker budget --json
 ```
 
 The machine cap and each project's cap both apply. The human's project entry alone holds `budget.projectTokens`;
-the other four settings belong to the machine. Task settings and committed `.herdr-board.json` files cannot raise,
+the other four settings belong to the machine. Task settings and committed `.herdr-cooker.json` files cannot raise,
 disable or otherwise supply them. Worker/reviewer commands and task-origin coordinator turns cannot change budgets
 or reconcile consumption. Autopilot cannot do so either. A coordinator responding to a human remains subject to
 its normal requirement for explicit human authorization.
@@ -55,18 +55,18 @@ and Watcher calls currently require Claude's JSON usage envelope; another helper
 Deferring a summary does not block task completion or discard its original result.
 
 Missing or unreadable usage is unknown, never zero. The owner retains its reservation, and new work in its capped
-scope waits. `herdr-board budget` lists these owners. Final transcript evidence resolves the reservation automatically
+scope waits. `herdr-cooker budget` lists these owners. Final transcript evidence resolves the reservation automatically
 when available. If it cannot, inspect the program/provider evidence and reconcile the **owner's cumulative count**:
 
 ```sh
-herdr-board budget settle task:my-app/12 --used 140k
+herdr-cooker budget settle task:my-app/12 --used 140k
 ```
 
 A live owner cannot normally be reconciled. If a helper's callback or task record was lost, first verify that its
 model call has ended. The human can certify that end explicitly:
 
 ```sh
-herdr-board budget settle helper:summary:my-app/12:OWNER-UUID --used 12k --ended
+herdr-cooker budget settle helper:summary:my-app/12:OWNER-UUID --used 12k --ended
 ```
 
 Reconciliation records that confirmation, cannot refund observed tokens, and does not start a model. Inspection and

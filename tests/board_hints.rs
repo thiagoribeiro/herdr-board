@@ -156,5 +156,5 @@ fn talking_to_a_machine_that_runs_an_older_version_its_message_is_the_chats_and_
     (s.s.sel, s.s.reply, s.s.reply_id) = (head.clone(), true, head);
     let target = sw::board::update::coords::talking(&s.s).expect("talking to vm-old's Coordinator");
     assert!(matches!(sw::board::view::coords::source(&s.s, &target), sw::board::view::coords::Source::Muted(_, p) if !p.is_empty()));
-    assert!(sw::board::view::chat::chat_said(&s.s, None), "the chat shows that it runs an older herdr-board");
+    assert!(sw::board::view::chat::chat_said(&s.s, None), "the chat shows that it runs an older herdr-cooker");
 }

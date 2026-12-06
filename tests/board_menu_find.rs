@@ -54,7 +54,7 @@ fn in_a_narrow_window_the_commands_wrap_and_are_never_cut_and_the_title_fits() {
     let lines = b.screen(40);
     assert!(lines.iter().all(|l| sw::text::width(l) <= 40), "{lines:#?}");
     let whole = lines.join(" ").split_whitespace().collect::<Vec<_>>().join(" ");
-    assert!(whole.contains(&format!("herdr-board delegate {id}")), "{whole}");
+    assert!(whole.contains(&format!("herdr-cooker delegate {id}")), "{whole}");
     b.typed("put an agent on");
     let lines = b.screen(30);
     assert!(sw::text::width(&lines[0]) <= 30 && lines[0].contains("find:"), "{:?}", lines[0]);
@@ -115,12 +115,12 @@ fn a_command_is_shown_only_where_it_works_from_here_and_the_key_does_the_same_th
     let far = obj(json!({ "id": "vm-b|proj/9", "rid": "proj/9", "host": "vm-b", "stage": "todo", "state": "idle", "title": "Far" }));
     let both = |k: K, case: &str| (fill(&b.s, k, case, Some(&local)), fill(&b.s, k, case, Some(&far)));
     let some = |x: &str| Some(x.to_string());
-    assert_eq!(both(K::Archive, "archive"), (some(&format!("herdr-board archive {id}")), some("herdr-board archive vm-b:proj/9")));
-    assert_eq!(both(K::Delegate, "task"), (some(&format!("herdr-board delegate {id}")), some("herdr-board delegate vm-b:proj/9")));
-    assert_eq!(both(K::Pin, "pin"), (some(&format!("herdr-board pin {id}")), some("herdr-board pin vm-b:proj/9")));
-    assert_eq!(both(K::Stop, "remove"), (some(&format!("herdr-board clear {id}")), None), "clear does not reach another machine");
-    assert_eq!(both(K::Settings, "task"), (some(&format!("herdr-board show {id}")), None));
-    assert_eq!(both(K::ArchiveView, "open"), (some("herdr-board list --archived"), None));
+    assert_eq!(both(K::Archive, "archive"), (some(&format!("herdr-cooker archive {id}")), some("herdr-cooker archive vm-b:proj/9")));
+    assert_eq!(both(K::Delegate, "task"), (some(&format!("herdr-cooker delegate {id}")), some("herdr-cooker delegate vm-b:proj/9")));
+    assert_eq!(both(K::Pin, "pin"), (some(&format!("herdr-cooker pin {id}")), some("herdr-cooker pin vm-b:proj/9")));
+    assert_eq!(both(K::Stop, "remove"), (some(&format!("herdr-cooker clear {id}")), None), "clear does not reach another machine");
+    assert_eq!(both(K::Settings, "task"), (some(&format!("herdr-cooker show {id}")), None));
+    assert_eq!(both(K::ArchiveView, "open"), (some("herdr-cooker list --archived"), None));
     // The key does the same: here a job of this machine, there the same verb sent to that machine.
     let mut s = on(&w, &id).s;
     for (r, want) in [(&local, "local"), (&far, "archive")] {

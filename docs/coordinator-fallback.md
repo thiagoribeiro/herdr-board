@@ -4,8 +4,8 @@
 to the top, machine and project coordinators, and can be set globally or for one coordinator:
 
 ```sh
-herdr-board set coordinator.fallback codex/gpt-6.2-astra
-herdr-board set coordinator.fallback codex/gpt-6.2-sol --project-coordinator my-app
+herdr-cooker set coordinator.fallback codex/gpt-6.2-astra
+herdr-cooker set coordinator.fallback codex/gpt-6.2-sol --project-coordinator my-app
 ```
 
 The board handles exhausted allowance, lost login, unavailable models and terminal infrastructure errors without

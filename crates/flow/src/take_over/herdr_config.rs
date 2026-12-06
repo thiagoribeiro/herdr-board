@@ -3,7 +3,9 @@
 //!     `herdr-board.open-popup` action), its line in the tab bar (`… needs-you --line`) and its sidebar rows (the
 //!     `$hp_…` tokens and the two "cards") are taken out, and herdr's built-in rows come back where it had replaced them;
 //!   - herdr-superwork's marked blocks (`# >>> herdr-superwork key`, `… sidebar`) become this version's, with the same
-//!     key, and a binding of a `herdr-superwork.<action>` names `herdr-board.<action>`, the same action now.
+//!     key, and a binding of a `herdr-superwork.<action>` names this plugin's `<id>.<action>`, the same action now;
+//!   - herdr-board 1.x's marked blocks become this version's, and its actions (`herdr-board.open`) this plugin's once
+//!     herdr runs it as herdr-cooker.
 use super::toml_text::{parse, sections, splice, write};
 use crate::extras::block_text;
 use toml::Value;
@@ -72,15 +74,34 @@ pub fn undo_legacy(text: &str) -> (String, Vec<&'static str>) {
 }
 /// herdr-superwork's blocks and actions, made this version's. Returns the new text and whether anything changed.
 pub fn take_superwork(text: &str) -> (String, bool) {
-    let blocks = regex::Regex::new(r"(?ms)^# >>> herdr-superwork (\S+)[^\n]*\n(.*?)^# <<< herdr-superwork \S+[^\n]*(\n|\z)").unwrap();
-    let mut next = blocks.replace_all(text, |c: &regex::Captures| {
+    let (next, _) = take_blocks(text, "herdr-superwork");
+    let next = crate::re!(r#"(?m)^(\s*command\s*=\s*["'])herdr-superwork\."#).replace_all(&next, format!("${{1}}{}.", crate::brand::plugin_id())).to_string();
+    let next = if next == text { next } else { tidy(&next) };
+    let changed = next != text;
+    (next, changed)
+}
+/// herdr-board 1.x's marked blocks, made this version's (the key's action is the plugin's id this copy runs as: the
+/// old one while herdr has only the old plugin). Returns the new text and whether anything changed.
+pub fn take_board_blocks(text: &str) -> (String, bool) { take_blocks(text, crate::brand::OLD_NAME) }
+/// The actions of the old plugin's id (`herdr-board.<action>`) named by this one's, once herdr runs this plugin: not the
+/// old 0.2's pop-up (`herdr-board.open-popup`), which is no action of this version's.
+pub fn take_board_actions(text: &str) -> (String, bool) {
+    let old = crate::brand::OLD_NAME;
+    let re = regex::Regex::new(&format!(r#"(?m)^(\s*command\s*=\s*["']){old}\.([A-Za-z0-9_-]+)"#)).unwrap();
+    let next = re.replace_all(text, |c: &regex::Captures| if &c[2] == "open-popup" { c[0].to_string() } else { format!("{}{}.{}", &c[1], crate::brand::NAME, &c[2]) }).to_string();
+    let changed = next != text;
+    (next, changed)
+}
+/// The marked blocks an older name wrote (`# >>> <old> key …`), written again as this version's.
+fn take_blocks(text: &str, old: &str) -> (String, bool) {
+    let blocks = regex::Regex::new(&format!(r"(?ms)^# >>> {old} (\S+)[^\n]*\n(.*?)^# <<< {old} \S+[^\n]*(\n|\z)")).unwrap();
+    let next = blocks.replace_all(text, |c: &regex::Captures| {
         let what = &c[1];
-        if text.contains(&format!("# >>> herdr-board {what}")) || !["key", "sidebar"].contains(&what) { return String::new(); } // one of each; the pop-ups are no more
+        if text.contains(&format!("# >>> {} {what}", crate::brand::NAME)) || !["key", "sidebar"].contains(&what) { return String::new(); } // one of each; the pop-ups are no more
         let key = crate::re!(r#"(?m)^\s*key\s*=\s*"([^"]+)""#).captures(&c[2]).map(|k| k[1].to_string()).unwrap_or_default();
         if what == "key" && key.is_empty() { return String::new(); }
         format!("{}\n", block_text(what, &key))
     }).to_string();
-    next = crate::re!(r#"(?m)^(\s*command\s*=\s*["'])herdr-superwork\."#).replace_all(&next, "${1}herdr-board.").to_string();
     let next = if next == text { next } else { tidy(&next) };
     let changed = next != text;
     (next, changed)

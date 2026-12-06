@@ -7,42 +7,42 @@
 
 | Command | Tells you |
 |---|---|
-| `herdr-board doctor` | the health check: every problem below in one run, each with what to do ([the health check](#the-health-check)) |
-| `herdr-board install` | writes the `herdr-board` launcher again, and says if something else of that name comes first on your PATH ([installing](install.md)) |
-| `herdr-board models [program]` | the model names each agent program takes here, or why its list cannot be read ([models](models.md)) |
-| `herdr-board machines` | whether each other machine answers, how much disk each has free, and why not ([other machines](other-machines.md)) |
-| `herdr-board sweep` | removes what ended tasks left behind now, and says what ([disk space](disk-space.md)) |
-| `herdr-board status` | every active task in one line: where it stands, for how long, whose turn it is and the next step ([status](status.md)) |
-| `herdr-board show <id>` | every setting a task runs on, and where each value comes from ([settings](settings.md)) |
-| `herdr-board details <id>` | everything about one task: reviews, hand-overs, limits, what it waits for |
+| `herdr-cooker doctor` | the health check: every problem below in one run, each with what to do ([the health check](#the-health-check)) |
+| `herdr-cooker install` | writes the `herdr-cooker` launcher again, and says if something else of that name comes first on your PATH ([installing](install.md)) |
+| `herdr-cooker models [program]` | the model names each agent program takes here, or why its list cannot be read ([models](models.md)) |
+| `herdr-cooker machines` | whether each other machine answers, how much disk each has free, and why not ([other machines](other-machines.md)) |
+| `herdr-cooker sweep` | removes what ended tasks left behind now, and says what ([disk space](disk-space.md)) |
+| `herdr-cooker status` | every active task in one line: where it stands, for how long, whose turn it is and the next step ([status](status.md)) |
+| `herdr-cooker show <id>` | every setting a task runs on, and where each value comes from ([settings](settings.md)) |
+| `herdr-cooker details <id>` | everything about one task: reviews, hand-overs, limits, what it waits for |
 | `herdr workspace list` | whether Herdr itself runs and answers |
 
 ## The health check
 
-`herdr-board doctor` looks at everything below at once and takes about a second. A line with `✓` is fine. A line
+`herdr-cooker doctor` looks at everything below at once and takes about a second. A line with `✓` is fine. A line
 with `✗` is a problem, with what to do under it. It exits 1 when there is a problem, so a script can run it too.
 
 | It checks | A problem it reports | What to do |
 |---|---|---|
-| this program | its version and how it was installed (downloaded, built from source); older than the plugin's own version | `herdr-board update`, or build it again |
-| the launcher | `~/.herdr-board/data/bin/herdr-board` (what agents and hooks run) is missing, names a program that is gone, or not the plugin's | `sh <plugin folder>/bin/run.sh install`, or open the board once from Herdr |
-| your PATH | `herdr-board` is not on it, or something else of that name comes first | put the launcher's folder first ([installing](install.md#the-command-on-your-path)) |
-| Herdr and the plugin | Herdr not found, older than the plugin needs, the plugin not installed, turned off, or linked to a folder that is gone | install or update Herdr; `herdr plugin enable herdr-board`; link or install the plugin again |
+| this program | its version and how it was installed (downloaded, built from source); older than the plugin's own version | `herdr-cooker update`, or build it again |
+| the launcher | `~/.herdr-cooker/data/bin/herdr-cooker` (what agents and hooks run) is missing, names a program that is gone, or not the plugin's | `sh <plugin folder>/bin/run.sh install`, or open the board once from Herdr |
+| your PATH | `herdr-cooker` is not on it, or something else of that name comes first | put the launcher's folder first ([installing](install.md#the-command-on-your-path)) |
+| Herdr and the plugin | Herdr not found, older than the plugin needs, the plugin not installed, turned off, or linked to a folder that is gone | install or update Herdr; `herdr plugin enable herdr-cooker`; link or install the plugin again |
 | each agent program your settings name | not installed, older than the board was checked on, not signed in (Claude Code, Codex and Cursor can say), missing Herdr's integration | install it or choose another; `claude auth login`, `codex login`, `cursor-agent login`; `herdr integration install <name>` |
-| model and effort settings | a model the program does not take, an effort it does not have, a program that cannot do its role, a value written by hand that does not count | `herdr-board set <setting> …` ([models](models.md)) |
-| plan approval | a plan's writer cannot run in its read-only mount here (bubblewrap missing or user namespaces not allowed on Linux; `sandbox-exec` not usable on macOS), while your settings ask for plans (`plan.approve`). With no setting asking, it is said as a fact | install bubblewrap; on macOS start Herdr outside any sandbox; or `herdr-board set plan.approve none` ([a plan first](plan.md)) |
-| other machines | one does not answer, runs an older version, or cannot ask this one | what `herdr-board machines` says ([other machines](other-machines.md)) |
+| model and effort settings | a model the program does not take, an effort it does not have, a program that cannot do its role, a value written by hand that does not count | `herdr-cooker set <setting> …` ([models](models.md)) |
+| plan approval | a plan's writer cannot run in its read-only mount here (bubblewrap missing or user namespaces not allowed on Linux; `sandbox-exec` not usable on macOS), while your settings ask for plans (`plan.approve`). With no setting asking, it is said as a fact | install bubblewrap; on macOS start Herdr outside any sandbox; or `herdr-cooker set plan.approve none` ([a plan first](plan.md)) |
+| other machines | one does not answer, runs an older version, or cannot ask this one | what `herdr-cooker machines` says ([other machines](other-machines.md)) |
 | disk space | under 10 GB free on a disk that holds the board's data, your repos, worktrees, build caches or temporary files: a task's setup may fail there | free some space, starting with the leftovers below |
-| leftovers | the worktree of a done or archived task (a clean-up keeps one with unsaved work), a worktree on a task branch no task has, one git still lists whose folder is gone, an old warm build in `~/.cache/herdr-board` | the `git worktree remove`, `git worktree prune` or `rm -rf` it names. It never removes anything itself; `herdr-board sweep` removes what is provably an ended task's ([disk space](disk-space.md)) |
+| leftovers | the worktree of a done or archived task (a clean-up keeps one with unsaved work), a worktree on a task branch no task has, one git still lists whose folder is gone, an old warm build in `~/.cache/herdr-cooker` | the `git worktree remove`, `git worktree prune` or `rm -rf` it names. It never removes anything itself; `herdr-cooker sweep` removes what is provably an ended task's ([disk space](disk-space.md)) |
 | coordinators' queues | a message waits undelivered for more than a minute, as when `coordinator tell` ran where herdr could not be found | open the board in Herdr, which delivers it; in that shell, set `HERDR_BIN_PATH` to herdr's full path ([the Coordinator](coordinator.md)) |
-| older installs | herdr-superwork or herdr-board 0.2 still in the way | it takes over what it can, and says what is left ([older installs](old-installs.md)) |
+| older installs | herdr-board 1.x, herdr-superwork or herdr-board 0.2 still in the way | it takes over what it can, and says what is left ([older installs](old-installs.md)) |
 
 Other machines are asked only when there are some, and each for at most 5 seconds. A done task's worktree is no
 leftover while its clean-up is still to come, or when `workspace.cleanup` is `false`.
 
 ## An agent could not start
 
-If an installed program is reported missing, run `herdr-board doctor --refresh` to discard the ten-minute version
+If an installed program is reported missing, run `herdr-cooker doctor --refresh` to discard the ten-minute version
 cache and probe again. Background processes also look in the usual user install folders and the login shell's PATH
 when the agent cannot be started from their inherited PATH, including a wrapper with a missing interpreter.
 
@@ -57,7 +57,7 @@ setup, and trust the folder if it asks ([agent programs](agents.md#before-a-prog
 
 | You see | What it is | What to do |
 |---|---|---|
-| a task's setup or check failed with `No space left on device` | the disk filled up during its build | `herdr-board sweep`, then `herdr-board doctor` for what else can go; then finish or delegate it again |
+| a task's setup or check failed with `No space left on device` | the disk filled up during its build | `herdr-cooker sweep`, then `herdr-cooker doctor` for what else can go; then finish or delegate it again |
 | `Disk nearly full on vm-str: … free on …; this task starts once 5.0 GB is free` | the board kept the task from starting on a nearly full disk (`board.diskFree`) | the same; it starts by itself once there is room |
 
 Ended tasks clean up after themselves, and the board sweeps what they left once a day: [disk space](disk-space.md).
@@ -67,17 +67,17 @@ Ended tasks clean up after themselves, and the board sweeps what they left once 
 **A wrong name is refused when you set it**, with the names the program does take and the nearest one:
 
 ```
-$ herdr-board set worker.agent codex/sol-6.1
+$ herdr-cooker set worker.agent codex/sol-6.1
 worker.agent: codex has no model "sol-6.1" for your ChatGPT sign-in (pro plan). Did you mean gpt-6.1-sol? It takes
 gpt-6.1-sol, gpt-6-astra, gpt-6-sol, … (codex's own list for that sign-in). Write it after the program: codex/gpt-6.1-sol.
 ```
 
-- **See what a program takes:** `herdr-board models codex`. For Codex that is what your own sign-in can use: a ChatGPT
+- **See what a program takes:** `herdr-cooker models codex`. For Codex that is what your own sign-in can use: a ChatGPT
   sign-in and an API key take different names.
 - **"Its list cannot be read":** the program is installed but its list command failed (not logged in, offline). Run that
   list command in a terminal to see why, or leave the model out.
 - **A new Claude model is refused:** the board's table of Claude names is older than the model. Use the short name
-  (`claude/opus`): it always means the newest of its kind. Updating the board (`herdr-board update`) brings the new
+  (`claude/opus`): it always means the newest of its kind. Updating the board (`herdr-cooker update`) brings the new
   names.
 - **An effort is refused:** each program has its own levels. The refusal lists the ones it has.
 
@@ -87,10 +87,10 @@ Codex refused the model at the agent's first turn (`The 'sol-6.1' model is not s
 ChatGPT account`). The board catches it:
 
 - **`…: started again on codex's own default model`**: the board had given Codex that model; Codex now works on its own
-  default. Nothing to do. To choose another, `herdr-board models codex` lists the ones your sign-in can use.
+  default. Nothing to do. To choose another, `herdr-cooker models codex` lists the ones your sign-in can use.
 - **`Agent stopped: … can't be used with your ChatGPT sign-in; try gpt-6.1-sol`**: its default was refused too, or the
   board gave it no model (then the name comes from Codex's own `model` in `~/.codex/config.toml`). Choose one for the
-  task, `herdr-board set worker.agent codex/gpt-6.1-sol --task <id>`, or fix that line, then `Ctrl+L` (retry): the
+  task, `herdr-cooker set worker.agent codex/gpt-6.1-sol --task <id>`, or fix that line, then `Ctrl+L` (retry): the
   agent starts again on it.
 
 More: [models and effort](models.md).
@@ -102,16 +102,16 @@ Find what its row says:
 | The row says | What is going on | What to do |
 |---|---|---|
 | `Waiting for a free slot` (`Q#2`) | every slot of `board.agents` is taken | wait, or raise `board.agents` |
-| `queued after HSW-12` | it waits for other tasks to be done ([one task after another](after.md)) | wait, or `herdr-board delegate <id> --now` |
+| `queued after HSW-12` | it waits for other tasks to be done ([one task after another](after.md)) | wait, or `herdr-cooker delegate <id> --now` |
 | `Has not started yet: pressing enter again` | the task's text sits in the agent's box | wait a moment: the board presses enter again |
 | `Not started: its instructions sit unsent in its box` | the text never went in | `Ctrl+L` (retry), or go into the agent and press enter ([handing over](handing-over.md)) |
-| `Finishing` for a long time, with the agent at rest | the board missed the end of its turn | `Ctrl+L`, or `herdr-board finish <id>` |
+| `Finishing` for a long time, with the agent at rest | the board missed the end of its turn | `Ctrl+L`, or `herdr-cooker finish <id>` |
 | `Stopped without a summary` | the agent stopped without a closing note twice, the second time after the board asked for one; once is enough when its program exited or you typed that turn in its terminal yourself | `Ctrl+R` tells it to go on; `Ctrl+L` takes the work as it is |
 | `Agent's connection dropped, trying again in 2m` | the provider cut the turn off | nothing: the board retries by itself ([a turn cut off by the provider](provider-errors.md)) |
-| `Agent stopped: The agent's program exited. …` | its program quit in the middle of its turn, with no error that passes by itself | read its last words in the panel; `Ctrl+R` (`herdr-board retry <id>`) starts it again ([below](#a-task-is-stalled)) |
+| `Agent stopped: The agent's program exited. …` | its program quit in the middle of its turn, with no error that passes by itself | read its last words in the panel; `Ctrl+R` (`herdr-cooker retry <id>`) starts it again ([below](#a-task-is-stalled)) |
 | `Agent stopped` | an error waiting cannot fix: a usage limit, a refusal | read the reason in the panel; reply, or `Ctrl+R` |
 | `Agent stopped: … can't be used with your ChatGPT sign-in` | its program refused its model | choose a model, then `Ctrl+L` ([above](#cant-be-used-with-your-chatgpt-sign-in-while-the-agent-works)) |
-| `Plan ready` · `The plan's review could not run (…): yours to judge` | the reviewer of a plan (`plan.approve reviewer`) could not start or gave no verdict | read the plan; `Ctrl+L` builds it, a reply sends it back, `herdr-board retry <id>` has the reviewer look again ([a plan first](plan.md#the-reviewers-look)) |
+| `Plan ready` · `The plan's review could not run (…): yours to judge` | the reviewer of a plan (`plan.approve reviewer`) could not start or gave no verdict | read the plan; `Ctrl+L` builds it, a reply sends it back, `herdr-cooker retry <id>` has the reviewer look again ([a plan first](plan.md#the-reviewers-look)) |
 | `Needs a login` | the agent's program is logged out | log in (go into the agent with `Enter`), then reply or `Ctrl+R` |
 | `stopped at its 2h limit` | it reached `limit.time` or `limit.tokens` | `Ctrl+R` to continue, a higher limit, or `Ctrl+L` to take it as it is ([limits](limits.md)) |
 | `No change for 2h · …` | nothing moved for longer than `stall.after` ([below](#a-task-is-stalled)) | see below |
@@ -132,7 +132,7 @@ agent, and it goes on ([an agent that waits for you](waiting-for-you.md)).
 ## A task is stalled
 
 The board looks for a task that stopped moving by fixed rules, with no model and no tokens spent. Each one is said first
-on the task's row, in Herdr's sidebar and in `herdr-board status`, with the reason:
+on the task's row, in Herdr's sidebar and in `herdr-cooker status`, with the reason:
 
 | Rule | The row says | Notify event |
 |---|---|---|
@@ -142,7 +142,7 @@ on the task's row, in Herdr's sidebar and in `herdr-board status`, with the reas
 | main could not be fetched | `main could not be fetched, last try 14:02` | none: the board tries again by itself |
 | its agent's program exited in the middle of its turn | `Agent stopped: The agent's program exited. Its last words: …`, a real failure | `failed` |
 
-The events go to `board.notify` as any other one, in `HERDR_BOARD_EVENT`, once each.
+The events go to `board.notify` as any other one, in `HERDR_COOKER_EVENT`, once each.
 
 **What the board clears by itself**:
 
@@ -153,7 +153,7 @@ The events go to `board.notify` as any other one, in `HERDR_BOARD_EVENT`, once e
   brings main in, resolves and finishes again (`merge.fixConflicts`, [below](#a-pull-request-conflicts-with-main)).
 - **Everything else that needs a decision** waits for you, with the reason.
 
-**A stalled task**: `Finishing` for long is a turn whose end the board missed: `Ctrl+L` (`herdr-board finish <id>`).
+**A stalled task**: `Finishing` for long is a turn whose end the board missed: `Ctrl+L` (`herdr-cooker finish <id>`).
 `Merging` for long names what it waits for on its row (GitHub's checks, its turn to merge). A working agent that does
 nothing: go into it (`Enter`) and look.
 
@@ -191,11 +191,11 @@ task panel ends in `Kept:` and says why:
   closed`, or `cannot be looked at` (the system does not say). A process under the agent in a group of its own (a dev
   server it started) `runs in a group of its own` (one wired to the agent, or under a helper, is its own, and keeps nothing); one its
   pane's shell runs `runs in the background of its shell`.
-- **`; and 2 more`**: the line names the first thing only. `herdr-board details <id>` lists every one, under `inUse`.
+- **`; and 2 more`**: the line names the first thing only. `herdr-cooker details <id>` lists every one, under `inUse`.
 - **It names one of the agent's own helpers** (an MCP server, a language server): that is a bug. Please open an issue
-  with the `Kept:` line and the `inUse` list of `herdr-board details <id>`.
-- **Nothing says `Kept:`, and the space still stays**: `herdr-board show <id>` tells whether `workspace.cleanup` was
-  turned off, and where. `herdr-board set workspace.cleanup true` turns it on again.
+  with the `Kept:` line and the `inUse` list of `herdr-cooker details <id>`.
+- **Nothing says `Kept:`, and the space still stays**: `herdr-cooker show <id>` tells whether `workspace.cleanup` was
+  turned off, and where. `herdr-cooker set workspace.cleanup true` turns it on again.
 - **An agent with MCP servers used to stay `in use` for good**: its servers counted as a command still running. Since
   this was fixed, the next pass closes those spaces by itself.
 - **To close one at once**: archive the task (`Ctrl+A`); what is kept on disk stays, and the task says where.
@@ -229,7 +229,7 @@ fetched counts. A remote whose main is not called `main` and was never named in 
 
 ## Where the logs are
 
-All in the board's data folder, `~/.herdr-board/data/` ([the home folder](home-folder.md)):
+All in the board's data folder, `~/.herdr-cooker/data/` ([the home folder](home-folder.md)):
 
 | File | Holds |
 |---|---|
@@ -240,13 +240,13 @@ All in the board's data folder, `~/.herdr-board/data/` ([the home folder](home-f
 | `jobs.log` | background jobs that belong to no single task |
 | `tasks/<repo>/<n>/closing-note.md` | what the agent said when it stopped |
 
-The task panel shows most of this already. `herdr-board details <id>` prints the rest.
+The task panel shows most of this already. `herdr-cooker details <id>` prints the rest.
 
 ## The board itself
 
-- **`herdr-board` is not found**: open the board once from Herdr (the plugin's action "Open the work board"), then add
-  `~/.herdr-board/data/bin` to your PATH ([installing](install.md#the-command-on-your-path)).
-- **`herdr` is not found although it is installed**: a command run over plain SSH (`ssh host herdr-board …`) gets
+- **`herdr-cooker` is not found**: open the board once from Herdr (the plugin's action "Open the work board"), then add
+  `~/.herdr-cooker/data/bin` to your PATH ([installing](install.md#the-command-on-your-path)).
+- **`herdr` is not found although it is installed**: a command run over plain SSH (`ssh host herdr-cooker …`) gets
   no login shell, so its PATH often lacks `~/.local/bin`. When PATH has no `herdr`, the board looks in
   `~/.local/bin`, `~/.cargo/bin`, `~/bin`, `/usr/local/bin` and `/opt/homebrew/bin`, then in a login shell's PATH. Herdr
   somewhere else: set `HERDR_BIN_PATH` to its full path.
@@ -255,5 +255,5 @@ The task panel shows most of this already. `herdr-board details <id>` prints the
 - **The board looks cut off or half empty**: another Herdr window on the same session (a second device, a browser tab)
   has the size. Type a key in this window ([the board's size](board-size.md)).
 - **Herdr refuses the plugin**: your running Herdr server must be 0.9.3 or newer. Restart it after updating Herdr.
-- **Another machine's tasks do not show**: run `herdr-board machines`, and see
+- **Another machine's tasks do not show**: run `herdr-cooker machines`, and see
   [when a machine does not answer](other-machines.md#when-a-machine-does-not-answer).

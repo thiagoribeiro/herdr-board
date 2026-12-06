@@ -1,10 +1,10 @@
-//! `herdr-board doctor` (and the end of `install`): older installs looked at again, whatever is left of them taken
+//! `herdr-cooker doctor` (and the end of `install`): older installs looked at again, whatever is left of them taken
 //! over now, and where things stand said in a few lines, each marked when it is a problem for you to fix.
 use super::{take_over, Sys};
 use crate::json::*;
 use crate::store::files::read_obj;
 use crate::store::move_home::{short, swap_now, Env};
-use crate::store::old_installs::{legacy, superwork, Places};
+use crate::store::old_installs::{board, legacy, superwork, Places};
 use std::path::Path;
 
 fn day(ms: i64) -> String { crate::clock::iso(ms).get(..10).unwrap_or("").to_string() }
@@ -24,9 +24,16 @@ pub fn looked(p: &Places, env: &Env, sys: &dyn Sys) -> Vec<(String, bool)> {
     if home.s("state") == "done" {
         out.push((format!("herdr-superwork: moved into {} on {}; {} is a link to it. Remove the link once nothing started before then still runs.", s(home.s("to")), day(home.i("at")), s(home.s("from"))), false));
     }
+    let moved = rec.at("board");
+    if moved.s("state") == "done" {
+        out.push((format!("herdr-board: moved into {} on {}; {} is a link to it. Remove the link once nothing started before then still runs.", s(moved.s("to")), day(moved.i("at")), s(moved.s("from"))), false));
+    }
+    let olds: Vec<String> = env.keys().filter(|k| k.starts_with(crate::brand::OLD_ENV_PREFIX) && *k != "HERDR_BOARD_ROOT").cloned().collect();
+    if !olds.is_empty() { out.push((format!("{} still set by the old name: they are read as {}…, but take them out of your shell's start-up file (or rename them) when you can.", olds.join(", "), crate::brand::ENV_PREFIX), false)); }
     out.extend(r.left.iter().map(|l| (l.clone(), true)));
-    if superwork::due(p) && r.stay.is_some() { out.push((format!("{} is still to be moved: another run is moving it, or the old projects are in the way. Run herdr-board doctor again.", short(&p.superwork, &p.home)), true)); }
-    if legacy::due(p) && r.left.is_empty() { out.push((format!("{} still holds something of the old herdr-board (0.2).", short(&p.to, &p.home)), true)); }
+    if superwork::due(p) && r.stay.is_some() { out.push((format!("{} is still to be moved: another run is moving it, or the old projects are in the way. Run herdr-cooker doctor again.", short(&p.superwork, &p.home)), true)); }
+    if board::due(p) && r.stay.is_some() { out.push((format!("{} is still to be moved: another run is moving it, or the old projects are in the way. Run herdr-cooker doctor again.", short(&p.board, &p.home)), true)); }
+    if legacy::due(p) && r.left.is_empty() { out.push((format!("{} still holds something of the old herdr-board (0.2).", short(&p.board, &p.home)), true)); }
     if out.is_empty() { out.push((NONE.into(), false)); }
     out
 }

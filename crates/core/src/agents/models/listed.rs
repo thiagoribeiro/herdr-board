@@ -57,7 +57,7 @@ pub fn listed(k: &str, fresh: bool) -> Listing {
     let age = now() - had.i("at");
     if had.at("taken").is_array() && age < KEPT && !(fresh && age >= 60_000) { return kept(had); }
     // The tests never run a real program: they write models.json themselves.
-    if crate::util::env_set("HERDR_BOARD_NO_MODEL_LIST") { return kept(had); }
+    if crate::util::env_set("HERDR_COOKER_NO_MODEL_LIST") { return kept(had); }
     // Its app-server first: the names of the account it is signed in with. Its list command when that cannot be asked.
     let executable = super::super::installed::executable(k);
     let executable = executable.to_string_lossy();

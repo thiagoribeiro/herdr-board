@@ -25,7 +25,7 @@ scripts/release.sh --entry 1.6.0  # only prints the entry for "NUMBER<TAB>TITLE"
    entry. Close the PR, delete `release/X.Y.Z` here and on `origin`, switch to `main` and run it again. Otherwise it
    merges the PR with a merge commit; if `main` moved in the moment before the merge, it stops before the tag.
 6. Tags the merge commit `vX.Y.Z` and pushes the tag: `.github/workflows/release.yml` builds and publishes the files.
-7. Waits for that workflow, then runs `herdr-board update X.Y.Z`.
+7. Waits for that workflow, then runs `herdr-cooker update X.Y.Z`.
 
 Every step prints a `release: …` line, and the script stops at the first error: you see where it stopped.
 
@@ -37,4 +37,4 @@ There is no resume. Finish by hand from where it stopped:
 - **Main moved just before the merge:** add the new PRs to the entry in `CHANGELOG.md` on `main`, then tag as below.
 - **Tag:** `git switch main && git pull --ff-only && git tag vX.Y.Z && git push origin vX.Y.Z`. The workflow fails
   when the tag is not the version in `Cargo.toml` and `herdr-plugin.toml`.
-- **Update:** once the Release run is green, `herdr-board update X.Y.Z`.
+- **Update:** once the Release run is green, `herdr-cooker update X.Y.Z`.

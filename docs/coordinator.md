@@ -15,13 +15,13 @@ Each machine and each repo has a coordinator of its own too, beside this one: `S
 From a shell:
 
 ```
-herdr-board coordinator                     how it stands
-herdr-board coordinator tell <text>         send it a message
-herdr-board coordinator tell <text> --delegate   and start every task it adds
-herdr-board coordinator restart             start it again, same conversation
-herdr-board coordinator new                 a fresh conversation
-herdr-board coordinator new [--agent KIND[/MODEL]] [--effort E]    a different one, this once
-herdr-board coordinator stop
+herdr-cooker coordinator                     how it stands
+herdr-cooker coordinator tell <text>         send it a message
+herdr-cooker coordinator tell <text> --delegate   and start every task it adds
+herdr-cooker coordinator restart             start it again, same conversation
+herdr-cooker coordinator new                 a fresh conversation
+herdr-cooker coordinator new [--agent KIND[/MODEL]] [--effort E]    a different one, this once
+herdr-cooker coordinator stop
 ```
 
 Restart and new are commands, not board keys. You can also just ask the Coordinator to do them. `new --agent …` changes
@@ -31,7 +31,7 @@ only the next one: your default stays as it is.
 `~/.local/bin`, `~/.cargo/bin`, `~/bin`, `/usr/local/bin` or `/opt/homebrew/bin`, and not on a login shell's PATH)
 keeps the message in the queue but does not say `sent`: it says the message is queued, not delivered, and why, and exits
 1. The board and its keeper deliver it once they run in herdr; `HERDR_BIN_PATH` set to herdr's full path delivers from
-there. `herdr-board doctor` names messages that wait in a queue for more than a minute.
+there. `herdr-cooker doctor` names messages that wait in a queue for more than a minute.
 
 ## Its row, and its settings
 
@@ -51,7 +51,7 @@ row is that machine's, and this one is not on the board.
 ## Your message, and where you were
 
 Your words reach it as typed, with a hidden context block carrying that message's original repo, selected task,
-delegation intent and relevant cached results. It uses that context directly; `herdr-board coordinator where`
+delegation intent and relevant cached results. It uses that context directly; `herdr-cooker coordinator where`
 remains a fallback for older messages. Task deliveries appear in its chat without starting a model turn.
 See [coordinator quality and economy](coordinator-economy.md) for summaries, batch receipts, memory and usage.
 A message that is a command (`!status`, `!approve BRD-4` …) is run by the board itself and never reaches it
@@ -91,7 +91,7 @@ A request that continues a task ("review it", "now change X", "do the same for Y
 conversation and of that task. The Coordinator adds it as a follow-up of the task it continues:
 
 ```
-herdr-board add "Review the parser change" --research --follow-up PRJ-1
+herdr-cooker add "Review the parser change" --research --follow-up PRJ-1
 ```
 
 - The board keeps the link (`details <id>` shows it as `followUp`), and the new task's agent is handed that task's work
@@ -108,21 +108,21 @@ On the board you see only what it said and what you said, never its program's sc
 whole conversation, its dialogs, slash commands and menus, **go into it** in Herdr:
 
 - It is an ordinary agent in the `Coordinator` tab of your home space.
-- The plugin action `herdr-board.coordinator` (bind a key to it) goes straight to its pane from anywhere in Herdr,
+- The plugin action `herdr-cooker.coordinator` (bind a key to it) goes straight to its pane from anywhere in Herdr,
   and starts it first if it is not running.
-- Get back the way you do from any agent: your board key, or `herdr-board`.
+- Get back the way you do from any agent: your board key, or `herdr-cooker`.
 
 ## What it is
 
 - An ordinary Herdr agent, in a tab named `Coordinator`, in your home space (`~`).
-- It runs in a folder of its own inside the board's data folder. `HERDR_BOARD_COORDINATOR_DIR` names another; use
+- It runs in a folder of its own inside the board's data folder. `HERDR_COOKER_COORDINATOR_DIR` names another; use
   that folder for nothing else, since the board writes the Coordinator's rules there.
 - It starts with the same arguments as any working agent: all its tools, nothing held back.
 - Your first message starts it, and it stays. If its program exited or Herdr restarted, your next message starts it
   again in the same conversation.
 - **Closing the board does not stop it**, and the board says so as you close it. One Coordinator serves every board of
   the machine (a tab, the popup, the web board) and `coordinator tell`, and a turn of it may still be at work.
-  `herdr-board coordinator stop` closes its tab; your next message starts it again, in the same conversation.
+  `herdr-cooker coordinator stop` closes its tab; your next message starts it again, in the same conversation.
 - The agent's own new-chat command (`/clear`, `/new`) is followed: the chat and a restart go with the conversation it
   is in now.
 - Its program, model and effort are settings (`coordinator.agent`, …): [roles and commands](roles-and-commands.md).
@@ -132,7 +132,7 @@ whole conversation, its dialogs, slash commands and menus, **go into it** in Her
 ## Its standing rules are a file
 
 The rules (what the Coordinator is, how it uses the board) are written as `AGENTS.md` in the folder it starts in
-(`~/.herdr-board/data/coordinator/<session>/chat`, see [the home folder](home-folder.md)). The program reads that file
+(`~/.herdr-cooker/data/coordinator/<session>/chat`, see [the home folder](home-folder.md)). The program reads that file
 by itself at the start of every conversation. So it still knows its rules after its own `/new` or `/clear`, after
 `coordinator restart` and `coordinator new`, after `coordinator new --agent <another kind>` (the next program reads the
 same file), and when you start the program in that folder by hand.

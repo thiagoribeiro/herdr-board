@@ -80,7 +80,7 @@ fn project_caps_share_across_owners_and_cannot_be_moved_or_set_by_task_code() {
     assert!(budget::acquire("third", "proj", "agent", Some(0)).is_err());
     assert!(budget::acquire("coordinator", "another-project", "coordinator", Some(0)).is_err());
     assert!(sw::store::settings::change::set_value("budget.projectTokens", &json!("none"), &sw::store::settings::lookup::Scope::task(&task(&id))).is_err());
-    std::fs::write(w.root.join(".herdr-board.json"), r#"{"budget.projectTokens":"999m","budget.tokens":"999m"}"#).unwrap();
+    std::fs::write(w.root.join(".herdr-cooker.json"), r#"{"budget.projectTokens":"999m","budget.tokens":"999m"}"#).unwrap();
     assert_eq!(budget::config::project("proj"), Some(1000));
 }
 

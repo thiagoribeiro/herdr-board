@@ -10,9 +10,12 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-pub const REPO_FILE: &str = ".herdr-board.json";
-/// The name herdr-superwork gave that file: still read, in a repo that has only that one (docs/old-installs.md).
-pub const OLD_REPO_FILE: &str = ".herdr-superwork.json";
+pub const REPO_FILE: &str = ".herdr-cooker.json";
+/// The names older versions gave that file (herdr-board 1.x, herdr-superwork): still read, the first one a repo has
+/// (docs/old-installs.md).
+pub const OLD_REPO_FILES: [&str; 2] = [".herdr-board.json", ".herdr-superwork.json"];
+/// Every name the file goes by, the one read first first.
+pub const REPO_FILES: [&str; 3] = [REPO_FILE, OLD_REPO_FILES[0], OLD_REPO_FILES[1]];
 pub fn config_file() -> PathBuf { config_dir().join("config.json") }
 
 #[derive(Clone, Debug)]
@@ -133,11 +136,9 @@ pub fn repo_file(root: &Path, reference: Option<&str>) -> (Obj, Vec<String>) {
         Some(r) => git_out(root, &["show", &format!("{r}:{name}")]).unwrap_or_default(),
         None => read_text(&root.join(name)).unwrap_or_default(),
     };
-    let mut text = text_of(REPO_FILE);
-    if text.trim().is_empty() { text = text_of(OLD_REPO_FILE); }
-    if text.trim().is_empty() { return (Obj::new(), vec![]); }
-    let Ok(j) = serde_json::from_str::<Value>(&text) else { return (Obj::new(), vec![format!("{REPO_FILE} is not valid JSON: nothing in it counts")]) };
+    let Some((name, text)) = REPO_FILES.iter().map(|n| (*n, text_of(n))).find(|(_, t)| !t.trim().is_empty()) else { return (Obj::new(), vec![]) };
+    let Ok(j) = serde_json::from_str::<Value>(&text) else { return (Obj::new(), vec![format!("{name} is not valid JSON: nothing in it counts")]) };
     let facts = repo_facts();
-    let (values, problems) = read(&j, REPO_FILE, &facts, &format!("is refused: the repo's file may only hold {}", facts.join(", ")));
-    (values, problems.into_iter().map(|p| format!("{REPO_FILE}: {}", p.why)).collect())
+    let (values, problems) = read(&j, name, &facts, &format!("is refused: the repo's file may only hold {}", facts.join(", ")));
+    (values, problems.into_iter().map(|p| format!("{name}: {}", p.why)).collect())
 }

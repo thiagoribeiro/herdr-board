@@ -1,7 +1,9 @@
 //! Older installs found on this machine, their files taken over by the first run (flow/take_over.rs does the rest):
-//! the old herdr-board 0.2 kept its projects in ~/.herdr-board, which is this version's home folder now, so they
-//! are set aside whole (old_installs/legacy.rs); and herdr-superwork, this version's working title, kept everything in
-//! ~/.herdr-superwork, which becomes ~/.herdr-board (old_installs/superwork.rs). docs/old-installs.md has the story.
+//! the old herdr-board 0.2 kept its projects in ~/.herdr-board, which herdr-board 1.x made its home folder, so they
+//! are set aside whole (old_installs/legacy.rs); herdr-superwork, an earlier working title, kept everything in
+//! ~/.herdr-superwork, which becomes ~/.herdr-cooker (old_installs/superwork.rs); and herdr-board 1.x's ~/.herdr-board
+//! becomes ~/.herdr-cooker too (old_installs/board.rs). docs/old-installs.md has the story.
+pub mod board;
 pub mod legacy;
 pub mod superwork;
 
@@ -11,16 +13,20 @@ use serde_json::Value;
 use std::path::{Path, PathBuf};
 
 /// The plugin's id in herdr, and the one herdr-superwork had.
-pub const ID: &str = "herdr-board";
+pub const ID: &str = crate::brand::NAME;
 pub const OLD_ID: &str = "herdr-superwork";
+/// The name herdr-board went by: its 1.x plugin's id and home folder, and the old 0.2's settings and state folders.
+pub const BOARD_ID: &str = crate::brand::OLD_NAME;
 
 /// Where everything is, for one home folder and one environment (the tests give their own).
 #[derive(Clone, Debug)]
 pub struct Places {
     /// The user's home folder.
     pub home: PathBuf,
-    /// This version's home folder: ~/.herdr-board.
+    /// This version's home folder: ~/.herdr-cooker.
     pub to: PathBuf,
+    /// herdr-board's (1.x, and the old 0.2's projects root): ~/.herdr-board.
+    pub board: PathBuf,
     /// herdr-superwork's: ~/.herdr-superwork.
     pub superwork: PathBuf,
     /// The old herdr-board 0.2's own settings: ~/.config/herdr-board (it never followed XDG_CONFIG_HOME).
@@ -39,7 +45,8 @@ pub fn places(home: &Path, env: &Env) -> Places {
         home: home.to_path_buf(),
         to: move_plan(home, env).home,
         superwork: get("HERDR_SUPERWORK_HOME").unwrap_or_else(|| home.join(".herdr-superwork")),
-        old_config: home.join(".config").join(ID),
+        board: home.join(format!(".{BOARD_ID}")),
+        old_config: home.join(".config").join(BOARD_ID),
         plugin_config: herdr_dir.join("plugins").join("config"),
         plugin_state: state.join("herdr").join("plugins"),
         herdr_config,
@@ -72,13 +79,19 @@ impl Lock {
     pub fn beside(p: &Places, what: &str, wait_ms: i64) -> Option<Lock> { Lock::take(PathBuf::from(format!("{}.{what}.lock", p.to.display())), wait_ms) }
 }
 impl Drop for Lock { fn drop(&mut self) { let _ = std::fs::remove_file(&self.0); } }
-/// The files of both older installs, by one mover at a time: the old projects set aside first, then herdr-superwork's
-/// folder moved into the name they leave. Another mover still at it after `wait_ms`: herdr-superwork's folder is used
-/// where it is, this time (`busy`).
-pub fn take_files(p: &Places, wait_ms: i64, swap: &dyn Fn(&Path, &Path) -> bool) -> (legacy::Aside, superwork::Took) {
-    if !legacy::due(p) && !superwork::due(p) { return Default::default(); }
-    let Some(_held) = Lock::beside(p, "moving", wait_ms) else { return (Default::default(), superwork::Took { busy: superwork::due(p), ..Default::default() }) };
+/// What `take_files` did: the old projects set aside, herdr-superwork's folder and herdr-board's taken over.
+#[derive(Default, Debug)]
+pub struct Taken { pub aside: legacy::Aside, pub superwork: superwork::Took, pub board: superwork::Took }
+/// The files of the older installs, by one mover at a time: the old 0.2 projects set aside first (out of
+/// ~/.herdr-board), then herdr-superwork's folder and herdr-board's moved into this version's. Another mover still at it
+/// after `wait_ms`, or the old projects still in the way: the folders are used where they are, this time (`busy`).
+pub fn take_files(p: &Places, wait_ms: i64, swap: &dyn Fn(&Path, &Path) -> bool) -> Taken {
+    if !legacy::due(p) && !superwork::due(p) && !board::due(p) { return Default::default(); }
+    let busy = |p: &Places| Taken { superwork: superwork::Took { busy: superwork::due(p), ..Default::default() }, board: superwork::Took { busy: board::due(p), ..Default::default() }, ..Default::default() };
+    let Some(_held) = Lock::beside(p, "moving", wait_ms) else { return busy(p) };
     let aside = legacy::set_aside(p, wait_ms);
-    let took = if aside.busy { superwork::Took { busy: superwork::due(p), ..Default::default() } } else { superwork::take_home(p, swap) };
-    (aside, took)
+    if aside.busy { return Taken { aside, ..busy(p) }; }
+    let superwork = superwork::take_home(p, swap);
+    let board = board::take_home(p, swap);
+    Taken { aside, superwork, board }
 }

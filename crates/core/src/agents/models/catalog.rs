@@ -1,4 +1,4 @@
-//! The catalog of models (`~/.herdr-board/models.toml`, docs/models.md#catalog-and-routing): the entries a task can
+//! The catalog of models (`~/.herdr-cooker/models.toml`, docs/models.md#catalog-and-routing): the entries a task can
 //! be routed to, each a program with its model, an effort, a relative cost, what it is good for and what to avoid it
 //! for (free words the Coordinator reads), and the entry it escalates to. The file is yours; without it the board's
 //! example (models.example.toml) is the catalog. Each entry is checked as `set worker.agent` checks a value: an entry

@@ -155,5 +155,5 @@ pub fn fill(s: &State, k: K, case: &str, r: Option<&Obj>) -> Option<String> {
         let flag = match c.to.as_str() { "" => String::new(), "machine" => "--machine".into(), p => format!("--project {}", p.strip_prefix("project:")?) };
         out = out.replace("<coord>", &flag);
     }
-    Some(format!("herdr-board {}", out.split_whitespace().collect::<Vec<_>>().join(" ")))
+    Some(format!("herdr-cooker {}", out.split_whitespace().collect::<Vec<_>>().join(" ")))
 }

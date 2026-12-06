@@ -50,7 +50,7 @@ fn after_you_step_in_the_list_is_gone_through_again_from_its_start() {
 
 #[test]
 fn a_program_that_flashes_working_and_idle_as_it_starts_still_gets_the_hand_over_and_its_idle_ends_no_turn() {
-    // herdr-board/14: claude out of allowance, codex took over and drew its first screen ("working", then "idle")
+    // herdr-cooker/14: claude out of allowance, codex took over and drew its first screen ("working", then "idle")
     // before the board typed anything. That flash was taken for a turn of yours, the start gave up without typing,
     // and the idle after it ended the task without a summary.
     let w = cut_world("30,30", json!({ "worker.fallback": ["codex"] }));

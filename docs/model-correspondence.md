@@ -7,9 +7,9 @@ candidates or invents a substitute.
 ## The proposed Claude/Codex profile
 
 ```sh
-herdr-board models catalog --init --profile corresponding
-herdr-board models equivalents
-herdr-board models equivalents pesado
+herdr-cooker models catalog --init --profile corresponding
+herdr-cooker models equivalents
+herdr-cooker models equivalents pesado
 ```
 
 Initialization refuses to overwrite an existing catalog. It changes no primary model, role setting, permission or
@@ -36,7 +36,7 @@ prompt and does not guarantee that its service is healthy or its subscription ha
 ## Declaring a pair
 
 For an existing custom catalog, edit a copy outside the board home and apply it with
-`herdr-board models catalog --import /path/to/models.toml`. Import validates every entry before replacing the file
+`herdr-cooker models catalog --import /path/to/models.toml`. Import validates every entry before replacing the file
 and keeps its prior contents in `models.previous.toml`. Task agents and autopilot cannot initialize or import policy.
 
 `models.toml` keeps each model, its effort and its intended uses in its own `[[entry]]`. Add:
@@ -70,10 +70,10 @@ as a quality escalation.
 ## Enabling and controlling handover
 
 ```sh
-herdr-board set fallback.corresponding true
+herdr-cooker set fallback.corresponding true
 # Or only for one project/task:
-herdr-board set fallback.corresponding true --repo my-app
-herdr-board set fallback.corresponding true --task my-app/12
+herdr-cooker set fallback.corresponding true --repo my-app
+herdr-cooker set fallback.corresponding true --task my-app/12
 ```
 
 The setting is off by default. It applies to **task workers and reviewers**, including routed workers. Explicit
