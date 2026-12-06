@@ -9,6 +9,7 @@ pub mod launch;
 pub mod notes;
 pub mod open;
 pub mod rules;
+pub mod rules_topics;
 pub mod worktree;
 pub use jobs::{delegate_job, reopen, restart_job};
 pub use launch::{agent_name, launch_extras, resumable, start_agent};

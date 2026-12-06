@@ -146,6 +146,7 @@ pub fn command(cmd: &str, a: &Args) -> Res<(Value, String)> {
         "retry" => said(finish_line::send_error_noted(&need(1, "an id")?, &rest(2))?),
         "fix" => said(finish_line::send_failure(&need(1, "an id")?)?),
         "finish" => said(finish_line::finish_anyway(&need(1, "an id")?)?),
+        "rules" => { let v = crate::delegate::rules_topics::text(&find(&need(1, "an id")?)?, pos.get(2).map(String::as_str).unwrap_or(""))?; (json!({ "rules": v }), v) }
         "details" => { let mut d = tidy(finish_line::details(&need(1, "an id")?)?); if pilot.is_some() { crate::autopilot::history::with_note(&mut d); } let s = serde_json::to_string_pretty(&d).unwrap_or_default(); (d, s) }
         // A task, a machine or a project, here or on another machine (cli/pins.rs).
         "pin" | "unpin" => super::pins::command(cmd, pos, flags, &shown_of)?,

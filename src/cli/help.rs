@@ -48,6 +48,7 @@ pub const HELP: &str = r#"herdr-cooker: a work board for herdr
                                                 or when the board missed it finishing (its agent at rest, the row still "Finishing");
                                                 on a chat-only task: end the conversation, as it is
   herdr-cooker details <id>                  failure details, review, next steps, and what it used against its limits
+  herdr-cooker rules <id> [topic]            the rare rules of a task's agent, with worker.rulesMode profile (no topic: lists them)
   herdr-cooker archive|restore|clear <id>
   herdr-cooker pin|unpin <id | machine | project> [--on MACHINE]
                                                 pin a task, a machine or a project (or unpin it): it gets a yellow pin mark ★ and

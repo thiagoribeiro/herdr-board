@@ -43,6 +43,22 @@ attempts, fallback, limits, research, chat, settings, models, merge, archive, de
 full reference. The core rules retain human authorization, settings and limit boundaries, research/chat modes,
 independent review and the obligation to inspect original evidence when a summary is insufficient.
 
+## Rules by operation
+
+By default every agent is told all its fixed rules at its start. Two settings, `full` by default (then the text is
+exactly as before), let an agent have inline only what its operation always needs, and the rest on demand. No model
+chooses or shortens anything, and gates, approvals, reviewers and models are not touched.
+
+`worker.rulesMode profile`: a task's agent keeps its rules for the work, the worktree, the check, stopping, waiting,
+being blocked, the board and temporary files. Two rare ones are left out and named in one line: `noticed` (what to do
+with unrelated work it comes across) and `reports` (where a report, a review or a research result goes; a research task,
+which writes reports, keeps it inline, and a chat task keeps its own short rule). The agent reads one with
+`herdr-cooker rules <id> <topic>`, a command that only reads (an autopilot task's agent may run it); `rules <id>` lists them.
+
+`coordinator.rulesMode profile`: the Coordinator's rules file keeps the authorization, limit, approval, review and memory
+rules, and names two others in one line: `coordinator help batch` (several operations at once and their receipts) and
+`coordinator help followup` (a request that continues earlier work).
+
 ## Persistent delivery summaries
 
 `summary.agent` selects a tool-free, ephemeral summarizer (built in: `claude/haiku`; `none` disables generation).

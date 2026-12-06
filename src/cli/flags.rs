@@ -60,7 +60,7 @@ fn takes(cmd: &str, sub: &str) -> Option<Takes> {
         "budget" => match sub { "settle" => f(&["used", "ended"]), _ => f(&[]) },
         "batch" => s(&["request-id", "anyway", "research", "chat", "after", "now"]),
         "report" => f(&["state", "kind", "msg", "title", "progress", "eta", "desc", "repo"]),
-        "describe" | "rename" | "tell" | "stop" | "start" | "pick" | "review" | "retry" | "fix" | "finish" | "details" | "clear" => f(&[]),
+        "describe" | "rename" | "tell" | "stop" | "start" | "pick" | "review" | "retry" | "fix" | "finish" | "details" | "rules" | "clear" => f(&[]),
         "pin" | "unpin" => f(&["on"]),
         "restore" | "unarchive" => f(&["repo", "on"]),
         "archive" => f(&["done", "repo", "on"]),
