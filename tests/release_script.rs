@@ -1,5 +1,6 @@
 //! [real programs] `scripts/release.sh`: the CHANGELOG entry it builds from a list of PRs (no git, no gh), and the
-//! runs it refuses before any call to gh: a bad version, a branch other than main, and a version below the current one.
+//! runs it refuses before any call to gh (a bad version, a branch other than main, a version below the current one), its
+//! handling of tags (origin's, local-only) and the last release it finds.
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
@@ -53,9 +54,11 @@ fn real_programs_a_bad_version_another_branch_or_a_lower_version_is_refused_befo
     git(&["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "start"]);
     git(&["clone", "-q", "--bare", ".", origin.to_str().unwrap()]);
     git(&["remote", "add", "origin", origin.to_str().unwrap()]);
-    let o = run(&repo.join("scripts/release.sh"), &["1.4.5"], &repo, &path, "");
+    git(&["tag", "v1.4.5"]);
+    let o = run(&repo.join("scripts/release.sh"), &["1.4.5", "--yes"], &repo, &path, "");
     assert_eq!(o.status.code(), Some(1));
     assert!(String::from_utf8_lossy(&o.stderr).contains("1.4.5 is not above the current version 1.5.0"), "{o:?}");
+    git(&["tag", "-d", "v1.4.5"]); // still there: a refused run deletes nothing
 
     // A tag only in this clone is not a release: it is reported, and only --yes removes it.
     let stderr = |o: &Output| String::from_utf8_lossy(&o.stderr).into_owned();
