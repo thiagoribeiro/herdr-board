@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 819 552" width="819" height="552" role="img" aria-label="The herdr-cooker work board in a terminal: tasks grouped by needs you, ready to approve and working (illustrative)">
+<style>text{font-family:"JetBrains Mono","SF Mono",Menlo,Consolas,"DejaVu Sans Mono",monospace;font-size:14px;white-space:pre}</style>
+<rect width="819" height="552" rx="12" fill="#1e1e2e"/>
+<rect width="819" height="34" rx="12" fill="#181825"/><rect y="22" width="819" height="12" fill="#181825"/>
+<circle cx="20" cy="17" r="6" fill="#f38ba8"/><circle cx="40" cy="17" r="6" fill="#f9e2af"/><circle cx="60" cy="17" r="6" fill="#a6e3a1"/>
+<text x="409.5" y="22" text-anchor="middle" fill="#7f849c" style="font-size:12px">herdr · work board</text>
+<text x="22" y="52" xml:space="preserve"><tspan fill="#cdd6f4"> </tspan><tspan fill="#cba6f7">herdr-cooker</tspan><tspan fill="#7f849c">  my-app · api · site</tspan></text>
+<text x="22" y="72" xml:space="preserve"><tspan fill="#cdd6f4"> All 9   </tspan><tspan fill="#f38ba8">Needs you 2</tspan><tspan fill="#cdd6f4">   </tspan><tspan fill="#f9e2af">Working 4</tspan><tspan fill="#cdd6f4">   </tspan><tspan fill="#89b4fa">Review 1</tspan><tspan fill="#cdd6f4">   To do 1   Done 1</tspan></text>
+<text x="22" y="92" xml:space="preserve"><tspan fill="#7f849c"> ▾ this machine  3 projects · 9 tasks</tspan></text>
+<text x="22" y="112" xml:space="preserve"><tspan fill="#f38ba8">   ▾ needs you</tspan></text>
+<text x="22" y="132" xml:space="preserve"><tspan fill="#f38ba8">   ? </tspan><tspan fill="#cdd6f4">#14    Drop the legacy settings file</tspan><tspan fill="#7f849c">                                             2m</tspan></text>
+<text x="22" y="152" xml:space="preserve"><tspan fill="#7f849c">          Asks you · keep it one more version, so nobody loses their tweaks?</tspan></text>
+<text x="22" y="172" xml:space="preserve"><tspan fill="#f38ba8">   ! </tspan><tspan fill="#cdd6f4">#12    CSV export on the reports page</tspan><tspan fill="#7f849c">                                R#1 PR#41   5m</tspan></text>
+<text x="22" y="192" xml:space="preserve"><tspan fill="#7f849c">          Review: 1 major · sent back to the agent with the finding</tspan></text>
+<text x="22" y="212" xml:space="preserve"><tspan fill="#a6e3a1">   ▾ ready to approve</tspan></text>
+<text x="22" y="232" xml:space="preserve"><tspan fill="#a6e3a1">   ◆ </tspan><tspan fill="#cdd6f4">#11    Rate-limit the public API</tspan><tspan fill="#7f849c">                                     R#2 PR#40   1m</tspan></text>
+<text x="22" y="252" xml:space="preserve"><tspan fill="#a6e3a1">          Review: Pass · 2 minor</tspan><tspan fill="#7f849c"> · ctrl+l merges it</tspan></text>
+<text x="22" y="272" xml:space="preserve"><tspan fill="#f9e2af">   ▾ working</tspan></text>
+<text x="22" y="292" xml:space="preserve"><tspan fill="#f9e2af">   ◐ </tspan><tspan fill="#cdd6f4">#15    Dark mode for the dashboard</tspan><tspan fill="#7f849c">      claude   </tspan><tspan fill="#f9e2af">60%</tspan><tspan fill="#7f849c">  11m left</tspan><tspan fill="#7f849c">                   1m</tspan></text>
+<text x="22" y="312" xml:space="preserve"><tspan fill="#7f849c">          Found the cause; checking every caller of the theme hook</tspan></text>
+<text x="22" y="332" xml:space="preserve"><tspan fill="#f9e2af">   ◐ </tspan><tspan fill="#cdd6f4">#16    Fix the flaky login test</tspan><tspan fill="#7f849c">         codex    </tspan><tspan fill="#f9e2af">35%</tspan><tspan fill="#7f849c">   6m left</tspan><tspan fill="#7f849c">                   3m</tspan></text>
+<text x="22" y="352" xml:space="preserve"><tspan fill="#fab387">          claude hit its limit · codex took over, same branch, same brief</tspan></text>
+<text x="22" y="372" xml:space="preserve"><tspan fill="#89b4fa">   ◇ </tspan><tspan fill="#cdd6f4">#17    Upgrade to Postgres 17</tspan><tspan fill="#7f849c">                                                    0m</tspan></text>
+<text x="22" y="392" xml:space="preserve"><tspan fill="#7f849c">          Running the check · tests 31 of 47</tspan></text>
+<text x="22" y="412" xml:space="preserve"><tspan fill="#cba6f7">   ◑ </tspan><tspan fill="#cdd6f4">#13    Search by tag</tspan><tspan fill="#7f849c">                    reviewer</tspan><tspan fill="#7f849c">                     R#1         4m</tspan></text>
+<text x="22" y="432" xml:space="preserve"><tspan fill="#7f849c">          Reading the diff</tspan></text>
+<text x="22" y="452" xml:space="preserve"><tspan fill="#45475a"> ──────────────────────────────────────────────────────────────────────────────────────────</tspan></text>
+<text x="22" y="472" xml:space="preserve"><tspan fill="#cba6f7"> ❯ </tspan><tspan fill="#cdd6f4">Add pagination to the orders endpoint</tspan><tspan fill="#cba6f7">▏</tspan></text>
+<text x="22" y="492" xml:space="preserve"><tspan fill="#45475a"> ──────────────────────────────────────────────────────────────────────────────────────────</tspan></text>
+<text x="22" y="512" xml:space="preserve"><tspan fill="#7f849c">   enter add it · ctrl+s add it and put an agent on it · ctrl+q next that needs you · ? keys</tspan></text>
+</svg>

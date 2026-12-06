@@ -1,169 +1,121 @@
-<p align="center"><img src="https://img.shields.io/badge/Herdr%20Cooker-efficiency--first%20orchestration%20for%20Herdr-2ea44f?style=flat-square&labelColor=24292f" alt="Herdr Cooker | efficiency-first orchestration plugin for Herdr" /></p>
+<h1 align="center">🍳 Herdr Cooker</h1>
 
-<p align="center"><b>Let your agents cook. Less context. Less waste. More software.</b></p>
+<p align="center"><b>Let your agents cook.</b><br/>Less context. Less waste. More software.</p>
 
-<p align="center"><a href="docs/get-started.md"><img src="assets/buttons/install-herdr-cooker.svg" alt="Install herdr-cooker" /></a></p>
+<p align="center">
+  <a href="docs/get-started.md"><img src="assets/buttons/install-herdr-cooker.svg" alt="Install herdr-cooker" /></a>
+</p>
 
-<p align="center"><sub>✓&nbsp;Free,&nbsp;MIT&nbsp;licensed &nbsp; ✓&nbsp;Runs&nbsp;on&nbsp;your&nbsp;machines,&nbsp;no&nbsp;hosted&nbsp;service &nbsp; ✓&nbsp;Linux&nbsp;and&nbsp;macOS,&nbsp;Herdr&nbsp;0.9.3+</sub></p>
+<p align="center"><sub>Free and MIT · runs on your machines, no hosted service · Linux and macOS · Herdr 0.9.3+ · <a href="https://thiagoribeiro.github.io/herdr-cooker/">website</a></sub></p>
 
-You get back from the coffee machine. In the board's list, one task sits under `needs you`: Claude hit its usage
-limit halfway through the work. Another sits there too: the reviewer found a problem in a change. You want to know
-what each one needs from you, and you don't want to walk through four panes to find out.
+<p align="center"><img src="assets/board.svg" alt="The herdr-cooker work board: tasks that need you, one ready to approve, four agents at work" width="820" /></p>
 
-That is the whole job of Herdr Cooker, the efficiency-first orchestration plugin for Herdr. It runs your coding agents
-in [Herdr](https://herdr.dev), one task per worktree and branch, keeps track of where each one stands on its work
-board, and holds the merge until you say yes. Your own checkout is never touched.
+You gave three agents three jobs and went for coffee. You come back to four panes, one agent stuck on a usage limit,
+one waiting on a question nobody saw, and a diff you don't remember asking for.
 
-Herdr Cooker was called herdr-board up to 1.x. An older install moves over by itself:
-[older installs](docs/old-installs.md).
+**Herdr Cooker is the pass in your agents' kitchen.** Every agent gets its own station: a git worktree and a branch of
+its own. A second agent tastes every dish before it goes out. And nothing reaches `main` until you say so. You run the
+kitchen from one board in [Herdr](https://herdr.dev), and your own checkout is never touched.
 
-## A task from start to merge
+## What's on the menu
 
-You type the request in the board and press `Enter`. The Coordinator, a small agent that turns requests into tasks,
-makes it task 12. An illustrative run, shortened:
+- **One board, every agent.** Claude Code, Codex, pi and a dozen more agent CLIs, side by side. You see who is
+  cooking, who is stuck, and what needs you. It's one list, not twelve panes.
+- **Nothing merges without you.** Each finished change is committed, merged with `main`, checked by the repo's own
+  tests, opened as a draft PR and reviewed by a second agent. Then it waits for your `ctrl+l`.
+- **Out of tokens? Someone else picks up the knife.** When Claude hits its limit halfway through, Codex can take over
+  the same branch with the full brief: your words, the commits, the open review finding. That only happens if you set
+  a fallback.
+- **Plans before code, when you want them.** Ask for a plan first, approve it, and only then does anything in the
+  repo change.
+- **Your kitchen, your keys.** Everything lives on your machine. There is no service in between: the board talks to
+  your local Herdr and your own agent CLIs.
+
+## Less context, by design
+
+Agents pay for every token they read, and they re-read a lot: rules, task lists, briefs, the same status over and
+over. Herdr Cooker trims what *it* sends them, and every trim is measured against a baseline before it ships:
+
+| What gets trimmed | Setting | Measured |
+|---|---|---|
+| The task list the Coordinator reads, without UI-only noise | `coordinator.contextMode minimal` | **−38%** |
+| Only what changed since its last message | `coordinator.contextMode delta` | **−49%** on the next message |
+| Rules by operation, the rest on demand | `worker.rulesMode profile` | **−18%** worker · **−12%** coordinator |
+| A structured planner handoff instead of replaying its whole conversation | `worker.handoff compact` | up to **150k tokens** not replayed |
+| No model call to read a screen the agent's own transcript already explains | `watcher.events true` | calls skipped |
+| A summary reused when the evidence it was made from comes back | `summary.reuse true` | calls skipped |
+| A fresh Coordinator conversation before the old one gets heavy | `coordinator.checkpoint adaptive` | at 80% of the budget |
+
+Each one is off by default and takes one command to turn on: `herdr-cooker set worker.rulesMode profile`. None of
+them adds a model call, and none changes a review, a gate or an approval. How they work:
+[the Coordinator's economy](docs/coordinator-economy.md).
+
+We measure what doesn't work, too. A code-graph MCP server looked like an easy win for exploring code. On this repo
+it cost 17% *more* exploration tokens than plain `grep`, so it stayed out.
+
+## Get cooking
+
+You need [Herdr](https://herdr.dev) 0.9.3+, Git, and an agent CLI (Claude Code, Codex, pi or
+[another one](docs/agents.md)). `gh` is optional, for pull requests.
+
+```bash
+herdr plugin install thiagoribeiro/herdr-cooker
+herdr plugin action invoke open --plugin herdr-cooker
+```
+
+Type what you want and press `Enter`: the Coordinator turns it into a task. Press `ctrl+s` to put an agent on it, and
+`?` to see every key.
+
+On Linux it downloads one small program. On macOS it builds it with Cargo, which takes a few minutes. There is no Node
+and no npm. `herdr-cooker doctor` checks the whole setup, and `herdr-cooker update` keeps it fresh.
+[Get started](docs/get-started.md) walks you through the first run.
+
+## A task, start to merge
 
 ```
 12  Add CSV export to the reports page      claude · worker     work/12-csv-export
 12  working       claude hit its usage limit after 3 commits
 12  working       codex took over in the same worktree · brief: 3 commits, review finding #1 open
 12  working       finished · checks running · review #2
-12  ready to approve   review passed · draft PR #41              Ctrl+L → you say yes
+12  ready to approve   review passed · draft PR #41              ctrl+l → you say yes
 12  done          merged at the reviewed commit · branch and worktree removed
 ```
 
-The codex agent did not start from scratch. The board gave it the task as you wrote it, your replies so far, the
-commits already on the branch, whether anything was left uncommitted, and the review finding that was still open.
-Codex then worked on top of that, in the same pane and the same branch.
+Codex didn't start from scratch. It got the task as you wrote it, your replies so far, the commits already on the
+branch, and the review finding that was still open.
 
-The handover only happens because a fallback is set. Without one, task 12 waits under `needs you` with the limit
-message until you decide what to do. Nothing extra runs in the meantime.
+## Good to know
 
-Every finished change goes through the same steps: the agent commits, the board merges `main` into the branch, the
-repo's own check runs, a draft pull request opens, and a second agent reviews it. A failed check or review goes back to
-the working agent. Anything that needs you — an answer, a permission, a sign-in — stays under `needs you` until you
-reply.
+**What can the agents do?** By default they run with full access, so a task never waits on a prompt nobody sees.
+Reviews and rules are guidance, not a sandbox. Set `worker.access ask` to have them ask first.
+See [how work gets done](docs/how-work-gets-done.md).
 
-## What sets it apart
+**Will it touch my branches?** Only the ones it made: `work/<n>-<title>`, each in its own worktree. It merges on your
+yes, at the commit that was reviewed, and cleans up after itself.
 
-- **Routing per task.** Set `route.mode coordinator` and the Coordinator picks a model for each task from your own
-  catalog (`~/.herdr-cooker/models.toml`) and records the reason. The default is `none`: every task runs on the agent
-  you set. You can also name a program and model per role, for every task, one repo or one task, and the nearest
-  setting wins: `herdr-cooker delegate 12 --worker.agent codex/gpt-6.1-sol` for one task, or
-  `herdr-cooker set reviewer.agent claude/opus --repo my-app` for a repo. [Models and effort](docs/models.md) and
-  [agent programs](docs/agents.md) list what each program accepts.
-- **Fallback when an agent cannot go on.** `worker.fallback` is a list of agents tried in order, and it is `none` by
-  default, so nothing changes until you set one. The next agent takes over only when the working agent's provider is
-  down after the board's own retries, when it is out of allowance or logged out, or when its work still fails the
-  review or the check after `review.rounds` tries. A review you have set up with `reviewer.fallback` is handled the same
-  way. Nothing is promised beyond that: a takeover does not fix a bad plan, and when the list runs out the task waits
-  for you. [Fallback](docs/fallback.md) and [handing over](docs/handing-over.md) describe the details.
-- **Notes per project.** `worker.notes` gives an agent only the Markdown notes that bear on its task, from a repo's
-  entry or from one task. A repo's `.herdr-cooker.json` names its setup and check commands. The Coordinator reads a
-  folder of your own notes separately ([the Coordinator's notes](docs/coordinator-notes.md)); see
-  [task notes](docs/task-notes.md).
-- **Plans, attempts and limits.** Ask for [a plan first](docs/plan.md), [several attempts with one kept](docs/attempts.md),
-  or a cap on [time and tokens](docs/limits.md). [Automations](docs/automations.md) add tasks on a schedule or when
-  something happens on the board.
+**Where does everything live?** In `~/.herdr-cooker/`: settings, tasks, closing notes, review evidence and the
+Coordinator's chat. See [the home folder](docs/home-folder.md).
 
-## Try it
+**More than one machine? On the phone?** One board per machine, with the other machines' tasks beside yours
+([several boards](docs/several-boards.md)). In the browser, through [Ovis](https://github.com/devswha/ovis)
+([web UI](docs/web-ui.md)).
 
-You need:
+**What does it cost?** The board is free. Your agent CLIs bill as usual: each task is an agent session plus a review.
+That is exactly why the context trimming above exists.
 
-- [Herdr](https://herdr.dev) 0.9.3 or newer, on Linux (x86_64 or aarch64) or macOS
-- Git, and `curl` or `wget`
-- An agent CLI the board can start: Claude Code, Codex, pi, or another [agent Herdr supports](docs/agents.md)
-- Optional: `gh` for pull requests, `tailscale` for private review links
-- On macOS, [Rust and Cargo](https://rustup.rs). Releases ship Linux programs only, so the plugin builds the board from
-  source there.
+**Coming from herdr-board?** Same project, new name since 2.0. An older install moves over by itself:
+[older installs](docs/old-installs.md).
 
-Install the plugin and open the board:
+## Docs
 
-```bash
-herdr plugin install thiagoribeiro/herdr-cooker
-herdr plugin action invoke open --plugin herdr-cooker   # or run the action "Open the work board" in Herdr
-```
+[Get started](docs/get-started.md) · [The board](docs/board.md) · [Keys](docs/keys.md) · [Settings](docs/settings.md) ·
+[The Coordinator](docs/coordinator.md) · [Agents](docs/agents.md) · [Models](docs/models.md) ·
+[Fallback](docs/fallback.md) · [Plans](docs/plan.md) · [Limits](docs/limits.md) ·
+[Automations](docs/automations.md) · [Other machines](docs/other-machines.md) ·
+[Troubleshooting](docs/troubleshooting.md)
 
-On Linux the plugin downloads one prebuilt program. On macOS the install builds the same program with Cargo, which
-takes a few minutes. There is no Node and no npm. Then:
+## License and thanks
 
-- Type a small task and press `Enter`: the Coordinator turns it into a task.
-- Press `Ctrl+S` to put an agent on the selected task right away.
-- Press `?` to see every key.
-
-[Getting started](docs/get-started.md) covers the first run and [installing](docs/install.md) covers removing the plugin.
-Check the setup at any time with `herdr-cooker doctor`: it checks the program, the plugin, your agent programs, free
-disk space and leftover worktrees, and exits non-zero when something needs fixing.
-[Troubleshooting](docs/troubleshooting.md#the-health-check) lists every check.
-
-To update:
-
-```bash
-herdr-cooker update           # the newest release
-herdr-cooker update 1.5.1     # a given version
-```
-
-## Questions
-
-### Which permissions do the agents get?
-
-By default they run with full access, so a task never waits on a prompt nobody sees: `claude --dangerously-skip-permissions`
-and `codex --dangerously-bypass-approvals-and-sandbox`. Their rules and the review are guidance, not a sandbox. Set
-`worker.access ask` (and `reviewer.access`, `coordinator.access`) to have them ask before they act. See
-[how work gets done](docs/how-work-gets-done.md).
-
-### Does it send my work to a hosted service?
-
-No. The board keeps its files on your machine, talks to your local Herdr session and reaches your other machines over
-your own SSH. Review evidence gets a private link on your tailnet or on `127.0.0.1`. Your agent CLI still uses its own
-service as usual.
-
-### Will it touch my branches or worktrees on its own?
-
-Only the ones it made. Each task works on its own branch `work/<n>-<title>` in its own worktree. It merges only on your
-yes, at the commit that was reviewed, unless you set `merge.by itself`. When a task is done its worktree and branch are
-removed, unless they hold unsaved or unmerged work. `workspace.cleanup false` keeps everything.
-
-### Where do tasks live?
-
-In `~/.herdr-cooker/` by default: settings, one folder per task with its closing note and review evidence, the
-Coordinator's chat, automations and reports. [The home folder](docs/home-folder.md) lists every file.
-
-### Can I run several boards?
-
-One board per machine holds every repo, with each task tagged by its repo. The other machines' tasks can be shown
-beside yours. [Several boards](docs/several-boards.md) has the details.
-
-### Can I use it in the browser or on my phone?
-
-Yes, with the web UI [Ovis](https://github.com/devswha/ovis) installed in Herdr beside this plugin: the board then
-appears as a section of that web UI. Without Ovis, the board is terminal-only. [The board in the web UI](docs/web-ui.md)
-explains the setup.
-
-### What does it cost?
-
-The board is free and [MIT licensed](LICENSE). Your agent CLI's usual usage charges apply: each task is a full agent
-session plus a review, and the Coordinator and the Watcher make small model calls as they work.
-
-### Are the safety settings enough?
-
-They are soft guards, not a sandbox. By default nothing merges without your yes, and a review that failed is not merged
-by a plain yes. But agents have a shell and full access, a review is a second agent's judgement and not a proof, and
-an automation runs with nobody watching. Use `worker.access ask`, [a plan first](docs/plan.md) and
-[limits](docs/limits.md) to tighten it.
-
-## Documentation
-
-- [Get started](docs/get-started.md) · [Installing](docs/install.md) · [Troubleshooting](docs/troubleshooting.md)
-- [The board](docs/board.md) · [Keys](docs/keys.md) · [Settings](docs/settings.md)
-- [The Coordinator](docs/coordinator.md) · [How work gets done](docs/how-work-gets-done.md)
-- [Agents](docs/agents.md) · [Models and effort](docs/models.md) · [Fallback](docs/fallback.md)
-- [Other machines](docs/other-machines.md) · [The web UI](docs/web-ui.md) · [The home folder](docs/home-folder.md)
-
-## License
-
-Herdr Cooker is released under the [MIT License](LICENSE). Copyright (c) 2026 Elias Stravik.
-
-## Acknowledgments
-
-Herdr Cooker started from [herdr-projects](https://github.com/eliasstravik/shepherdr/tree/legacy-herdr-projects) by
-Elias Stravik, the terminal board for Herdr that this project grew out of. Thank you for the original design.
+[MIT](LICENSE). Copyright (c) 2026 Elias Stravik. Herdr Cooker grew out of
+[herdr-projects](https://github.com/eliasstravik/shepherdr/tree/legacy-herdr-projects) by Elias Stravik. Thank you
+for the original design.
