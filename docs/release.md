@@ -12,8 +12,10 @@ scripts/release.sh --entry 1.6.0  # only prints the entry for "NUMBER<TAB>TITLE"
 ## What it does
 
 1. Refuses to start unless the version is `X.Y.Z`, you are on `main`, the working tree is clean, `main` is
-   `origin/main`, the tag `vX.Y.Z` does not exist and the version is above the one in `Cargo.toml`.
-2. Lists the PRs merged into `main` since the last `v*` tag (the `release/…` PRs left out) and builds the entry
+   `origin/main`, the tag `vX.Y.Z` does not exist on `origin` and the version is above the one in `Cargo.toml`. A tag
+   that is only in this clone (fetched from another remote, say) stops it with the `git tag -d vX.Y.Z` that removes
+   it; with `--yes` it removes the tag itself and goes on.
+2. Lists the PRs merged into `main` since the last `v*` tag on `origin` (the `release/…` PRs left out) and builds the entry
    `## X.Y.Z (date)` with one line per PR, in PR number order: `- Title (#N).` It shows it and asks `Go on? [y/N]`.
    Nothing has been changed until your yes. To change its words, answer no, rename the PR titles on GitHub and run it
    again.
