@@ -33,7 +33,7 @@ fn every_category_of_every_role_is_measured() {
     context::remember(&co, &json!({ "decisions": ["Keep the model"], "constraints": [], "questions": ["Which repo?"] })).unwrap();
     let message = json!({ "id": "m1", "text": format!("look at {earlier} and {id}"), "context": context::capture(&json!({ "task": id }), &format!("{earlier} {id}"), &json!(null)) });
     context::wrap(&co, &message, Some("[Your standing rules are in the file: read it first.]".into()));
-    rules_place::put_rules(&co, "claude", "The Coordinator's rules, in full.").unwrap();
+    rules_place::put_rules(&co, "claude", &sw::coordinator::rules::rules_of(&co, "/bin/board")).unwrap();
     // A worker's first prompt (a hand-over's brief is the same category), a reviewer's brief with earlier findings, the Watcher's and the summary's.
     sw::delegate::first_prompt(&t);
     let ch = sw::store::settings::lookup::work(Some(&t));
