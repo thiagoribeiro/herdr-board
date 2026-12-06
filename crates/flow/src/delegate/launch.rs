@@ -38,7 +38,10 @@ pub fn launch_extras(t: &Task, role: &str, kind: &str, round: i64, standing: &st
         hook = adapter::hook_args(kind, &h).ok().flatten();
     }
     let session = if resume.is_none() { adapter::new_session(kind) } else { None };
-    let rules = if !standing.is_empty() && adapter::has_standing(kind) { adapter::standing(kind, standing, &dir_of(t.s("id")))? } else { vec![] };
+    let rules = if !standing.is_empty() && adapter::has_standing(kind) {
+        crate::journal::context::composed("worker", Some(t), &[("rules_file", standing)]); // the worker's rules.md, which first_prompt then leaves out
+        adapter::standing(kind, standing, &dir_of(t.s("id")))?
+    } else { vec![] };
     Ok(Extras { hooked: hook.is_some(), hook: hook.unwrap_or_default(), rules, session, version: installed::version_of(kind) })
 }
 /// Used by a first delegation, a hand-over and restarting an exited agent. The pane must be at its shell prompt. Until

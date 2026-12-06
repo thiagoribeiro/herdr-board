@@ -68,7 +68,7 @@ pub fn review_once(id: &str, g: &mut Guard, text: &str, change: Option<&Value>, 
     let before: Vec<Value> = if plan.is_some() { vec![] } else { review_history(&t).into_iter().filter(gate::is_tagged).collect() };
     let earlier: Option<Vec<Value>> = if t.i("reviewRounds") > 0 && !before.is_empty() { Some(before.last().unwrap().arr("findings").to_vec()) } else { None };
     let used: Vec<String> = before.iter().flat_map(|e| e.arr("findings").iter().map(|f| f.t("id")).collect::<Vec<_>>()).collect();
-    let body = match plan { Some(p) => (p.brief)(&t, &dir), None => review_brief(&t, &Brief { text, change, to_land, ch, earlier: earlier.as_deref(), check }) };
+    let body = match plan { Some(p) => crate::journal::context::measured("reviewer", Some(&t), "review", (p.brief)(&t, &dir)), None => review_brief(&t, &Brief { text, change, to_land, ch, earlier: earlier.as_deref(), check }) };
     let brief = format!("{}\n\n{body}{}", task_line_as(&t, "reviewer", round), if who.instructions.is_empty() { String::new() } else { format!("\n\n{}", start::own_words(&who.instructions)) });
     let head = if to_land { change.map(|c| c.t("head")).unwrap_or_default() } else { String::new() };
     let mut pane_tab: Option<(String, String)> = None;
@@ -155,7 +155,7 @@ pub fn review_once(id: &str, g: &mut Guard, text: &str, change: Option<&Value>, 
             else if !blocked && cur.s("stage") == "reviewneeds" { g.set(|t| { t.put("stage", "reviewing"); t.put("msg", "Under review"); })?; g.allow(&["reviewneeds"]); }
             let at_rest = a.as_ref().map(|a| a.s("agent_status") == "idle" || a.s("agent_status") == "done").unwrap_or(false);
             if !sent && at_rest {
-                match crate::submit::hand(&api, &pane, &brief) { Ok(m) => { crate::store::said_by::note_board(id, &brief); comp_at_send = a.as_ref().map(|a| a.at("completion_seq").clone()).unwrap_or(Value::Null); *mark_cell.borrow_mut() = m; sent = true; sent_at = now(); } Err(e) => { if e.code == "budget" { error = e.message; break; } if e.code != "agent_blocked" && e.code != "agent_not_ready" { sent = true; sent_at = now(); } } }
+                match crate::submit::hand(&api, &pane, &brief) { Ok(m) => { crate::journal::context::delivered("reviewer", Some(&t), &brief); crate::store::said_by::note_board(id, &brief); comp_at_send = a.as_ref().map(|a| a.at("completion_seq").clone()).unwrap_or(Value::Null); *mark_cell.borrow_mut() = m; sent = true; sent_at = now(); } Err(e) => { if e.code == "budget" { error = e.message; break; } if e.code != "agent_blocked" && e.code != "agent_not_ready" { sent = true; sent_at = now(); } } }
             } else if mark_cell.borrow().is_some() && a.is_some() {
                 // The brief was typed: did the reviewer start on it? If not, enter is pressed again; never typed twice.
                 let mut m = mark_cell.borrow().clone().unwrap();

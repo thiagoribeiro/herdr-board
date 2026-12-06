@@ -132,6 +132,7 @@ pub fn confirm(api: &Herdr, pane: &str, mark: Option<Value>, said: Option<&dyn F
 /// a freshly started program was given. Text typed earlier that the agent has not started on is still in its box.
 pub fn note_sent(id: &str, mark: Option<Value>, text: &str, first: bool) {
     crate::store::said_by::note_board(id, text);
+    if first && crate::journal::context::enabled() { crate::journal::context::delivered("worker", crate::store::tasks::get(id).as_ref(), text); } // direct or from the queue
     let _ = update_wait(id, 10000, |t| {
         let was = mark.as_ref().map(|m| json!({ "agent_status": if m.b("busy") { "working" } else { "idle" }, "state_change_seq": m.at("seq"), "completion_seq": m.at("comp"), "terminal_id": m.at("term") }));
         let old = if t.at("unsent").is_object() { Some(t.at("unsent").clone()) }

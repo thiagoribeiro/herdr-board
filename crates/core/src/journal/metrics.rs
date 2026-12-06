@@ -72,7 +72,7 @@ pub fn report(from: i64, repo: &str, task: &str) -> Value {
     }
     let measured = tasks.iter().filter(|t| t.b("tokens")).count();
     json!({ "since": from, "events": keep.len(), "unreadLines": bad, "tasks": tasks, "tasksWithTokens": measured, "watcher": if repo.is_empty() && task.is_empty() { watcher(&keep, &tasks) } else { Value::Null },
-        "roles": roles.into_iter().map(|(k, v)| (k, with_total(v))).collect::<Obj>() })
+        "roles": roles.into_iter().map(|(k, v)| (k, with_total(v))).collect::<Obj>(), "context": super::context::report(&keep) })
 }
 fn ago(ms: &Value) -> String {
     let Some(m) = ms.as_i64() else { return "-".into() };
@@ -84,7 +84,7 @@ fn toks(u: &Value) -> String { if u.at("total").is_null() { "-".into() } else { 
 pub fn say(r: &Value) -> String {
     let span = if r.i("since") == 0 { "ever".to_string() } else { format!("since {}", crate::clock::iso(r.i("since"))) };
     let mut l = vec![format!("Board metrics {span}: {} events{}.", r.i("events"), if r.i("unreadLines") > 0 { format!(", {} lines unreadable", r.i("unreadLines")) } else { String::new() })];
-    if r.at("tasks").as_array().is_none_or(|t| t.is_empty()) && r.at("roles").as_object().is_none_or(|o| o.is_empty()) { l.push("Nothing journaled yet. `-` is unknown, never zero.".into()); return l.join("\n"); }
+    if r.at("tasks").as_array().is_none_or(|t| t.is_empty()) && r.at("roles").as_object().is_none_or(|o| o.is_empty()) && r.at("context").is_null() { l.push("Nothing journaled yet. `-` is unknown, never zero.".into()); return l.join("\n"); }
     l.push(format!("{:<14} {:>9} {:>7} {:>9} {:>9} {:>9} {:>9}", "task", "tokens", "reviews", "lead", "working", "waiting", "in line"));
     for t in r.at("tasks").as_array().into_iter().flatten() {
         l.push(format!("{:<14} {:>9} {:>7} {:>9} {:>9} {:>9} {:>9}", t.s("id"), toks(t.at("tokens")), t.i("reviewRounds"), ago(t.at("leadMs")), ago(t.at("workingMs")), ago(t.at("waitingForHumanMs")), ago(t.at("queuedMs"))));
@@ -100,6 +100,7 @@ pub fn say(r: &Value) -> String {
         let calls = if u.b("calls") { format!(", {} calls", u.i("calls")) } else { String::new() };
         l.push(format!("  {k:<12} {:>9}  ({} new, {} cache read, {} written, {} out{calls})", toks(u), tokens_say(u.f("input")), tokens_say(u.f("cacheRead")), tokens_say(u.f("cacheWrite")), tokens_say(u.f("output"))));
     }
+    l.extend(super::context::say(r.at("context")));
     l.join("\n")
 }
 /// The command: `delete` removes the journal; the rest reads it.

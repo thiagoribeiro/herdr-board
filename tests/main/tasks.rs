@@ -1,6 +1,7 @@
 //! The life of a task: its ending, fallback, finish, flow, gate, install, journal and lifecycle: one `mod` line for each of its test files.
 macro_rules! tasks {
     () => {
+        mod context_baseline;
         mod endings;
         mod fallback;
         mod fallback_more;
@@ -28,6 +29,7 @@ macro_rules! tasks {
         mod housekeeping_once;
         mod install;
         mod journal;
+        mod journal_context;
         mod journey;
         mod keeper_update;
         mod keys_list;

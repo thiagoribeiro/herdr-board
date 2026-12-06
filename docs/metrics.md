@@ -37,7 +37,8 @@ them, on that day, not on the days they were used.
 One JSON line per event in `journal/events.jsonl` in the data folder: `schemaVersion`, `eventId`, `occurredAt` (ms),
 `eventType`, `taskId`, `repo`, `role`, `model`, and `usage` for `usage.observed`. Types: `task.created`,
 `task.delegated`, `task.state_changed`, `agent.started`, `agent.turn_ended`, `check.completed`, `review.completed`,
-`human.approved`, `task.merged`, `usage.observed`, `watcher.called`, `watcher.skipped`.
+`human.approved`, `task.merged`, `usage.observed`, `watcher.called`, `watcher.skipped`, and with
+`board.journalContext` on `context.composed` and `context.delivered` ([below](#context-composed)).
 
 - Events are read off each change to a task, under the task's own lock, so one is written once whichever process made
   the change. Tokens are the growth of the totals the board already keeps (`limit.tokens`'s), so a total read twice
@@ -48,3 +49,23 @@ One JSON line per event in `journal/events.jsonl` in the data folder: `schemaVer
 - At 8 MB the file is put aside (`events-<time>.jsonl`); the 8 newest put aside are kept.
 - `board.journal` turned off (`herdr-cooker set board.journal false`) writes nothing more; `metrics --delete` deletes
   every file of it.
+
+## Context composed
+
+`herdr-cooker set board.journalContext true` (off by default; it needs `board.journal`) measures what the board puts
+together for an agent and what it hands over. It only measures: nothing is cut, no model is called. A `context.composed`
+event holds `parts`, each a `category` with its `bytes`, its estimated `tokens` and a SHA-1 `hash`, never the text; a
+`context.delivered` event holds the same three for the text really handed on.
+
+- Categories: `task`, `handoff`, `plan`, `rules` (a worker's first prompt, the Coordinator's intro or news line, a hand-over's
+  brief), `review` (a reviewer's brief), `snapshot`, `memory`, `budget` and `user` (the Coordinator's message and its
+  context block), `rules_file` (the Coordinator's rules file, and the worker's `rules.md` for a program that takes standing rules: composed
+  when written, never delivered, the agent reads it itself; such a worker's first prompt then has no `rules`), `watcher` and `digest` (their prompts). A category may come in several parts.
+- The estimate is `bytes / 4`, rounded up: it errs high and is the same on every machine. It is not the provider's count.
+- `metrics --json` has a `context` block (null when nothing was measured): `categories` (parts, bytes, tokens), and per
+  `roles` the same per category, `composed` and `delivered` (events, bytes, tokens), `composedNotDelivered` (composed
+  bytes, `rules_file` left out, above what was delivered: a floor, as the glue between parts only adds) and
+  `providerInputTokens`, that role's `usage.observed` input and cache. The two kinds of tokens are never added: the
+  provider's counts what the model read, the estimate what the board composed.
+- A worker's first prompt is delivered where it is noted sent, typed at once or taken later from its queue. Not
+  measured: words typed into an agent already running, a start that resumes a conversation.

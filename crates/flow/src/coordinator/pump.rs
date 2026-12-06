@@ -211,12 +211,13 @@ fn run_pump(co: &Co, taken: &mut HashSet<String>) -> Res<()> {
             let (over, over_id) = (now_look.said.clone(), now_look.turn.as_ref().filter(|t| t.finished).map(|t| t.id.clone()).unwrap_or_default());
             let intro = get(co).map(|c| c.b("intro")).unwrap_or(false);
             let (news, rules_hash) = super::rules_news::before_next(co, &get(co).unwrap_or_default(), m.b("autopilot"));
-            let words_in = super::context::wrap(co, &m, &super::rules_news::with_head(if intro { Some(intro_line_of(co)) } else { news }, m.s("text"), m.b("autopilot")));
+            let words_in = super::context::wrap(co, &m, if intro { Some(intro_line_of(co)) } else { news });
             let typed = match hand(&api, c.s("pane"), &words_in) {
                 Ok(t) => t,
                 Err(e) if e.code == "agent_blocked" || e.code == "agent_not_ready" => { unsay(); stuck = true; break; }
                 Err(e) => { unsay(); return Err(e.into()); }
             };
+            crate::journal::context::delivered("coordinator", None, &words_in);
             change(co, |c| {
                 let q: Vec<Value> = c.arr("queue").iter().filter(|x| !same(x)).cloned().collect(); c.put("queue", q);
                 let mut l = c.arr("where").to_vec();
