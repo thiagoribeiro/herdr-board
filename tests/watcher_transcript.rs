@@ -215,3 +215,13 @@ fn the_watchers_looks_per_agent_hour_fall_when_the_conversations_are_read_first(
     assert_eq!(row("proj/1").s("note"), "Running `cargo test`");
     assert_ne!(row("proj/3").s("note"), "Running `cargo test`");
 }
+
+#[test]
+fn zz_probe_events_on_an_api_error_costs_no_call() {
+    let x = watched(1, json!({ "watcher.events": true }));
+    say(&x, "proj/1", &[tool("Bash", json!({ "command": "cargo test" }))]);
+    x.tick(0);
+    say(&x, "proj/1", &[json!({ "type": "assistant", "isApiErrorMessage": true, "timestamp": ts(), "message": { "role": "assistant", "content": [{ "type": "text", "text": "API Error" }] } })]);
+    for s in [61, 122, 183] { x.tick(s); }
+    eprintln!("PROBE calls={} note={:?}", x.n(), row("proj/1").s("note"));
+}
