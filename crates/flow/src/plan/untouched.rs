@@ -1,56 +1,29 @@
 //! Nothing in the repo is changed before the plan's yes: the board looks for itself, and puts back what changed. When
 //! the plan's turn ends, and again right before the build starts, the board reads the task's folder: should something
-//! have changed all the same, it undoes every change in the task's own worktree itself (the branch goes back to its
-//! commit, added files go, files git ignores that were not there go too), and what was undone is kept as a patch beside
-//! the plan. In your own checkout the board undoes nothing: the change goes back to the agent that made it.
+//! have changed all the same, it puts back Git-visible changes in the task's own worktree and keeps a patch beside the
+//! plan. In your own checkout the board undoes nothing: the change goes back to the agent that made it.
 use super::lock::{lock, unlock};
 use super::{open, plan_folder};
 use crate::json::*;
 use crate::research::{changed_words, changes_of};
 use crate::store::repos::{branch_of, cwd_of, git_out, is_repo};
-use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 pub const PATCH: &str = "changed-too-early.patch";
 /// Where the task's work starts: main as last merged in, else the commit it started from.
 pub fn base_of(t: &Obj) -> String { [t.s("syncedTo"), t.s("baseSha"), t.s("from")].into_iter().find(|s| !s.is_empty()).unwrap_or("").to_string() }
 fn dir_of(t: &Obj) -> Option<PathBuf> { let d = cwd_of(t); (d.exists() && is_repo(&d)).then_some(d) }
-struct Look { oid: String, head: String, dirty: bool, ignored: Vec<String> }
-/// One git program says it all for a folder: its commit and branch, whether anything is changed, what it ignores.
+struct Look { oid: String, head: String, dirty: bool }
+/// One git program says it all for a folder: its commit and branch, and whether anything is changed. What git ignores
+/// (`target/`, any build output) is never looked at: running the project's own build while planning writes it.
 fn look(dir: &Path) -> crate::err::Res<Look> {
-    let mut s = Look { oid: String::new(), head: String::new(), dirty: false, ignored: vec![] };
-    for e in git_out(dir, &["status", "--porcelain=v2", "--branch", "--untracked-files=all", "--ignored=traditional", "-z"])?.split('\0') {
+    let mut s = Look { oid: String::new(), head: String::new(), dirty: false };
+    for e in git_out(dir, &["status", "--porcelain=v2", "--branch", "--untracked-files=all", "-z"])?.split('\0') {
         if let Some(x) = e.strip_prefix("# branch.oid ") { s.oid = x.into(); }
         else if let Some(x) = e.strip_prefix("# branch.head ") { s.head = x.into(); }
-        else if let Some(x) = e.strip_prefix("! ") { s.ignored.push(x.into()); }
         else if e.len() > 2 && "12u?".contains(&e[..1]) && &e[1..2] == " " { s.dirty = true; }
     }
     Ok(s)
-}
-const MOST: usize = 5000;
-/// Each ignored file, and each ignored folder as one entry, with its size and when it was written.
-pub fn ignored_mark(dir: &Path, rels: Option<&[String]>) -> Option<Obj> {
-    let owned;
-    let rels = match rels { Some(r) => r, None => { owned = look(dir).ok()?.ignored; &owned } };
-    let mut out = Obj::new();
-    for rel in rels {
-        if let Ok(s) = std::fs::symlink_metadata(dir.join(rel)) {
-            use std::os::unix::fs::MetadataExt;
-            let mt = s.mtime() as f64 * 1000.0 + s.mtime_nsec() as f64 / 1e6;
-            out.put(rel, if s.is_dir() { format!("d:{mt}") } else { format!("{}:{mt}", s.len()) });
-        }
-        if out.len() > MOST { return None; } // too many to keep on a task: not compared
-    }
-    Some(out)
-}
-fn ignored_diff(t: &Obj, dir: &Path, rels: Option<&[String]>) -> (Vec<String>, Vec<String>) {
-    let Some(was) = t.at("plan").o("ignored") else { return (vec![], vec![]) };
-    let Some(now) = ignored_mark(dir, rels) else { return (vec![], vec![]) };
-    let was: BTreeMap<&String, &Value> = was.iter().collect();
-    let fresh = now.keys().filter(|r| !was.contains_key(r)).cloned().collect();
-    let mut other: Vec<String> = now.iter().filter(|(r, v)| was.get(r).map(|w| *w != *v).unwrap_or(false)).map(|(r, _)| r.clone()).collect();
-    other.extend(was.keys().filter(|r| !now.contains_key(r.as_str())).map(|r| r.to_string()));
-    (fresh, other)
 }
 /// What changed: [] when nothing did, None when it cannot be told.
 pub fn changed(t: &Obj) -> Option<Vec<String>> {
@@ -58,11 +31,7 @@ pub fn changed(t: &Obj) -> Option<Vec<String>> {
     let seen = look(&dir).ok()?;
     let base = base_of(t);
     let same = t.b("worktree") && base.len() == 40 && base.bytes().all(|b| b.is_ascii_hexdigit()) && seen.oid == base && !seen.dirty && (!t.b("branch") || seen.head == t.s("branch"));
-    let mut list = if same { vec![] } else { changes_of(t, &dir)? };
-    let (fresh, other) = ignored_diff(t, &dir, Some(&seen.ignored));
-    list.extend(fresh.into_iter().map(|r| format!("{r} (ignored by git, added)")));
-    list.extend(other.into_iter().map(|r| format!("{r} (ignored by git, changed)")));
-    Some(list)
+    if same { Some(vec![]) } else { changes_of(t, &dir) }
 }
 /// Put the task's own worktree back. What was undone ([] when nothing was), or None when it is not the board's to
 /// undo (your checkout) or could not be undone: then no plan is shown and no build starts.
@@ -82,7 +51,6 @@ pub fn put_back(t: &Obj) -> Option<Vec<String>> {
         if t.b("branch") && branch_of(tp) != t.s("branch") { git_out(tp, &["checkout", "-f", t.s("branch")])?; }
         git_out(tp, &["reset", "--hard", &base])?;
         git_out(tp, &["clean", "-fd"])?;
-        for rel in ignored_diff(t, tp, None).0 { let p = tp.join(rel); let _ = std::fs::remove_dir_all(&p); let _ = std::fs::remove_file(&p); }
         Ok(())
     })();
     if open(t) && t.at("plan").b("locked") { lock(t); }

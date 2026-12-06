@@ -1,5 +1,5 @@
 //! Nothing is changed before a plan's yes: the worktree is read-only while the plan is written and while it waits (also
-//! for files git ignores); a change that gets in all the same is put back and kept as a patch; in your own checkout a
+//! for files git ignores); a Git-visible change that gets in is put back and kept as a patch; in your own checkout a
 //! change the board may not undo holds the build until it is undone. And every way out of the step takes the lock off:
 //! a stop, a delegate with the plan taken off, and your yes to a plan whose step failed.
 use crate::common;
@@ -45,25 +45,26 @@ fn nothing_is_changed_before_the_yes_what_gets_in_is_put_back_and_a_change_the_b
     std::fs::write(at("new.txt"), "x\n").unwrap(); std::fs::write(at("ignored.txt"), "early content\n").unwrap();
     let mut changed = sw::plan::untouched::changed(&task(&id)).unwrap_or_default();
     changed.sort();
-    assert_eq!(changed, vec!["(1 commit added)", "a.txt", "ignored.txt (ignored by git, added)", "new.txt"]);
+    assert_eq!(changed, vec!["(1 commit added)", "a.txt", "new.txt"]);
     sw::actions::talk::tell(&id, "Once more.", false).unwrap(); // the plan's next turn ends
     let t = settle(&id);
     assert_eq!(t.s("stage"), "plan", "{}", t.at("failure"));
-    assert_eq!(t.at("plan").at("undone").i("n"), 4);
-    assert!(t.s("msg").contains("4 changes in the repo made before the plan was approved were put back"), "{}", t.s("msg"));
-    assert_eq!((file(&tree, "a.txt"), file(&tree, "new.txt"), file(&tree, "ignored.txt")), (Some("one\n".to_string()), None, None));
+    assert_eq!(t.at("plan").at("undone").i("n"), 3);
+    assert!(t.s("msg").contains("3 changes in the repo made before the plan was approved were put back"), "{}", t.s("msg"));
+    assert_eq!((file(&tree, "a.txt"), file(&tree, "new.txt"), file(&tree, "ignored.txt").as_deref()), (Some("one\n".to_string()), None, Some("early content\n")));
     assert_eq!(git(Path::new(&tree), &["rev-parse", "HEAD"]), t.s("baseSha"));
     assert!(read(&P::plan_folder(&t).join(sw::plan::untouched::PATCH)).contains("+changed"), "what was thrown away is kept beside the plan");
     assert!(is_locked(&t), "and it is read-only again");
     let mut b = open(&w.root, 90); b.press(&["alt+t"]);
-    assert!(regex::Regex::new(r"Put back\s+4 changes made in the repo before the yes").unwrap().is_match(&b.text()), "{}", b.text());
-    // While it waits, the same: put back right before the build starts, which then goes on in a writable worktree.
+    assert!(regex::Regex::new(r"Put back\s+3 changes made in the repo before the yes").unwrap().is_match(&b.text()), "{}", b.text());
+    // Ignored files written while the plan waits survive the build's guard too.
     unlock(&t); std::fs::write(at("kept.log"), "late\n").unwrap();
     approve(&id);
     let t = settle(&id);
     assert_eq!(t.s("stage"), "working", "{}", t.at("failure"));
     assert!(t.at("plan").b("built"));
-    assert_eq!(file(&tree, "kept.log"), None);
+    assert_eq!(file(&tree, "kept.log").as_deref(), Some("late\n"));
+    assert_eq!(t.at("plan").at("undone").i("n"), 3);
     assert!(!is_locked(&t));
     std::fs::write(at("f.txt"), "built\n").unwrap();
     // A task in your own checkout: the board undoes nothing there, and nothing is built on a change.
@@ -96,6 +97,32 @@ fn nothing_is_changed_before_the_yes_what_gets_in_is_put_back_and_a_change_the_b
     assert_eq!(u.s("stage"), "working", "{}", u.at("failure"));
     assert!(u.at("plan").b("built"));
     assert_eq!(u.at("plan").s("approvedBy"), "you");
+}
+
+#[test]
+fn adding_and_rewriting_ignored_target_output_while_the_plan_waits_does_not_hold_the_build() {
+    let w = world_with(Opts { repo: true, settings: json!({ "plan.approve": "you", "worker.agent": "codex", "review.when": "never" }), ..Default::default() });
+    unsafe { std::env::set_var("HERDR_COOKER_SANDBOX", "bwrap") };
+    w.patch(|s| s["pids"] = json!(true));
+    std::fs::write(w.root.join(".gitignore"), "/target/\n").unwrap();
+    git(&w.root, &["add", ".gitignore"]); git(&w.root, &["commit", "-qm", "ignore target"]);
+    w.script(json!({ "worker": [{ "plan": PLAN, "note": "Written." }, { "status": "working" }] }));
+    let id = w.add("Work");
+    delegate(&id);
+    let t = settle(&id);
+    assert_eq!(t.s("stage"), "plan", "{}", t.at("failure"));
+    unlock(&t);
+    let target = Path::new(t.s("worktree")).join("target");
+    std::fs::create_dir(&target).unwrap();
+    let output = target.join("x");
+    std::fs::write(&output, "cache").unwrap();
+    std::fs::write(&output, "updated cache").unwrap();
+    assert_eq!(sw::plan::untouched::changed(&t), Some(vec![]));
+    approve(&id);
+    let t = settle(&id);
+    assert_eq!(t.s("stage"), "working", "{}", t.at("failure"));
+    assert!(t.at("plan").b("built") && !t.at("plan").b("undone"));
+    assert_eq!(read(&output), "updated cache");
 }
 
 #[test]

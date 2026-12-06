@@ -131,13 +131,54 @@ fn a_plan_review_that_cannot_start_leaves_the_plan_for_your_yes_and_the_yes_buil
     assert!(!is_locked(&t) && t.at("plan").at("locked") == &json!(false), "{}", t.at("plan"));
     assert!(std::fs::write(std::path::Path::new(t.s("worktree")).join("f.txt"), "x\n").is_ok());
     std::fs::remove_file(std::path::Path::new(t.s("worktree")).join("f.txt")).unwrap();
-    // Retry starts the build again: the plan is built, not written again.
+    // A second approve retries the build and keeps the original approval.
+    let approved_at = t.at("plan").i("approvedAt");
     w.patch(|s| s["missing"] = json!([]));
-    sw::actions::finish_line::retry(&id).unwrap();
+    sw::clock::advance(1000);
+    approve(&id);
     let t = settle(&id);
     assert_eq!(t.s("stage"), "working", "{}", t.at("failure"));
     assert!(t.at("plan").b("built") && !is_locked(&t) && !w.pane_of(&t).at("agent").b("boxed"));
+    assert_eq!(t.at("plan").i("approvedAt"), approved_at);
     assert!(last(&w, &t).contains("This task has an approved plan") || last(&w, &t).contains("Your plan is approved"), "{}", last(&w, &t));
+}
+
+#[test]
+fn a_plan_sent_back_once_builds_after_the_revised_plan_is_approved() {
+    let w = plan_world(json!({ "plan.approve": "you", "worker.agent": "codex", "review.when": "never" }), "bwrap");
+    let revised = "# Revised plan\n\nAdd one small file and check it.\n";
+    w.script(json!({ "worker": [{ "plan": PLAN, "note": "Written." }, { "plan": revised, "note": "Revised." }, { "status": "working" }] }));
+    let id = w.add("Revise");
+    delegate(&id);
+    assert_eq!(settle(&id).s("stage"), "plan");
+    tell(&id, "Keep the file small.");
+    let t = settle(&id);
+    assert_eq!((t.s("stage"), t.at("plan").i("backs")), ("plan", 1));
+    assert_eq!(P::read_plan(&t), revised.trim());
+    approve(&id);
+    let t = settle(&id);
+    assert_eq!(t.s("stage"), "working", "{}", t.at("failure"));
+    assert!(t.at("plan").b("built"));
+}
+
+#[test]
+fn tell_on_an_approved_plan_still_in_the_plan_stage_starts_the_build_with_the_message() {
+    let w = plan_world(json!({ "plan.approve": "you", "worker.agent": "codex", "review.when": "never" }), "bwrap");
+    w.script(json!({ "worker": [{ "plan": PLAN, "note": "Written." }, { "status": "working" }] }));
+    let id = w.add("Work");
+    delegate(&id);
+    let t = settle(&id);
+    assert_eq!(t.s("stage"), "plan");
+    let approved_at = sw::clock::now();
+    // A record left with approval saved and its build still waiting to start.
+    sw::store::tasks::patch(&id, |t| { let p = t.obj_mut("plan"); p.put("approvedAt", approved_at); p.put("approvedBy", "you"); }).unwrap();
+    tell(&id, "Keep the original filename.");
+    let t = settle(&id);
+    assert_eq!((t.s("stage"), t.at("plan").i("approvedAt")), ("working", approved_at), "{}", t.at("failure"));
+    assert!(t.at("plan").b("built") && !w.pane_of(&t).at("agent").b("boxed"));
+    let prompt = last(&w, &t);
+    assert!(prompt.contains("Keep the original filename.") && !prompt.contains("write the plan and stop"), "{prompt}");
+    assert!(sw::store::inbox::pending_text(&id).is_empty());
 }
 
 #[test]
@@ -152,6 +193,7 @@ fn a_plan_and_several_attempts_the_plan_is_approved_once_then_every_attempt_is_h
     assert!(t.arr("attempts").is_empty() && !t.at("fallbacks").b("attempts") && kids(&id).is_empty());
     let (tree, pane, space) = (t.t("worktree"), t.at("link").t("pane"), t.at("link").t("workspace"));
     approve(&id);
+    tell(&id, "Use the existing test fixture.");
     let t = settle(&id);
     assert_eq!(t.s("stage"), "attempts", "{}", t.at("failure"));
     assert!(t.at("plan").b("built"));
@@ -176,6 +218,7 @@ fn a_plan_and_several_attempts_the_plan_is_approved_once_then_every_attempt_is_h
         let first = prompts(&w, c.at("link").s("pane"))[0].clone();
         assert!(first.starts_with(&format!("Work board task {}, role: agent.", c.s("id"))), "{first}");
         assert!(first.contains(&format!("read {} first, and build exactly that plan", P::plan_file(&t).display())), "{first}");
+        assert!(first.contains("Use the existing test fixture."), "{first}");
         let ch = sw::store::settings::lookup::work(Some(c));
         let brief = sw::finish::review_brief::review_brief(c, &sw::finish::review_brief::Brief { text: "Done.", change: None, to_land: false, ch: &ch, earlier: None, check: "" });
         assert!(brief.contains("built from a plan that was approved before the work began"));

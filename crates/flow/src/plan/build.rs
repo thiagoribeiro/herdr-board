@@ -5,7 +5,7 @@
 //! times at once is split only now: one plan, approved once, and every attempt is handed it.
 use super::lock::{lock, unlock};
 use super::sandbox::{no_mount, sandbox_ok};
-use super::untouched::{held_failure, ignored_mark, put_back};
+use super::untouched::{held_failure, put_back};
 use super::{approved, go_words, wanted};
 use crate::agents::installed::installed;
 use crate::clock::now;
@@ -18,7 +18,7 @@ use crate::json::*;
 use crate::runner::Guard;
 use crate::store::attempts::{attempt_agents, create_attempt, LETTERS};
 use crate::store::files::board_env;
-use crate::store::inbox::{take_text, untake_text};
+use crate::store::inbox::{queue_text, take_text, untake_text};
 use crate::store::repos::{cwd_of, is_repo};
 use crate::store::settings::lookup::{setting, setting_text};
 use crate::store::settings::values::agent_of;
@@ -40,12 +40,10 @@ pub fn begin(g: &mut Guard, t: Task, api: &Herdr) -> Res<Task> {
         flow::tabs::name_agent_tab(api, t.at("link").s("tab"), None);
         Some(m)
     } else { None };
-    // From here until the yes nothing can be written in the task's own worktree, and what git ignores there is written down.
-    let ignored = if repo { ignored_mark(&dir, None) } else { None };
+    // From here until the yes nothing can be written in the task's own worktree.
     let locked = lock(&t);
     g.set(|t| {
         let mut p = obj(json!({ "asked": now(), "by": by, "locked": locked }));
-        if let Some(i) = &ignored { p.put("ignored", i.clone()); }
         if made.is_some() {
             let l = t.at("link").clone();
             p.put("home", json!({ "tab": l.at("tab"), "pane": l.at("pane"), "terminal": l.at("terminal"), "agent": t.at("agent") }));
@@ -104,13 +102,13 @@ pub fn start_build_by(id: &str, g: &mut Guard, by: &str) -> Res<()> {
         api.tab_close(&was.0); api.pane_close(&was.1);
     }
     let many = attempts_now(&t);
-    if many.len() > 1 {
-        if !planner && api.agent_get(t.at("link").s("pane"))?.is_some() && !api.pane_quit(t.at("link").s("pane"), 6000) { crate::fail!("The plan writer's program could not be ended to start the attempts. Close its terminal, then retry."); }
-        fan_out(g, &many)?;
-        return Ok(());
-    }
     let waiting: Vec<String> = take_text(id)?.iter().map(|m| m.t("text")).collect();
     let r = (|| -> Res<()> {
+        if many.len() > 1 {
+            if !planner && api.agent_get(t.at("link").s("pane"))?.is_some() && !api.pane_quit(t.at("link").s("pane"), 6000) { crate::fail!("The plan writer's program could not be ended to start the attempts. Close its terminal, then retry."); }
+            fan_out(g, &many, &waiting)?;
+            return Ok(());
+        }
         let words = std::iter::once(go_words(&t)).chain(waiting.iter().cloned()).collect::<Vec<_>>().join("\n\n");
         if planner {
             let fork = t.at("plan").t("forkOf");
@@ -133,7 +131,8 @@ pub fn start_build_by(id: &str, g: &mut Guard, by: &str) -> Res<()> {
         Ok(())
     })();
     if let Err(e) = r { if !waiting.is_empty() { untake_text(id, waiting.len())?; } return Err(e); }
-    let t = update_wait(id, 10000, |t| { let p = t.obj_mut("plan"); p.put("built", now()); p.put("locked", false); p.del("ignored"); t.del("kind"); Ok(Change::Write) })?;
+    if many.len() > 1 { return Ok(()); } // fan_out recorded the build on the parent
+    let t = update_wait(id, 10000, |t| { let p = t.obj_mut("plan"); p.put("built", now()); p.put("locked", false); t.del("kind"); Ok(Change::Write) })?;
     flow::sidebar::tell_sidebar(&t);
     Ok(())
 }
@@ -151,7 +150,7 @@ fn forkable(t: &Task) -> Option<String> {
 const FORK_MAX: i64 = 150_000;
 /// The plan has its yes and the task is done several times at once: its attempts are made now, each queued for a slot
 /// of its own. The worktree, the branch and the tab the plan was written in are attempt A's.
-fn fan_out(g: &mut Guard, agents: &[String]) -> Res<Task> {
+fn fan_out(g: &mut Guard, agents: &[String], waiting: &[String]) -> Res<Task> {
     let t = g.check()?;
     let place: Obj = ["worktree", "branch", "from", "fromNamed", "baseSha", "repoFile", "repoRefused", "root", "ownNote"].iter().filter(|k| t.contains_key(**k)).map(|k| (k.to_string(), t.at(k).clone())).collect();
     let l = t.at("link").clone();
@@ -161,7 +160,9 @@ fn fan_out(g: &mut Guard, agents: &[String]) -> Res<Task> {
         let mut extra = obj(json!({ "queuedAt": now() + n as i64, "agent": k, "app": k }));
         if n > 0 { extra.put("link", json!({ "socket": l.at("socket") })); }
         else { for (a, b) in &place { extra.insert(a.clone(), b.clone()); } extra.put("startedOnce", true); extra.put("link", json!({ "socket": l.at("socket"), "workspace": l.at("workspace"), "tab": l.at("tab"), "pane": l.at("pane"), "terminal": l.at("terminal"), "ownsWorkspace": false, "reviewer": null })); }
-        made.push(create_attempt(&t, LETTERS[n], agent, extra)?);
+        let child = create_attempt(&t, LETTERS[n], agent, extra)?;
+        for words in waiting { queue_text(child.s("id"), words, Obj::new())?; }
+        made.push(child);
     }
     let t = g.set(|t| {
         t.put("stage", "attempts"); t.put("msg", ""); t.put("since", now()); t.put("app", Value::Null); t.del("kind"); t.put("turnOpen", false); t.put("expectedWake", Value::Null); t.put("watch", Value::Null);
@@ -171,7 +172,7 @@ fn fan_out(g: &mut Guard, agents: &[String]) -> Res<Task> {
         t.put("spaceDir", parent);
         let s = t.at("link").at("socket").clone(); let w = t.at("link").at("workspace").clone();
         t.put("link", json!({ "socket": s, "workspace": w, "ownsWorkspace": true }));
-        let p = t.obj_mut("plan"); p.put("built", now()); p.put("locked", false); p.del("ignored");
+        let p = t.obj_mut("plan"); p.put("built", now()); p.put("locked", false);
         for k in FORGET.iter().chain(["worktree", "branch", "from", "fromNamed", "baseSha", "startedOnce"].iter()) { t.del(k); }
     })?;
     flow::sidebar::tell_sidebar(&t);
