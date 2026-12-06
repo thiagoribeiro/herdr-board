@@ -4,7 +4,7 @@
 //! keeps of it, as `plan`: asked (when the step began), by (who approves), home (the working agent's own tab and pane
 //! while a planner of its own holds the task's), writer (the planner's program and model), mode (started in the read-only
 //! mount, so started again after the yes), at/words (when last written, its first line), rounds, was (the plan that went back), review, undone, locked,
-//! ignored, approvedAt/approvedBy, usage/took. The steps are in plan/.
+//! approvedAt/approvedBy, usage/took. The steps are in plan/.
 pub mod build;
 pub mod handoff;
 pub mod lock;

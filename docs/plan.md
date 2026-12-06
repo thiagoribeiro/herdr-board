@@ -147,7 +147,7 @@ The board does not only ask for it. Four things hold, from the moment the plan s
    that was written as it stands, or starts the work when none was.
 3. **The board looks for itself**, when the plan's turn ends and once more right before the build starts. If something
    changed all the same (somebody took the read-only bit off), it undoes it in the task's own worktree: the branch goes
-   back to the commit it stood on, added files go, and so do ignored files that were not there when the step began.
+   back to the commit it stood on, and added files that Git sees go. The check skips files Git ignores.
    What was undone is kept as `changed-too-early.patch` beside the plan, and the task says how much was put back
    (`Put back  2 changes made in the repo before the yes`).
 4. **Nothing is built on a change the board may not or could not undo.** The plan is not shown and the build does not
