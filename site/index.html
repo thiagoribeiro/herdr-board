@@ -1,0 +1,158 @@
+<!doctype html>
+<!-- The project's website (GitHub Pages): one page that says what Herdr Cooker is, shows the board and how to install it. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Herdr Cooker · Let your agents cook</title>
+<meta name="description" content="A work board for your coding agents in Herdr. Every agent gets its own worktree, a second agent reviews every change, nothing merges without you, and less context goes to waste.">
+<meta property="og:title" content="Herdr Cooker · Let your agents cook">
+<meta property="og:description" content="Less context. Less waste. More software. A work board for Claude Code, Codex and friends, in Herdr.">
+<meta property="og:image" content="https://thiagoribeiro.github.io/herdr-cooker/board.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍳</text></svg>">
+<style>
+:root{--bg:#11111b;--panel:#1e1e2e;--line:#313244;--text:#cdd6f4;--dim:#9399b2;--red:#f38ba8;--green:#a6e3a1;--yellow:#f9e2af;--blue:#89b4fa;--mauve:#cba6f7;--peach:#fab387;--mono:"JetBrains Mono","SF Mono",Menlo,Consolas,monospace}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--text);font:17px/1.6 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}
+.wrap{max-width:1080px;margin:0 auto;padding:0 24px}
+nav{display:flex;justify-content:space-between;align-items:center;padding:22px 0}
+nav .logo{font-weight:700;font-size:18px;color:var(--text)}
+nav .links a{margin-left:22px;color:var(--dim);font-size:15px}
+.hero{text-align:center;padding:56px 0 24px;position:relative}
+.hero:before{content:"";position:absolute;inset:-80px 10% auto;height:420px;background:radial-gradient(closest-side,rgba(250,179,135,.18),transparent);z-index:-1}
+.kicker{display:inline-block;font:600 13px var(--mono);color:var(--peach);border:1px solid rgba(250,179,135,.35);border-radius:999px;padding:4px 14px;margin-bottom:22px}
+h1{font-size:clamp(44px,8vw,84px);line-height:1.02;margin:0 0 18px;letter-spacing:-.03em}
+h1 em{font-style:normal;background:linear-gradient(90deg,var(--peach),var(--red) 60%,var(--mauve));-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{font-size:clamp(18px,2.4vw,22px);color:var(--dim);max-width:640px;margin:0 auto 34px}
+.sub b{color:var(--text)}
+.cta{display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:13px 22px;border-radius:12px;font-weight:600;font-size:16px}
+.btn.main{background:var(--peach);color:#1e1e2e}.btn.main:hover{text-decoration:none;filter:brightness(1.07)}
+.btn.ghost{border:1px solid var(--line);color:var(--text)}.btn.ghost:hover{text-decoration:none;border-color:var(--dim)}
+.shot{margin:56px auto 0;max-width:880px;filter:drop-shadow(0 30px 60px rgba(0,0,0,.55))}
+.shot img{width:100%;height:auto;display:block;border-radius:12px;border:1px solid var(--line)}
+.shot figcaption{color:var(--dim);font-size:13px;text-align:center;margin-top:12px}
+section{padding:88px 0 0}
+h2{font-size:clamp(30px,4vw,42px);letter-spacing:-.02em;margin:0 0 12px;line-height:1.15}
+.lead{color:var(--dim);max-width:680px;margin:0 0 40px;font-size:19px}
+.story{max-width:760px;margin:0 auto;text-align:center;font-size:21px;color:var(--dim)}
+.story b{color:var(--text)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:26px}
+.card .ico{font-size:26px;margin-bottom:10px}
+.card h3{margin:0 0 8px;font-size:19px}
+.card p{margin:0;color:var(--dim);font-size:16px}
+.steps{counter-reset:s;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px}
+.step{position:relative;padding:26px 26px 26px 26px;border-left:2px solid var(--line)}
+.step:before{counter-increment:s;content:counter(s);font:700 15px var(--mono);color:var(--peach);display:block;margin-bottom:8px}
+.step h3{margin:0 0 6px;font-size:18px}.step p{margin:0;color:var(--dim);font-size:16px}
+.numbers{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:18px;margin-bottom:28px}
+.num{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:24px}
+.num b{display:block;font-size:44px;line-height:1;letter-spacing:-.03em;color:var(--green);margin-bottom:10px}
+.num span{color:var(--dim);font-size:15px}
+.num code{font:12px var(--mono);color:var(--mauve);display:block;margin-top:10px}
+.honest{border:1px dashed var(--line);border-radius:16px;padding:22px 26px;color:var(--dim);font-size:16px}
+.honest b{color:var(--text)}
+pre{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:22px 24px;overflow:auto;font:15px/1.7 var(--mono);margin:0 0 18px}
+pre .c{color:var(--dim)}pre .p{color:var(--peach)}
+.install{display:grid;grid-template-columns:1.2fr 1fr;gap:28px;align-items:start}
+.install ul{margin:0;padding-left:20px;color:var(--dim)}.install li{margin-bottom:6px}
+kbd{font:13px var(--mono);background:var(--line);border-radius:6px;padding:2px 7px;color:var(--text)}
+footer{margin:110px 0 0;padding:34px 0 48px;border-top:1px solid var(--line);color:var(--dim);font-size:14px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
+@media (max-width:760px){.install{grid-template-columns:1fr}nav .links a:not(:last-child){display:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav>
+  <span class="logo">🍳 Herdr Cooker</span>
+  <span class="links"><a href="#menu">Features</a><a href="#context">Less context</a><a href="#install">Install</a><a href="https://github.com/thiagoribeiro/herdr-cooker">GitHub</a></span>
+</nav>
+
+<header class="hero">
+  <span class="kicker">a work board for your coding agents · in Herdr</span>
+  <h1>Let your agents <em>cook.</em></h1>
+  <p class="sub"><b>Less context. Less waste. More software.</b><br>Claude Code, Codex and friends, each at its own station. A second agent tastes every dish. Nothing leaves the kitchen without you.</p>
+  <div class="cta">
+    <a class="btn main" href="#install">Get cooking →</a>
+    <a class="btn ghost" href="https://github.com/thiagoribeiro/herdr-cooker">★ Star on GitHub</a>
+  </div>
+  <figure class="shot">
+    <img src="board.svg" alt="The herdr-cooker work board: tasks that need you, one ready to approve, four agents at work" width="819" height="552">
+    <figcaption>The board, in your terminal. Illustrative tasks.</figcaption>
+  </figure>
+</header>
+
+<section>
+  <p class="story">You gave three agents three jobs and went for coffee. You came back to <b>four panes</b>, one agent stuck on a <b>usage limit</b>, one waiting on a <b>question nobody saw</b>, and a diff you don't remember asking for.<br><br><b>Herdr Cooker is the pass in your agents' kitchen.</b></p>
+</section>
+
+<section id="menu">
+  <h2>What's on the menu</h2>
+  <p class="lead">One list of everything your agents are doing. Each task shows what it needs from you, and what you can safely ignore.</p>
+  <div class="grid">
+    <div class="card"><div class="ico">🧑‍🍳</div><h3>One board, every agent</h3><p>Claude Code, Codex, pi and a dozen more CLIs, side by side. One list instead of twelve panes.</p></div>
+    <div class="card"><div class="ico">🔪</div><h3>A station each</h3><p>Every task gets its own git worktree and branch. Your own checkout is never touched.</p></div>
+    <div class="card"><div class="ico">👅</div><h3>Tasted before it's served</h3><p>The repo's own check runs, a draft PR opens, and a second agent reviews the change. A failed review goes back to the agent by itself.</p></div>
+    <div class="card"><div class="ico">✋</div><h3>Nothing merges without you</h3><p>Ready work waits for your <kbd>ctrl+l</kbd>, and it merges at exactly the commit that was reviewed.</p></div>
+    <div class="card"><div class="ico">🔁</div><h3>Out of tokens? Hand over the knife</h3><p>Claude hits its limit and Codex takes over the same branch, with the full brief: your words, the commits, the open findings.</p></div>
+    <div class="card"><div class="ico">📋</div><h3>Plans before code</h3><p>Ask for a plan first. Nothing in the repo changes until you approve it.</p></div>
+  </div>
+</section>
+
+<section>
+  <h2>How it goes</h2>
+  <p class="lead">From a line you type to a merged change, and you only step in where it matters.</p>
+  <div class="steps">
+    <div class="step"><h3>Say what you want</h3><p>Type it in the board. The Coordinator, a small agent, turns it into a task.</p></div>
+    <div class="step"><h3>An agent cooks</h3><p>Press <kbd>ctrl+s</kbd>. It works in its own worktree, and the board shows where it stands.</p></div>
+    <div class="step"><h3>Checked and reviewed</h3><p>Tests run, a draft PR opens, a second agent reviews. Problems go back by themselves.</p></div>
+    <div class="step"><h3>You say yes</h3><p>One key merges it. The branch and worktree are cleaned up after.</p></div>
+  </div>
+</section>
+
+<section id="context">
+  <h2>Less context, by design</h2>
+  <p class="lead">Agents pay for every token they read, and they re-read a lot. Herdr Cooker trims what it sends them, and measures every trim against a baseline before it ships.</p>
+  <div class="numbers">
+    <div class="num"><b>−49%</b><span>on the Coordinator's next message: only what changed is sent</span><code>coordinator.contextMode delta</code></div>
+    <div class="num"><b>−38%</b><span>on the task list the Coordinator reads, without UI-only noise</span><code>coordinator.contextMode minimal</code></div>
+    <div class="num"><b>−18%</b><span>on worker rules: only those its operation needs, the rest on demand</span><code>worker.rulesMode profile</code></div>
+    <div class="num"><b>150k</b><span>tokens of planner conversation, at most, that no longer get replayed to the builder</span><code>worker.handoff compact</code></div>
+  </div>
+  <p class="honest"><b>Opt-in, one command each:</b> <code>herdr-cooker set worker.rulesMode profile</code>. None adds a model call or changes a review, gate or approval. <b>We measure what doesn't work, too:</b> a code-graph MCP server looked like an easy win, but it cost 17% <i>more</i> exploration tokens than plain grep, so it stayed out.</p>
+</section>
+
+<section id="install">
+  <h2>Get cooking</h2>
+  <div class="install">
+    <div>
+<pre><span class="c"># install the plugin in Herdr</span>
+<span class="p">$</span> herdr plugin install thiagoribeiro/herdr-cooker
+
+<span class="c"># open the board</span>
+<span class="p">$</span> herdr plugin action invoke open --plugin herdr-cooker
+
+<span class="c"># anything off? it tells you how to fix it</span>
+<span class="p">$</span> herdr-cooker doctor</pre>
+    </div>
+    <ul>
+      <li><a href="https://herdr.dev">Herdr</a> 0.9.3 or newer, on Linux or macOS</li>
+      <li>Git, and an agent CLI: Claude Code, Codex, pi or <a href="https://github.com/thiagoribeiro/herdr-cooker/blob/main/docs/agents.md">another</a></li>
+      <li>Optional: <code>gh</code> for pull requests</li>
+      <li>No Node, no npm, no hosted service. Free and MIT.</li>
+      <li><a href="https://github.com/thiagoribeiro/herdr-cooker/blob/main/docs/get-started.md">Your first run →</a></li>
+    </ul>
+  </div>
+</section>
+
+<footer>
+  <span>🍳 Herdr Cooker · MIT · grew out of <a href="https://github.com/eliasstravik/shepherdr/tree/legacy-herdr-projects">herdr-projects</a> by Elias Stravik</span>
+  <span><a href="https://github.com/thiagoribeiro/herdr-cooker">GitHub</a> · <a href="https://github.com/thiagoribeiro/herdr-cooker/tree/main/docs">Docs</a> · <a href="https://github.com/thiagoribeiro/herdr-cooker/releases">Releases</a></span>
+</footer>
+</div>
+</body>
+</html>
