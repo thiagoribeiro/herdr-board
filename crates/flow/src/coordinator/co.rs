@@ -23,6 +23,8 @@ impl Co {
     /// Its level in words (`of` reads them back).
     pub fn to(&self) -> String { match &self.level { Level::Top => String::new(), Level::Machine => "machine".into(), Level::Project(r) => format!("project:{r}") } }
     pub fn key(&self) -> String { match &self.level { Level::Top => self.socket.clone(), Level::Machine => format!("{}{SEP}machine", self.socket), Level::Project(r) => format!("{}{SEP}project{SEP}{r}", self.socket) } }
+    /// What names it in a board command, after the command: nothing for the top-level one, ` --machine`, ` --project <repo>`.
+    pub fn flag(&self) -> String { match &self.level { Level::Top => String::new(), Level::Machine => " --machine".into(), Level::Project(r) => format!(" --project {r}") } }
     pub fn is_top(&self) -> bool { self.level == Level::Top }
     /// Its own entry in config.json's `coordinators` (store/settings/coord.rs): "main", "machine", "project:<repo>".
     pub fn settings_key(&self) -> String { match &self.level { Level::Top => "main".into(), Level::Machine => "machine".into(), Level::Project(r) => format!("project:{r}") } }

@@ -239,6 +239,7 @@ fn coordinator(a: &Args, here: &std::path::Path, me: Option<&(Obj, &str)>) -> Re
     match what {
         "where" => return Ok((json!({ "where": state::get(&socket).map(|c| c.at("where").clone()).unwrap_or(json!([])) }), r::where_text(&socket))),
         "context" => { let co = crate::coordinator::co::Co::from(&socket); let v = co.repo().map(crate::coordinator::context::project).unwrap_or_else(|| Value::Array(crate::store::tasks::list(Default::default()).iter().map(crate::task_status::snapshot).collect())); return Ok((v.clone(), v.to_string())); }
+        "resync" => { crate::coordinator::context::resync(&crate::coordinator::co::Co::from(&socket))?; }
         "usage" => { let co = crate::coordinator::co::Co::from(&socket); crate::coordinator::usage::count(&co); let c = state::get(&co); let v = json!({ "total": c.at("usage"), "coverage": c.at("usageCoverage"), "lastRequest": c.at("requestUsage"), "history": c.at("requestHistory"), "monetaryCost": null }); return Ok((v.clone(), v.to_string())); }
         "memory" => { let co = crate::coordinator::co::Co::from(&socket); if !rest.is_empty() { let v: Value = serde_json::from_str(&rest)?; crate::coordinator::context::remember(&co, &v)?; } let v = state::get(&co).at("memory").clone(); return Ok((v.clone(), v.to_string())); }
         "history" => { let v = state::get(&socket).at("checkpoints").clone(); return Ok((v.clone(), v.to_string())); }
@@ -259,11 +260,12 @@ fn coordinator(a: &Args, here: &std::path::Path, me: Option<&(Obj, &str)>) -> Re
         "new" | "fresh" => { r::fresh(who::pick_of(&flag("agent"), &flag("effort"))?, &socket)?; }
         "stop" => { r::stop(&socket)?; }
         "status" => {}
-        _ => crate::fail!("coordinator takes: tell <text>, where, restart, new, stop. Try: herdr-cooker help"),
+        _ => crate::fail!("coordinator takes: tell <text>, where, resync, restart, new, stop. Try: herdr-cooker help"),
     }
     let s = look::summary(&socket);
     let text = match what {
         "tell" => format!("sent to the {name}"),
+        "resync" => format!("the next message to the {name} carries the whole context"),
         "restart" => format!("the {name} is restarting, in the same conversation"),
         "new" | "fresh" => format!("a new {name} is starting"),
         "stop" if crate::autopilot::record::is_on(&crate::coordinator::co::Co::from(&socket)) => format!("the {name} is stopped, but its autopilot is still on: its next wake starts it again. {} on its row turns autopilot off (herdr-cooker autopilot off).", key_name("stop")),
