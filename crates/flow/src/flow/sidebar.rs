@@ -18,7 +18,8 @@ use crate::store::marks::due;
 use std::path::PathBuf;
 
 fn sidebar_file() -> PathBuf { data_dir().join("sidebar.json") }
-const SOURCE: &str = "plugin:herdr-board";
+/// What herdr files the labels under: this plugin, by the id it runs as (brand.rs).
+fn source() -> String { format!("plugin:{}", crate::brand::plugin_id()) }
 fn token(name: &str, value: &str) -> Vec<String> { if value.is_empty() { args(&["--clear-token", name]) } else { vec!["--token".into(), format!("{name}={value}")] } }
 /// Row 2 as herdr keeps it: where the task stands, then the row's time, last, so that it is the first thing cut.
 pub fn shown_name(e: &Entry) -> String { [e.stands.clone(), e.age.clone()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ").chars().take(80).collect() }
@@ -53,7 +54,7 @@ fn wanted(t: &Obj, now: i64, prefix: &str) -> Vec<Write> {
         let label = labelled(prefix, &e.name);
         { let (api, ws2, name) = (api.clone(), ws.clone(), label.clone()); out.push((format!("n|{socket}|{ws}"), json!(label), Box::new(move || api.call(args(&["workspace", "rename", &ws2, &name])).is_ok()))); }
         let (api, ws2, line, prog) = (api.clone(), ws.clone(), e.line.clone(), e.progress.clone());
-        out.push((format!("w|{socket}|{ws}"), json!([e.line, e.progress]), Box::new(move || { let mut a = args(&["workspace", "report-metadata", &ws2, "--source", SOURCE]); a.extend(token("summary", &line)); a.extend(token("progress", &prog)); api.call(a).is_ok() })));
+        out.push((format!("w|{socket}|{ws}"), json!([e.line, e.progress]), Box::new(move || { let mut a = args(&["workspace", "report-metadata", &ws2, "--source", &source()]); a.extend(token("summary", &line)); a.extend(token("progress", &prog)); api.call(a).is_ok() })));
     }
     out
 }
@@ -116,7 +117,7 @@ pub fn sync_sidebar(tasks: &[Obj], socket: Option<&str>, now: i64) {
         for c in t.arr("tries").iter().filter_map(|c| c.as_object()).filter(|c| !c.b("chosen")) { let mut c = c.clone(); c.put("parentStage", t.at("stage").clone()); all.push(c); }
         if t.s("stage") == "pick" && !is_agent_task(t) && t.at("link").b("workspace") && same_socket(t.at("link").s("socket"), &socket) && !t.b("archivedAt") {
             let (api, ws) = (Herdr::new(Some(socket.clone())), t.at("link").t("workspace"));
-            list.push((format!("w|{socket}|{ws}"), json!(["", ""]), Box::new(move || api.call(args(&["workspace", "report-metadata", &ws, "--source", SOURCE, "--clear-token", "summary", "--clear-token", "progress"])).is_ok())));
+            list.push((format!("w|{socket}|{ws}"), json!(["", ""]), Box::new(move || api.call(args(&["workspace", "report-metadata", &ws, "--source", &source(), "--clear-token", "summary", "--clear-token", "progress"])).is_ok())));
         }
     }
     for t in &all {
@@ -154,7 +155,7 @@ pub fn sync_sidebar(tasks: &[Obj], socket: Option<&str>, now: i64) {
             // A coordinator's now, or no longer the task's: what it says is not the board's to take off.
             if theirs.contains(parts[2]) { seen.shift_remove(&key); changed = true; continue; }
             if parts[0] == "e" { api.metadata(parts[2], &clear_args()); }
-            if parts[0] == "w" { let _ = api.call(args(&["workspace", "report-metadata", parts[2], "--source", SOURCE, "--clear-token", "summary", "--clear-token", "progress"])); }
+            if parts[0] == "w" { let _ = api.call(args(&["workspace", "report-metadata", parts[2], "--source", &source(), "--clear-token", "summary", "--clear-token", "progress"])); }
             seen.shift_remove(&key);
             changed = true;
         }

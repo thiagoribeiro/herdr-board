@@ -1,4 +1,4 @@
-//! Whose turn a task is and its next step, for `herdr-board status` (docs/status.md): herdr's sidebar's own answer
+//! Whose turn a task is and its next step, for `herdr-cooker status` (docs/status.md): herdr's sidebar's own answer
 //! (states.rs: `who_stands`), with what only a turn says on top: a stalled task is yours to look at, a merge that waits
 //! for its checks is GitHub's, a retry the board does by itself is the board's.
 use super::queue::queued;

@@ -120,7 +120,7 @@ impl Herdr {
         run_raw(self.socket.as_deref(), &a, 30000, "")
     }
     pub fn metadata(&self, id: &str, extra: &[String]) -> Option<Value> {
-        let mut a = args(&["pane", "report-metadata", id, "--source", "plugin:herdr-board"]);
+        let mut a = args(&["pane", "report-metadata", id, "--source", &format!("plugin:{}", crate::brand::plugin_id())]);
         a.extend(extra.iter().cloned());
         self.call(a).ok()
     }
@@ -187,14 +187,14 @@ impl Herdr {
     /// answers the pane itself).
     /// `space`: the space it opens in, "" for the one herdr has in front.
     pub fn open_board(&self, space: &str) -> HRes<Option<String>> {
-        let mut a = args(&["plugin", "pane", "open", "--plugin", "herdr-board", "--entrypoint", "board", "--placement", "tab"]);
+        let mut a = args(&["plugin", "pane", "open", "--plugin", &crate::brand::plugin_id(), "--entrypoint", "board", "--placement", "tab"]);
         if !space.is_empty() { a.extend(args(&["--workspace", space])); }
         let p = self.call(a)?.at("plugin_pane").at("pane").clone();
         Ok(p.as_str().or(p.so("pane_id")).filter(|s| !s.is_empty()).map(String::from))
     }
     /// The board in herdr's popup. herdr refuses with `ui_busy` while a popup, anybody's, is open.
     pub fn open_board_popup(&self, width: &str, height: &str) -> HRes<Value> {
-        let mut a = args(&["plugin", "pane", "open", "--plugin", "herdr-board", "--entrypoint", "board", "--placement", "popup"]);
+        let mut a = args(&["plugin", "pane", "open", "--plugin", &crate::brand::plugin_id(), "--entrypoint", "board", "--placement", "popup"]);
         if !width.is_empty() { a.extend(args(&["--width", width])); }
         if !height.is_empty() { a.extend(args(&["--height", height])); }
         self.call(a)

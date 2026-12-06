@@ -22,7 +22,7 @@ pub fn record(c: &Catalog, name: &str, reason: &str, by: &str) -> Res<Value> {
     let Some(e) = c.get(name) else {
         let why = c.problems.iter().find(|p| p.starts_with(&format!("entry {name}:"))).map(|p| format!(" Its entry is refused: {p}.")).unwrap_or_default();
         let near = nearest(name, &c.names()).map(|n| format!(" Did you mean {n}?")).unwrap_or_default();
-        crate::refuse!("No entry \"{name}\" in the catalog of models.{why}{near} It has: {} (herdr-board models catalog).", if c.entries.is_empty() { "none".to_string() } else { c.names().join(", ") });
+        crate::refuse!("No entry \"{name}\" in the catalog of models.{why}{near} It has: {} (herdr-cooker models catalog).", if c.entries.is_empty() { "none".to_string() } else { c.names().join(", ") });
     };
     models_fit("worker.agent", &json!(e.agent)).map_err(|x| crate::err::Error::refused(format!("The catalog's entry {}: {}", e.name, x.msg)))?;
     let chain: Vec<Value> = c.chain(&e.name).into_iter().enumerate().filter(|(i, x)| *i == 0 || models_fit("worker.agent", &json!(x.agent)).is_ok())

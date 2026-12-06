@@ -1,8 +1,8 @@
 //! The old herdr-board 0.2's projects, set aside: it kept them in ~/.herdr-board (its "projects root"), the
-//! name of this version's home folder, so the first run moves them whole to ~/.herdr-board-legacy, as they are,
+//! name herdr-board 1.x gave its home folder, so the first run moves them whole to ~/.herdr-board-legacy, as they are,
 //! and the old version's own settings (~/.config/herdr-board) and herdr's state folder for it beside them. Nothing
 //! in them is changed, mixed with this version's files, or deleted. Its background ticker is stopped first.
-use super::{legacy_name, Places, ID};
+use super::{legacy_name, Places, BOARD_ID};
 use crate::json::*;
 use crate::store::files::read_json;
 use crate::store::move_home::lstat;
@@ -54,7 +54,7 @@ fn stop_ticker(root: &Path, wait_ms: i64) -> bool {
 }
 
 /// Anything of the old version's to set aside.
-pub fn due(p: &Places) -> bool { !old_entries(&p.to).is_empty() || old_settings(&p.old_config) || p.plugin_state.join(ID).join("handoff.json").exists() }
+pub fn due(p: &Places) -> bool { !old_entries(&p.board).is_empty() || old_settings(&p.old_config) || p.plugin_state.join(BOARD_ID).join("handoff.json").exists() }
 
 #[derive(Default, Debug)]
 pub struct Aside { pub moved: Vec<(String, PathBuf, PathBuf)>, pub busy: bool }
@@ -62,25 +62,25 @@ pub struct Aside { pub moved: Vec<(String, PathBuf, PathBuf)>, pub busy: bool }
 /// stay where they are this time (and this version's files are not put beside them).
 pub fn set_aside(p: &Places, wait_ms: i64) -> Aside {
     let mut out = Aside::default();
-    let olds = old_entries(&p.to);
-    let real_dir = lstat(&p.to).map(|m| m.is_dir()).unwrap_or(false);
+    let olds = old_entries(&p.board);
+    let real_dir = lstat(&p.board).map(|m| m.is_dir()).unwrap_or(false);
     if real_dir && !olds.is_empty() {
-        if !stop_ticker(&p.to, wait_ms) { out.busy = true; return out; }
-        let to = legacy_name(&p.to);
+        if !stop_ticker(&p.board, wait_ms) { out.busy = true; return out; }
+        let to = legacy_name(&p.board);
         // All of it the old version's (or nobody's): the folder goes as one. This version's files there too: only the
         // old version's go, into a folder of their own.
-        let whole = !names(&p.to).iter().any(|n| ours(n) && !olds.contains(n));
-        let done = if whole { fs::rename(&p.to, &to).is_ok() } else {
-            fs::create_dir_all(&to).is_ok() && olds.iter().all(|n| fs::rename(p.to.join(n), to.join(n)).is_ok())
+        let whole = !names(&p.board).iter().any(|n| ours(n) && !olds.contains(n));
+        let done = if whole { fs::rename(&p.board, &to).is_ok() } else {
+            fs::create_dir_all(&to).is_ok() && olds.iter().all(|n| fs::rename(p.board.join(n), to.join(n)).is_ok())
         };
-        if done { out.moved.push(("projects".into(), p.to.clone(), to)); } else { out.busy = true; return out; }
+        if done { out.moved.push(("projects".into(), p.board.clone(), to)); } else { out.busy = true; return out; }
     }
     if old_settings(&p.old_config) {
         let to = legacy_name(&p.old_config);
         if fs::rename(&p.old_config, &to).is_ok() { out.moved.push(("settings".into(), p.old_config.clone(), to)); }
     }
     // herdr's state folder for the plugin: the old version's hand-over file is all it ever kept there.
-    let state = p.plugin_state.join(ID);
+    let state = p.plugin_state.join(BOARD_ID);
     if state.join("handoff.json").exists() {
         let to = legacy_name(&state);
         if fs::rename(&state, &to).is_ok() { out.moved.push(("herdr state".into(), state, to)); }

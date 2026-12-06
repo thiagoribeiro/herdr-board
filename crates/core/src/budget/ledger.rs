@@ -83,7 +83,7 @@ pub fn acquire(s: &mut Value, owner: &str, repo: &str, role: &str) -> Res<Value>
     let review = role == "reviewer";
     let uncertain = s.at("owners").as_object().unwrap().iter().any(|(id, o)| o.b("uncertain") &&
         (id == owner || config::global().is_some() || (!repo.is_empty() && o.s("repo") == repo)));
-    if config::enabled(repo) && uncertain { crate::fail!("Shared budget has unknown usage; inspect `herdr-board budget` and reconcile it before starting more model work"); }
+    if config::enabled(repo) && uncertain { crate::fail!("Shared budget has unknown usage; inspect `herdr-cooker budget` and reconcile it before starting more model work"); }
     let old = s.at("owners").at(owner).clone();
     let held = if config::enabled(repo) {
         let own = n(&old, "held");

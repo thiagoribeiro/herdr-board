@@ -14,11 +14,11 @@ turn and no tokens spent. The answer shows in the chat as the Coordinator's woul
 
 | Command | What it does | The same as |
 |---|---|---|
-| `!status [id …]` | one line per active task (or per task named; to a repo's coordinator, of that repo): where it stands, whose turn, the next step ([status](status.md)) | `herdr-board status [id …]` |
-| `!start <id>` | puts an agent on the task | `herdr-board delegate <id>`, the start key |
-| `!stop <id>` | stops its agent; a later message picks it up again | `herdr-board stop <id>` |
-| `!approve <id>` | what the task waits for your yes to: a merge, a plan, a permission | `herdr-board approve <id>` |
-| `!tell <id> <text>` | your words to the task's agent, as typed (lines and all) | `herdr-board tell <id> <text>` |
+| `!status [id …]` | one line per active task (or per task named; to a repo's coordinator, of that repo): where it stands, whose turn, the next step ([status](status.md)) | `herdr-cooker status [id …]` |
+| `!start <id>` | puts an agent on the task | `herdr-cooker delegate <id>`, the start key |
+| `!stop <id>` | stops its agent; a later message picks it up again | `herdr-cooker stop <id>` |
+| `!approve <id>` | what the task waits for your yes to: a merge, a plan, a permission | `herdr-cooker approve <id>` |
+| `!tell <id> <text>` | your words to the task's agent, as typed (lines and all) | `herdr-cooker tell <id> <text>` |
 
 A task is named as everywhere: its key (`BRD-4`), its number (`4`, `#4`) or its id.
 
@@ -27,8 +27,8 @@ A task is named as everywhere: its key (`BRD-4`), its number (`4`, `#4`) or its 
 Each command runs the command line's own action, with every check it makes. `!approve` does only what you typed:
 
 - A task whose last review failed, or whose GitHub checks failed, is **not merged**: the answer says why and how to
-  go on, as `herdr-board approve` does. There is no `--anyway` in the chat: anything after the id is not read. Merge
-  anyway with the yes key on the task, or `herdr-board approve <id> --anyway`.
+  go on, as `herdr-cooker approve` does. There is no `--anyway` in the chat: anything after the id is not read. Merge
+  anyway with the yes key on the task, or `herdr-cooker approve <id> --anyway`.
 - A task behind main, a busy one, a chat-only or research-only one is refused the same way.
 
 A refusal, a task that does not exist, or a command without its task (`!stop`) is answered in the chat; nothing goes

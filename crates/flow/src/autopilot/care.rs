@@ -9,7 +9,7 @@ use crate::coordinator::co::{Co, Level};
 use crate::json::*;
 use crate::status_words::review_failed;
 use crate::store::repos::git_out;
-use crate::store::settings::places::REPO_FILE;
+use crate::store::settings::places::REPO_FILES;
 
 /// Is this task in the coordinator's area? A task of another machine carries its machine (`host`): only the main
 /// Coordinator's area reaches it.
@@ -34,7 +34,7 @@ pub fn need_of(t: &Obj, approve: bool) -> Option<&'static str> {
 /// A task autopilot added whose change touches the repo's own settings file waits for your own yes
 /// (`autopilot.repoFileWaits`): its record says what was in force when it was added.
 pub fn held_for_you(t: &Obj) -> bool { super::control_files::held(t) || (t.at("autopilot").is_object() && t.at("autopilot").at("repoFileWaits") != &json!(false) && touches_repo_file(t)) }
-/// Does its change touch the repo's own `.herdr-board.json`? Read from what its branch changed since it started.
+/// Does its change touch the repo's own settings file, by any of its names (`.herdr-cooker.json`, or an older one)? Read from what its branch changed since it started.
 pub fn touches_repo_file(t: &Obj) -> bool {
     let tree = t.t("worktree");
     if tree.is_empty() || !std::path::Path::new(&tree).is_dir() { return false; }
@@ -43,8 +43,10 @@ pub fn touches_repo_file(t: &Obj) -> bool {
     let onto = crate::sync::lands_on(t);
     let base = [format!("origin/{onto}"), onto, t.t("baseSha")].into_iter().filter(|r| !r.is_empty()).find(|r| git_out(at, &["rev-parse", "--verify", "--quiet", &format!("{r}^{{commit}}")]).is_ok()).unwrap_or_else(|| "HEAD".into());
     let changed = git_out(at, &["diff", "--name-only", &format!("{base}...HEAD")]).unwrap_or_default();
-    let dirty = git_out(at, &["status", "--porcelain", "--", REPO_FILE]).unwrap_or_default();
-    changed.lines().any(|l| l.trim() == REPO_FILE) || !dirty.trim().is_empty()
+    let mut status = vec!["status", "--porcelain", "--"];
+    status.extend(REPO_FILES);
+    let dirty = git_out(at, &status).unwrap_or_default();
+    changed.lines().any(|l| REPO_FILES.contains(&l.trim())) || !dirty.trim().is_empty()
 }
 /// May it look after this task: one of its own, not left to you.
 pub fn may_look_after(ap: &Obj, t: &Obj) -> bool { task_rec(ap, t.s("id")).map(|r| !r.b("left")).unwrap_or(false) }

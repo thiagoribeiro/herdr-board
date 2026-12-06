@@ -163,7 +163,7 @@ fn run(f: &F, pi: usize, prompt: &str, step: Value) {
         let mine = told(&first).filter(|id| task_dir(id).join("task.json").exists()).map(|id| task_dir(&id));
         // The note is written once its turn has really ended: between the board's jobs, after the one that armed the turn
         // (herdr.rs: notes), as a real agent writes it well after the prompt went in.
-        if step.at("note").is_string() { let file = match &mine { Some(m) if !step.b("oldNote") => m.join("closing-note.md"), _ => dir.join(".herdr-board").join(format!("closing-{}.md", regex::Regex::new(r"-(\d+[a-e]?)(?:-[0-9a-f]{4})?(?:-r(?:-\d+)?|-pick(?:-\d+)?)?$").unwrap().captures(&name).map(|c| c[1].to_string()).unwrap_or_default())) }; arr(&mut f.st.borrow_mut(), "pendingNotes").push(json!([file.display().to_string(), step.s("note"), told(&first).unwrap_or_default()])); }
+        if step.at("note").is_string() { let file = match &mine { Some(m) if !step.b("oldNote") => m.join("closing-note.md"), _ => dir.join(".herdr-cooker").join(format!("closing-{}.md", regex::Regex::new(r"-(\d+[a-e]?)(?:-[0-9a-f]{4})?(?:-r(?:-\d+)?|-pick(?:-\d+)?)?$").unwrap().captures(&name).map(|c| c[1].to_string()).unwrap_or_default())) }; arr(&mut f.st.borrow_mut(), "pendingNotes").push(json!([file.display().to_string(), step.s("note"), told(&first).unwrap_or_default()])); }
         // `step`: what it verified, noted as its own agent notes it (`report --state working`): one, or a list.
         if let (false, Some(id)) = (step.at("step").is_null(), told(&first)) {
             let all = if step.at("step").is_array() { step.arr("step").to_vec() } else { vec![step.at("step").clone()] };

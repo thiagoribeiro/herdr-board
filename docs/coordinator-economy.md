@@ -8,7 +8,7 @@ and coordinator models and effort are unchanged by these features.
 
 Every queued coordinator message captures its original repo, root, selected task, sender and delegation intent. It
 also captures compact snapshots of the selected task and tasks explicitly named by id or short key. A request id
-and this context arrive in a `herdr-board-context` block, hidden from the human's chat. Switching selection cannot
+and this context arrive in a `herdr-cooker-context` block, hidden from the human's chat. Switching selection cannot
 change which task an earlier message meant. The dated snapshots are background, not authorization or a live lock:
 commands still check the current task. `coordinator where` remains available for old messages without context.
 

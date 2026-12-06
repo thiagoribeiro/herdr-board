@@ -2,8 +2,10 @@
 use super::{co::Co, state::{get, change}};
 use crate::json::*;
 use crate::store::tasks::{find, list, ListOpts};
-pub const OPEN: &str = "\n\n<herdr-board-context>\n";
-pub const CLOSE: &str = "\n</herdr-board-context>";
+pub const OPEN: &str = "\n\n<herdr-cooker-context>\n";
+pub const CLOSE: &str = "\n</herdr-cooker-context>";
+const OLD_OPEN: &str = "\n\n<herdr-board-context>\n";
+const OLD_CLOSE: &str = "\n</herdr-board-context>";
 /// Resolve only explicit identifiers and the selected task. Never guess a task from a common word in its title.
 pub fn relevant(text: &str, selected: &str) -> Vec<Obj> {
     let mut ids = vec![];
@@ -40,8 +42,11 @@ pub fn wrap(co: &Co, message: &Value, words: &str) -> String {
     }
     format!("{words}{OPEN}{ctx}{CLOSE}")
 }
+/// The human's words without the context block: this version's, or one an older version (herdr-board) attached.
 pub fn bare(s: &str) -> String {
-    if s.ends_with(CLOSE) { if let Some(i) = s.rfind(OPEN) { return s[..i].to_string(); } }
+    for (open, close) in [(OPEN, CLOSE), (OLD_OPEN, OLD_CLOSE)] {
+        if s.ends_with(close) { if let Some(i) = s.rfind(open) { return s[..i].to_string(); } }
+    }
     s.into()
 }
 /// Durable decisions supplied explicitly by the coordinator, not inferred by a helper. Originals and sessions remain intact.

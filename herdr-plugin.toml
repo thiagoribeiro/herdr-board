@@ -1,9 +1,9 @@
-id = "herdr-board"
-name = "Herdr Board"
+id = "herdr-cooker"
+name = "Herdr Cooker"
 version = "1.7.0"
 # The oldest herdr this plugin was actually verified on.
 min_herdr_version = "0.9.3"
-description = "A terminal work board for Herdr: each task runs in its own worktree, a second agent reviews it, and you decide what merges"
+description = "Efficiency-first orchestration plugin for Herdr: each task runs in its own worktree on the work board, a second agent reviews it, and you decide what merges. Let your agents cook."
 platforms = ["linux", "macos"]
 
 # Commands go through bin/run.sh: herdr starts them with its server's environment, which may lack the user's PATH. It

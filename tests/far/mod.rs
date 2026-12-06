@@ -1,4 +1,4 @@
-//! A stand-in for ssh, for the tests of other machines: `HERDR_BOARD_SSH` names a script that ends each call as
+//! A stand-in for ssh, for the tests of other machines: `HERDR_COOKER_SSH` names a script that ends each call as
 //! the test told that machine to (its stdout, stderr and exit code for each request, kept in a folder of files), and
 //! writes down what it was asked; and for the resolver, a file of the addresses host names stand for (`hosts`), so no
 //! real look is made. Also: a web board's answers from other machines, waited for.
@@ -13,7 +13,8 @@ D='@DIR@'
 h="${1##*@}"
 cmd="$2"
 set -- $2
-while [ $# -gt 0 ] && [ "$1" != "herdr-board" ]; do shift; done
+while [ $# -gt 0 ] && [ "$1" != "herdr-cooker" ] && [ "$1" != "herdr-board" ]; do shift; done
+[ -e "$D/$h.old-name" ] && [ "$1" = herdr-cooker ] && { echo "zsh: command not found: herdr-cooker" >&2; exit 127; }
 what="$3"; arg="$4"; act=""
 log="$D/asked"
 case "$cmd" in *"herdr machine list"*) what="herdr-machines"; log="$D/asked-herdr" ;; esac
@@ -38,8 +39,8 @@ impl Far {
         std::fs::write(&script, SCRIPT.replace("@DIR@", &dir.display().to_string())).unwrap();
         use std::os::unix::fs::PermissionsExt;
         std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
-        unsafe { std::env::set_var("HERDR_BOARD_SSH", &script) };
-        unsafe { std::env::set_var("HERDR_BOARD_HOSTS", dir.join("hosts")) };
+        unsafe { std::env::set_var("HERDR_COOKER_SSH", &script) };
+        unsafe { std::env::set_var("HERDR_COOKER_HOSTS", dir.join("hosts")) };
         Far { dir }
     }
     /// The addresses `host` stands for, as the resolver gives them (remote/lookup.rs).
@@ -55,6 +56,8 @@ impl Far {
         std::fs::write(f("out"), out).unwrap(); std::fs::write(f("err"), err).unwrap(); std::fs::write(f("code"), code.to_string()).unwrap();
         let _ = std::fs::remove_file(f("sleep"));
     }
+    /// `label` has the program only by its old name, herdr-board (1.x): asked by the new one, its shell does not find it.
+    pub fn old_name(&self, label: &str) { std::fs::write(self.dir.join(format!("{label}.old-name")), "").unwrap(); }
     pub fn answers(&self, label: &str, what: &str, j: &Value) { self.ends(label, what, &format!("{j}\n"), "", 0); }
     /// Its tasks, as its door lists them (`version` "": a machine on an older plugin, which sends none).
     pub fn tasks(&self, label: &str, version: &str, tasks: Value) {
@@ -72,7 +75,7 @@ impl Far {
         }).collect()
     }
 }
-impl Drop for Far { fn drop(&mut self) { unsafe { std::env::remove_var("HERDR_BOARD_SSH"); std::env::remove_var("HERDR_BOARD_HOSTS") }; } }
+impl Drop for Far { fn drop(&mut self) { unsafe { std::env::remove_var("HERDR_COOKER_SSH"); std::env::remove_var("HERDR_COOKER_HOSTS") }; } }
 
 /// A task of another machine, as its door lists it.
 pub fn theirs(n: i64) -> Value { let now = sw::clock::now(); json!({ "id": format!("far/{n}"), "title": format!("Theirs {n}"), "stage": "todo", "state": "idle", "agent": "", "app": "", "msg": "", "note": "", "at": now, "created": now, "snap": { "folder": "~/far" } }) }

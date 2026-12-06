@@ -1,5 +1,5 @@
 == the list
- herdr-board  proj
+ herdr-cooker  proj
  All 18   Coordinators 0   Needs you 5   Blocked 4   Working 9   Review 2   To do 2   Done 1   Automations 0   Pinned 0
  ▾ this machine  1 project · 18 tasks
    ▾ needs you
@@ -60,7 +60,7 @@
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
   alt+o open this task's agent · space talk to the agent · ctrl+x stop the agent · ? all keys
 == the task beside it
- herdr-board  proj                                                                                                              │
+ herdr-cooker  proj                                                                                                             │
  All 18   Coordinators 0   Needs you 5   Blocked 4   Working 9   Review 2   To do 2   Done 1   Automations 0   Pinned 0         │  #5 Max length for task titles
  ▾ this machine  1 project · 18 tasks                                                                                           │
    ▾ needs you                                                                                                                  │  Status ─────────────────────────────────────────────────────────────
@@ -198,15 +198,15 @@
  ctrl: does something
    ctrl+q       the next task that needs you: answer it
    ctrl+s       put an agent on this task
-                herdr-board delegate proj/5
+                herdr-cooker delegate proj/5
    ctrl+x       stop this task's agent
-                herdr-board stop proj/5
+                herdr-cooker stop proj/5
    ctrl+a       archive this task
-                herdr-board archive proj/5
+                herdr-cooker archive proj/5
    ctrl+p       pin this task: a mark on its row, and under Pinned
-                herdr-board pin proj/5
+                herdr-cooker pin proj/5
    ctrl+e       this task's settings: see and change each one
-                herdr-board show proj/5
+                herdr-cooker show proj/5
                 your own settings: what every task starts from
    ctrl+f       find: show only the tasks that match
    ctrl+c       twice: close the board
@@ -219,7 +219,7 @@
    alt+v        the tasks as cards: what each does, who is on it, what is next
    alt+t        show the whole task, full screen
    alt+a        show the archive
-                herdr-board list --archived
+                herdr-cooker list --archived
    alt+s        group by repo: see which repo each task is in
    alt+d        show all done
    alt+g        its change in your diff tool, beside the board
@@ -243,7 +243,7 @@
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
   ↑↓ pick a key · enter press it · esc close the menu · type to find
 == a draft
- herdr-board  proj
+ herdr-cooker  proj
  All 18   Coordinators 0   Needs you 5   Blocked 4   Working 9   Review 2   To do 2   Done 1   Automations 0   Pinned 0
  ▾ this machine  1 project · 18 tasks
    ▾ needs you
@@ -304,7 +304,7 @@
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
   enter add it as a task · ctrl+s add it and put an agent on it · shift+enter new line · esc put away
 == the next that needs you, answered
- herdr-board  proj
+ herdr-cooker  proj
  All 18   Coordinators 0   Needs you 5   Blocked 4   Working 9   Review 2   To do 2   Done 1   Automations 0   Pinned 0
  ▾ this machine  1 project · 18 tasks
    ▾ needs you
@@ -365,7 +365,7 @@
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
   enter send to #9's agent · shift+enter new line · esc put away
 == the cards
- herdr-board  proj
+ herdr-cooker  proj
  All 18   Coordinators 0   Needs you 5   Blocked 4   Working 9   Review 2   To do 2   Done 1   Automations 0   Pinned 0
   ╭────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
   │  @ #10    Max length for task titles                                                                                                                                                        1m ago │

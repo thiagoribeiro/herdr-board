@@ -94,8 +94,8 @@ fn every_command_on_a_key_is_one_resolve_names_one_the_cli_has_and_one_docs_keys
         for (case, template) in k.cli {
             assert!(named.contains(&(k.id, *case)) || own.contains(&(k.id, *case)), "{} {case}: no action names it", k.name);
             let verb = template.split(' ').next().unwrap();
-            assert!(regex::Regex::new(&format!(r"herdr-board (\w+\|)*{verb}\b")).unwrap().is_match(sw::cli::help::HELP), "{verb}: not a command of the CLI");
-            assert!(docs.contains(&format!("`herdr-board {template}`")), "docs/keys.md does not show {template}");
+            assert!(regex::Regex::new(&format!(r"herdr-cooker (\w+\|)*{verb}\b")).unwrap().is_match(sw::cli::help::HELP), "{verb}: not a command of the CLI");
+            assert!(docs.contains(&format!("`herdr-cooker {template}`")), "docs/keys.md does not show {template}");
         }
     }
     // Another machine's task: only the verbs its door takes reach it.

@@ -1,14 +1,14 @@
 # Metrics: a local journal of what tasks cost
 
-**The board writes a small journal of its own events, and `herdr-board metrics` turns it into numbers.** Nothing leaves
+**The board writes a small journal of its own events, and `herdr-cooker metrics` turns it into numbers.** Nothing leaves
 the machine, no model is called, and the journal holds no prompt, no code and no secret: only what happened, to which
 task, by which role and model, and how many tokens.
 
 ```
-herdr-board metrics                      # the last 7 days
-herdr-board metrics --since 30d --repo herdr-board
-herdr-board metrics --task HSW-12 --json
-herdr-board metrics --delete             # delete the journal
+herdr-cooker metrics                      # the last 7 days
+herdr-cooker metrics --since 30d --repo herdr-cooker
+herdr-cooker metrics --task HSW-12 --json
+herdr-cooker metrics --delete             # delete the journal
 ```
 
 ## What it says
@@ -46,5 +46,5 @@ One JSON line per event in `journal/events.jsonl` in the data folder: `schemaVer
 - Every writer takes one lock and appends whole lines; a line a crash left half-written is ended first and skipped by the
   reader, which says how many lines it could not read.
 - At 8 MB the file is put aside (`events-<time>.jsonl`); the 8 newest put aside are kept.
-- `board.journal` turned off (`herdr-board set board.journal false`) writes nothing more; `metrics --delete` deletes
+- `board.journal` turned off (`herdr-cooker set board.journal false`) writes nothing more; `metrics --delete` deletes
   every file of it.

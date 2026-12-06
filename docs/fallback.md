@@ -14,10 +14,10 @@ An optional [correspondence policy](model-correspondence.md) selects same-family
 failures. Explicit lists below, including an explicit `none`, take precedence.
 
 ```
-herdr-board set worker.fallback "codex, claude/claude-opus-5-5"   for every task of yours
-herdr-board set worker.fallback codex --repo my-app               for one repo
-herdr-board set worker.fallback none --task 12                    not for this one
-herdr-board delegate 12 --worker.fallback pi --reviewer.fallback claude
+herdr-cooker set worker.fallback "codex, claude/claude-opus-5-5"   for every task of yours
+herdr-cooker set worker.fallback codex --repo my-app               for one repo
+herdr-cooker set worker.fallback none --task 12                    not for this one
+herdr-cooker delegate 12 --worker.fallback pi --reviewer.fallback claude
 ```
 
 ## When a task is handed over
@@ -60,14 +60,14 @@ program that cannot go on is ended, and the next one starts where it was. It is 
   - **checked by the board**: the commits on the branch, whether changes lie uncommitted, the board's check that passed
     and on which commit, a review that passed;
   - **noted by the agent before it**: the steps it verified, each noted with
-    `herdr-board report <id> --state working --msg "<step: result, evidence>"` (the last 15, gone with the task's
+    `herdr-cooker report <id> --state working --msg "<step: result, evidence>"` (the last 15, gone with the task's
     worktree once it is cleaned up), and its last message;
   - **still open**: what the last review found, when that review failed, or the failed check's output;
   - **next**: the action it may take, and that it does not do again what the record shows done, nor ask you for what
     the record already says.
 
 An agent started again that cannot resume its conversation gets the same brief. Each hand-over records how long its
-prompt was, in characters (`chars` on its entry in `handovers`, which `herdr-board details <id>` shows).
+prompt was, in characters (`chars` on its entry in `handovers`, which `herdr-cooker details <id>` shows).
 
 The new agent:
 
@@ -131,7 +131,7 @@ not a hand-over: nothing says another program would do better.
 - **The task panel** keeps every hand-over under `Status`, as `Took over` (beside the list: the latest; full screen: all
   of them, each with its age). `On it` and the `Agent` row are the agent on it now. A `Takes over` row under each of the
   two is its list. Each review says who made it once a reviewer took over.
-- **The history**: `herdr-board details <id>` lists every hand-over (who, from whom, why, when) beside every review,
+- **The history**: `herdr-cooker details <id>` lists every hand-over (who, from whom, why, when) beside every review,
   and says who is on it now.
 - **Herdr**: the agent's tab is `Agent (codex)` and a reviewer's `Reviewer #2 (claude)` once one took over, and the
   sidebar names the agent: `agent codex · working`, `reviewer claude · under review`.
@@ -158,7 +158,7 @@ Both are work settings ([settings](settings.md)):
 A wrong name refuses the whole list, changes nothing and names the nearest right one. A list that only names the agent
 that is on it anyway says that it does nothing.
 
-**A repo's own file may not set them.** `.herdr-board.json` holds its seven facts and no more, so code an agent
+**A repo's own file may not set them.** `.herdr-cooker.json` holds its seven facts and no more, so code an agent
 writes cannot switch a hand-over on or off ([settings](settings.md)).
 
 ## Beside the other settings

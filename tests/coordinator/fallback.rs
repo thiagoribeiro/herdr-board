@@ -5,7 +5,7 @@ use sw::{coordinator::{co::Co, fallback, pump, requests, state}, json::*};
 fn world_with_fallback(list: Value) -> World {
     let w = world_with(Opts { repo: true, settings: json!({ "coordinator.agent": "claude/sonnet", "coordinator.access": "auto", "coordinator.fallback": list }), ..Default::default() });
     let home = w.base.join("coordinator"); std::fs::create_dir_all(&home).unwrap();
-    unsafe { std::env::set_var("HERDR_BOARD_COORDINATOR_DIR", home); }
+    unsafe { std::env::set_var("HERDR_COOKER_COORDINATOR_DIR", home); }
     crate::agent_models::equivalents::pairs(); w
 }
 fn drain() { flush(); sw::runner::drain_jobs(&|job, id, extra| { sw::jobs::run_job(job, id, extra); flush(); }); }

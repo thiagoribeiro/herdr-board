@@ -39,7 +39,7 @@ you want. With `board.nextAfterReply` on, an answer sent to a task that needs yo
 itself, with the reply box on it:
 
 ```
-herdr-board set board.nextAfterReply true
+herdr-cooker set board.nextAfterReply true
 ```
 
 An answer to a task that does not wait for you (a working agent, a task to do) never moves the board.

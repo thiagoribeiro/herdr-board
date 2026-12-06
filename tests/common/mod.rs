@@ -39,7 +39,7 @@ pub fn world_with(o: Opts) -> World {
     std::fs::create_dir_all(base.join("home")).unwrap();
     let base = std::fs::canonicalize(&base).unwrap();
     let b = |p: &str| base.join(p).display().to_string();
-    for k in ["HERDR_PANE_ID", "HERDR_TAB_ID", "HERDR_WORKSPACE_ID", "HERDR_PLUGIN_ID", "HERDR_PLUGIN_CONTEXT_JSON", "HERDR_ENV", "HERDR_SESSION", "TMUX", "NO_COLOR", "XDG_DATA_HOME", "HERDR_BOARD_DATA_DIR", "HERDR_BOARD_CONFIG_DIR", "HERDR_BOARD_REPORTS_DIR", "HERDR_BOARD_WEBUI", "HERDR_BOARD_PROGRESS", "HERDR_BOARD_SANDBOX", "HERDR_BOARD_BOXED", "HERDR_BOARD_RETRY_MS", "HERDR_BOARD_ENDED_MS", "HERDR_BOARD_QUIET_MS", "HERDR_BOARD_READY_MS", "HERDR_BOARD_SUBMIT_MS", "HERDR_BOARD_TICK_MS", "ELEVENLABS_API_KEY", "CLAUDE_CODE_TMPDIR", "HERDR_BOARD_SIZE"] { unsafe { std::env::remove_var(k) } }
+    for k in ["HERDR_PANE_ID", "HERDR_TAB_ID", "HERDR_WORKSPACE_ID", "HERDR_PLUGIN_ID", "HERDR_PLUGIN_CONTEXT_JSON", "HERDR_ENV", "HERDR_SESSION", "TMUX", "NO_COLOR", "XDG_DATA_HOME", "HERDR_COOKER_DATA_DIR", "HERDR_COOKER_CONFIG_DIR", "HERDR_COOKER_REPORTS_DIR", "HERDR_COOKER_WEBUI", "HERDR_COOKER_PROGRESS", "HERDR_COOKER_SANDBOX", "HERDR_COOKER_BOXED", "HERDR_COOKER_RETRY_MS", "HERDR_COOKER_ENDED_MS", "HERDR_COOKER_QUIET_MS", "HERDR_COOKER_READY_MS", "HERDR_COOKER_SUBMIT_MS", "HERDR_COOKER_TICK_MS", "ELEVENLABS_API_KEY", "CLAUDE_CODE_TMPDIR", "HERDR_COOKER_SIZE"] { unsafe { std::env::remove_var(k) } }
     let socket = b("herdr.sock");
     // herdr's socket is there (the fake answers for herdr itself): what looks for a running herdr finds one.
     let listen = match std::os::unix::net::UnixListener::bind(&socket) {
@@ -48,10 +48,10 @@ pub fn world_with(o: Opts) -> World {
         Err(e) => panic!("test socket: {e}"),
     };
     std::fs::create_dir_all(base.join("tmp")).unwrap();
-    for (k, v) in [("HOME", b("home")), ("HERDR_BOARD_TMP", b("tmp")), ("HERDR_BOARD_HOME", b("sw")), ("HERDR_SOCKET_PATH", socket.clone()), ("XDG_CONFIG_HOME", b("home/.config")), ("XDG_STATE_HOME", b("home/.state")), ("XDG_DATA_HOME", b("home/.local/share")),
-        ("CLAUDE_CONFIG_DIR", b("claude")), ("CODEX_HOME", b("codex")), ("PI_CODING_AGENT_DIR", b("pi")), ("HERDR_BOARD_CLAUDE_JSON", b("claude.json")), ("HERDR_BOARD_CODEX_TOML", b("codex.toml"))] { set(k, &v); }
-    for (k, v) in [("HERDR_BOARD_INLINE", "1"), ("HERDR_BOARD_SETTLE_MS", "0"), ("HERDR_BOARD_PR_LAG_MS", "0"), ("HERDR_BOARD_FETCH_PAUSE_MS", "0"), ("HERDR_BOARD_READY_STEP_MS", "0"), ("HERDR_BOARD_POLL_MS", "20"),
-        ("HERDR_BOARD_NO_KEEPER", "1"), ("HERDR_BOARD_NO_SWEEP", "1"), ("HERDR_BOARD_FREE", "1000000000000"), ("HERDR_BOARD_NO_HOOK", "1"), ("HERDR_BOARD_NO_MODEL_LIST", "1"), ("HERDR_BOARD_READ_MS", "0"), ("HERDR_BOARD_NO_SERVER", "1"), ("HERDR_BOARD_LINKS", "local"),
+    for (k, v) in [("HOME", b("home")), ("HERDR_COOKER_TMP", b("tmp")), ("HERDR_COOKER_HOME", b("sw")), ("HERDR_SOCKET_PATH", socket.clone()), ("XDG_CONFIG_HOME", b("home/.config")), ("XDG_STATE_HOME", b("home/.state")), ("XDG_DATA_HOME", b("home/.local/share")),
+        ("CLAUDE_CONFIG_DIR", b("claude")), ("CODEX_HOME", b("codex")), ("PI_CODING_AGENT_DIR", b("pi")), ("HERDR_COOKER_CLAUDE_JSON", b("claude.json")), ("HERDR_COOKER_CODEX_TOML", b("codex.toml"))] { set(k, &v); }
+    for (k, v) in [("HERDR_COOKER_INLINE", "1"), ("HERDR_COOKER_SETTLE_MS", "0"), ("HERDR_COOKER_PR_LAG_MS", "0"), ("HERDR_COOKER_FETCH_PAUSE_MS", "0"), ("HERDR_COOKER_READY_STEP_MS", "0"), ("HERDR_COOKER_POLL_MS", "20"),
+        ("HERDR_COOKER_NO_KEEPER", "1"), ("HERDR_COOKER_NO_SWEEP", "1"), ("HERDR_COOKER_FREE", "1000000000000"), ("HERDR_COOKER_NO_HOOK", "1"), ("HERDR_COOKER_NO_MODEL_LIST", "1"), ("HERDR_COOKER_READ_MS", "0"), ("HERDR_COOKER_NO_SERVER", "1"), ("HERDR_COOKER_LINKS", "local"),
         ("HERDR_BIN_PATH", "/bin/false"), ("GIT_AUTHOR_NAME", "tester"), ("GIT_AUTHOR_EMAIL", "t@test"), ("GIT_COMMITTER_NAME", "tester"), ("GIT_COMMITTER_EMAIL", "t@test"), ("GIT_CONFIG_GLOBAL", "/dev/null"), ("GIT_CONFIG_NOSYSTEM", "1")] { set(k, v); }
     let data = sw::store::files::data_dir();
     let config = sw::store::files::config_dir();
@@ -68,7 +68,7 @@ pub fn world_with(o: Opts) -> World {
     if o.repo {
         git(&root, &["init", "-q", "-b", "main"]);
         std::fs::write(root.join("a.txt"), "one\n").unwrap();
-        if let Some(rs) = &o.repo_settings { std::fs::write(root.join(".herdr-board.json"), rs.to_string()).unwrap(); }
+        if let Some(rs) = &o.repo_settings { std::fs::write(root.join(".herdr-cooker.json"), rs.to_string()).unwrap(); }
         git(&root, &["add", "-A"]); git(&root, &["commit", "-qm", "init"]);
         if o.origin { let bare = base.join("origin.git"); git(&base, &["init", "-q", "--bare", "-b", "main", &bare.display().to_string()]); git(&root, &["remote", "add", "origin", &bare.display().to_string()]); git(&root, &["push", "-q", "-u", "origin", "main"]); }
     }
@@ -186,7 +186,7 @@ pub fn delegate_with(id: &str, asked: Value) -> Obj { sw::actions::start::delega
 /// of their own that the board can end.
 pub fn cut_world(waits: &str, settings: Value) -> World {
     let w = world_with(Opts { repo: true, settings, ..Default::default() });
-    for (k, v) in [("HERDR_BOARD_RETRY_MS", waits), ("HERDR_BOARD_ENDED_MS", "0"), ("HERDR_BOARD_QUIET_MS", "60")] { set(k, v); }
+    for (k, v) in [("HERDR_COOKER_RETRY_MS", waits), ("HERDR_COOKER_ENDED_MS", "0"), ("HERDR_COOKER_QUIET_MS", "60")] { set(k, v); }
     w.patch(|s| s["pids"] = json!(true));
     w
 }

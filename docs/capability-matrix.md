@@ -78,7 +78,7 @@ table names.
 |---|---|---|---|
 | Done, failed and archived tasks with result, review, pull request | exists | Done filter, archive view (`Alt+A`), evidence page (`review_page/`), `digest.rs` | one record per task; decisions are not a list of their own |
 | Hand-overs and attempts kept on the task | exists | `store/handovers.rs`, `attempts/` | none |
-| Cost per task and role | exists | `herdr-board metrics`, `limits/` | per plan: missing (no plan) |
+| Cost per task and role | exists | `herdr-cooker metrics`, `limits/` | per plan: missing (no plan) |
 
 ## Web
 

@@ -1,6 +1,6 @@
 # The Coordinator's notes
 
-The Coordinator starts in a folder of its own (`~/.herdr-board/data/coordinator/<session>/chat`), outside every repo.
+The Coordinator starts in a folder of its own (`~/.herdr-cooker/data/coordinator/<session>/chat`), outside every repo.
 It sees none of your repos' rules and none of the notes you keep elsewhere, and its program's own memory is tied to
 that folder. Two settings give it more to go on:
 
@@ -15,8 +15,8 @@ that folder. Two settings give it more to go on:
   a secret in one. It makes the folder and the index when they are missing.
 
 ```
-herdr-board set coordinator.notes ~/Documents/obsidian
-herdr-board set coordinator.notesWrite Agents/herdr-board     # inside the vault
+herdr-cooker set coordinator.notes ~/Documents/obsidian
+herdr-cooker set coordinator.notesWrite Agents/herdr-cooker     # inside the vault
 ```
 
 - A leading `~` is your home.

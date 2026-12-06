@@ -9,9 +9,9 @@ on a task does not see them. `worker.notes` hands the agent the few notes that b
 default. Like every work setting, it can be set for one task, for your entry for a repo, or for every task:
 
 ```
-herdr-board add "Share the parser" --repo herdr-board \
-  --worker.notes ~/Documents/obsidian/Agentes/herdr-board/projetos/herdr-board.md,~/Documents/obsidian/Knowledge/parsers.md
-herdr-board set worker.notes ~/Documents/obsidian/Agentes/herdr-board/projetos/herdr-board.md --repo herdr-board
+herdr-cooker add "Share the parser" --repo herdr-cooker \
+  --worker.notes ~/Documents/obsidian/Agentes/herdr-cooker/projetos/herdr-cooker.md,~/Documents/obsidian/Knowledge/parsers.md
+herdr-cooker set worker.notes ~/Documents/obsidian/Agentes/herdr-cooker/projetos/herdr-cooker.md --repo herdr-cooker
 ```
 
 Commas split the list, and nothing else does: a path keeps its spaces and its letters (`~/Downloads/Plano de

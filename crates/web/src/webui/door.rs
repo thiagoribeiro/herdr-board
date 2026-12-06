@@ -1,6 +1,6 @@
 //! The front door: a small server in front of the herdr web UI. Every request goes through to the web UI as it is
 //! (proxy.rs); the two things added are the board's own pages and calls, all under one path the web UI does not use
-//! (`/herdr-board/`), and one script line in the web UI's page. A fault of ours never breaks the web UI: whatever goes
+//! (`/herdr-cooker/`), and one script line in the web UI's page. A fault of ours never breaks the web UI: whatever goes
 //! wrong on the way to the board, a request that is not the board's is still passed through. Who may use the board is
 //! whoever the web UI itself lets in: it is asked, with the caller's own headers, for every call. 127.0.0.1 only.
 use super::proxy::{ask, bad, caller_headers, parse_request, pass, read_answer, read_head, connect, Answer, Head, DOWN};
@@ -8,7 +8,13 @@ use crate::json::*;
 use std::io::Write;
 use std::net::TcpStream;
 
-pub const BASE: &str = "/herdr-board";
+pub const BASE: &str = "/herdr-cooker";
+/// The old name's (herdr-board): a page still open from before answers there too, until it is loaded again.
+const OLD_BASE: &str = "/herdr-board";
+/// The path below the board's own, under either name: None for a path that is not ours.
+fn below(path: &str) -> Option<&str> {
+    [BASE, OLD_BASE].iter().find_map(|b| if path == *b { Some("") } else { path.strip_prefix(b).and_then(|r| r.strip_prefix('/')) })
+}
 pub fn tag() -> String { format!("<script type=\"module\" src=\"{BASE}/page/start.js\"></script>") }
 /// Where the web UI is now, and which of its links goes through this door (for the one answer corrected here).
 pub trait Upstream: Send + Sync { fn to(&self) -> Option<(String, u16)>; fn link(&self) -> String; fn down(&self); }
@@ -18,12 +24,12 @@ fn send(client: &mut TcpStream, status: u16, kind: &str, body: &[u8], head_only:
     if !head_only { let _ = client.write_all(body); }
 }
 pub fn json_out(client: &mut TcpStream, status: u16, v: &Value) { send(client, status, "application/json; charset=utf-8", &serde_json::to_vec(v).unwrap_or_default(), false); }
-fn is_ours(path: &str) -> bool { path == BASE || path.starts_with(&format!("{BASE}/")) }
+fn is_ours(path: &str) -> bool { below(path).is_some() }
 /// Could this request be answered with the web UI's page (its HTML shell)?
 pub fn may_be_shell(h: &Head) -> bool {
     if h.method != "GET" { return false; }
     let p = h.path();
-    if p == "/ws" || ["/api/", "/assets/", "/icons/", &format!("{BASE}/")].iter().any(|x| p.starts_with(x)) { return false; }
+    if p == "/ws" || (["/api/", "/assets/", "/icons/"].iter().any(|x| p.starts_with(x)) || below(p).is_some()) { return false; }
     let last = p.rsplit('/').next().unwrap_or("");
     !last.contains('.') || last.ends_with(".html")
 }
@@ -100,7 +106,11 @@ pub fn handle(mut client: TcpStream, up: &dyn Upstream) {
 }
 // ---- who may use the board ---------------------------------------------------------------------------------------------
 pub const WHO: &str = "/api/health?scope=bridge";
-pub const OUR_HEADER: &str = "x-herdr-board";
+pub const OUR_HEADER: &str = "x-herdr-cooker";
+/// A page still open from herdr-board's days says it by the old name.
+const OLD_HEADER: &str = "x-herdr-board";
+/// The request comes from the board's own page: it says so in our header, by either name.
+pub fn from_our_page(head: &Head) -> bool { head.header(OUR_HEADER) == Some("1") || head.header(OLD_HEADER) == Some("1") }
 /// Ok(role): "drive" may change things, "watch" may only look. Err: why not ("down" when the web UI did not answer).
 pub fn who(h: &Head, to: &(String, u16)) -> Result<String, String> {
     let Some(a) = ask(&to.0, to.1, "GET", WHO, &caller_headers(h), 1 << 20, 4000) else { return Err("down".into()) };
@@ -121,7 +131,7 @@ pub const CHANGES: [&str; 3] = ["send", "set", "attach"];
 pub const LOOKS: [&str; 8] = ["press", "pick", "find", "fold", "show", "group", "scope", "dock"];
 fn ours(mut client: TcpStream, head: &Head, rest: Vec<u8>, up: &dyn Upstream) {
     let path = head.path().to_string();
-    let rel = path.get(BASE.len() + 1..).unwrap_or("").to_string();
+    let rel = below(&path).unwrap_or("").to_string();
     if let Some(name) = rel.strip_prefix("page/") { if head.method == "GET" || head.method == "HEAD" { return super::page::send_page(&mut client, name, head.method == "HEAD"); } }
     // A call: its page and its calls keep to a call's own rules (voice/api.rs), before the web UI is asked.
     if let Some(v) = rel.strip_prefix("api/voice/") { let v = v.to_string(); return super::voice::api::route(client, head, rest, up, &v); }
@@ -139,7 +149,7 @@ fn ours(mut client: TcpStream, head: &Head, rest: Vec<u8>, up: &dyn Upstream) {
         return json_out(&mut client, 404, &json!({ "ok": false, "msg": "Not found" }));
     }
     if head.method != "POST" || !(CHANGES.contains(&call.as_str()) || LOOKS.contains(&call.as_str())) { return json_out(&mut client, 404, &json!({ "ok": false, "msg": "Not found" })); }
-    if head.header(OUR_HEADER) != Some("1") || !same_origin(head) { return json_out(&mut client, 403, &json!({ "ok": false, "msg": "Use the board's own controls." })); }
+    if !from_our_page(head) || !same_origin(head) { return json_out(&mut client, 403, &json!({ "ok": false, "msg": "Use the board's own controls." })); }
     if CHANGES.contains(&call.as_str()) && role != "drive" { return json_out(&mut client, 403, &json!({ "ok": false, "msg": "This device can only watch." })); }
     let len: usize = head.header("content-length").and_then(|v| v.parse().ok()).unwrap_or(0);
     // A file attached in the chat box comes whole, as base64 (attach.rs); anything else is small.

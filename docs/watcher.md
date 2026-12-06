@@ -7,7 +7,7 @@ changed, and one call covers every agent. That keeps it cheap.
 Change how often with `watcher.every` ([settings](settings.md)), a time with its unit, at least 5 seconds:
 
 ```
-herdr-board set watcher.every 120s
+herdr-cooker set watcher.every 120s
 ```
 
 Each look starts a whole program (`claude -p`, `codex exec`, `pi -p`, or another program's one-shot mode:
@@ -54,16 +54,16 @@ and no model call is made for the line**:
   at for a guessed percent every fifth time of `watcher.every` (five minutes at the default), and that look changes
   nothing but the percent.
 - **Its tokens are counted.** Claude answers the Watcher in its JSON envelope; each call's tokens are journaled
-  (`usage.observed`, role `watcher`), and `herdr-board metrics` lists them under `By role` with the others.
+  (`usage.observed`, role `watcher`), and `herdr-cooker metrics` lists them under `By role` with the others.
 - **The panel says where the line came from**: `Seen  in its conversation, 12s ago` (observed) or `Seen  Watcher's guess,
   40s ago` (inferred), and a percent beside an observed line is marked `guess`. A tool that runs a long time stays the
-  line, and its age shows how long ago it was written. `herdr-board status --json` has the same as `seen`.
+  line, and its age shows how long ago it was written. `herdr-cooker status --json` has the same as `seen`.
 - **Codex** writes its commands as small scripts (`tools.exec_command({cmd: ...})`); the command is taken out of them. A
   question it asks (`request_user_input_async`) is not a line: the screen is looked at.
 - **Measured:** `watcher.skipped` in the journal counts one look per `watcher.every` for each agent whose line is read this
   way, beside `watcher.called` for the calls made. It is an upper bound on the looks saved: a screen that did not change
   would have cost no call either, and a percent look that rode a call is counted too;
-  `herdr-board metrics --json` gives `watcher.callsPerAgentHour` and `looksPerAgentHour` ([metrics](metrics.md)).
+  `herdr-cooker metrics --json` gives `watcher.callsPerAgentHour` and `looksPerAgentHour` ([metrics](metrics.md)).
 
 ## Between looks
 

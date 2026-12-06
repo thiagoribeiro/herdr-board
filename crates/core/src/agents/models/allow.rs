@@ -21,7 +21,7 @@ pub fn refusal(setting: &str, kind: &str) -> Option<String> {
 }
 /// The same for a program about to start, whatever named it (a built-in default too, such as `reviewer.agent codex`).
 pub fn start_refusal(kind: &str) -> Option<String> {
-    why(kind).map(|w| format!("{w}, so it is not started. `herdr-board show` names the setting that chose it, a built-in one too: set that to one of those, or add {kind} to that list."))
+    why(kind).map(|w| format!("{w}, so it is not started. `herdr-cooker show` names the setting that chose it, a built-in one too: set that to one of those, or add {kind} to that list."))
 }
 /// What `show` says beside a setting whose value names a program that is not allowed here.
 pub fn note(kind: &str) -> String { why(kind).map(|w| format!("refused when it starts: {w}")).unwrap_or_default() }

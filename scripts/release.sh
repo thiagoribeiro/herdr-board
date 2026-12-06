@@ -1,7 +1,7 @@
 #!/bin/sh
 # Makes a release in one run: `scripts/release.sh X.Y.Z [--yes]` bumps the version, writes the CHANGELOG entry from the
 # titles of the PRs merged since the last tag, opens and merges the release/X.Y.Z PR, tags the merge commit and runs
-# `herdr-board update`; docs/release.md. `--entry X.Y.Z` only prints the entry for `NUMBER<TAB>TITLE` lines on stdin
+# `herdr-cooker update`; docs/release.md. `--entry X.Y.Z` only prints the entry for `NUMBER<TAB>TITLE` lines on stdin
 # (no git, no gh). It stops at the first error and goes on only after a yes (`--yes` is the yes).
 set -eu
 
@@ -102,8 +102,9 @@ say "waiting for the Release workflow of $tag"
 id=$(wait_for "the Release workflow did not start for $tag" \
     gh run list --workflow release.yml --branch "$tag" --json databaseId --jq '.[0].databaseId // empty')
 gh run watch "$id" --exit-status
-hb=$(command -v herdr-board || echo "${HERDR_BOARD_HOME:-$HOME/.herdr-board}/data/bin/herdr-board")
-[ -x "$hb" ] || die "herdr-board is neither on PATH nor at $hb: run 'herdr-board update $version' by hand"
+# An install still on herdr-board 1.x has the program by its old name: it updates itself onto this one all the same.
+hb=$(command -v herdr-cooker || command -v herdr-board || echo "${HERDR_COOKER_HOME:-$HOME/.herdr-cooker}/data/bin/herdr-cooker")
+[ -x "$hb" ] || die "herdr-cooker is neither on PATH nor at $hb: run 'herdr-cooker update $version' by hand"
 say "updating"
 "$hb" update "$version"
 say "done: $version"

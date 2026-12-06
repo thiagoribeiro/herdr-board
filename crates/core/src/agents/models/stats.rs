@@ -1,4 +1,4 @@
-//! `herdr-board models stats [--since 30d]`: how the routed tasks fared, by the entry of the catalog they were first
+//! `herdr-cooker models stats [--since 30d]`: how the routed tasks fared, by the entry of the catalog they were first
 //! given: how many, their tokens (as counted for `limit.tokens`), the entry's relative cost, how many had a review fail
 //! and how many escalated, and where they escalated most. The Coordinator gets a short line of it per entry with the
 //! catalog, to choose better next time (docs/models.md#catalog-and-routing).
@@ -74,7 +74,7 @@ pub fn stats_command(since: &str, c: &Catalog) -> Res<(Value, String)> {
     let all = list(ListOpts { include_archived: true, ..Default::default() });
     let rows = rows(&all, from, c);
     let span = if from == 0 { "ever".to_string() } else if since.trim().is_empty() { "in the last 30 days".into() } else { format!("in the last {}", since.trim()) };
-    if rows.is_empty() { return Ok((json!({ "since": from, "entries": [] }), format!("No routed tasks {span}. A task is routed by --route on add or delegate, or by route.default (herdr-board models catalog)."))); }
+    if rows.is_empty() { return Ok((json!({ "since": from, "entries": [] }), format!("No routed tasks {span}. A task is routed by --route on add or delegate, or by route.default (herdr-cooker models catalog)."))); }
     let wide = rows.iter().map(|r| r.entry.len()).max().unwrap_or(5).max(5);
     let mut lines = vec![format!("Routed tasks {span}, by the entry first chosen:"), String::new(), format!("{:<wide$}  {:>5}  {:>11}  {:>4}  {:>11}  {:>13}  {:>9}", "entry", "tasks", "tokens/task", "cost", "cost in all", "review failed", "escalated")];
     for r in &rows {

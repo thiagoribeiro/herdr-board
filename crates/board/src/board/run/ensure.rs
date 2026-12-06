@@ -37,7 +37,7 @@ pub fn ensure(socket: &str, focus: bool) -> String {
     }).unwrap_or_default()
 }
 /// Does the board run in this pane: its program, or bin/run.sh still starting it? Unknown: yes, so none opens twice.
-fn runs_board(api: &Herdr, pane: &str) -> bool { runs(api, pane, |f| f.s("name").starts_with("herdr-board") || f.s("cmdline").contains("run.sh")).unwrap_or(true) }
+fn runs_board(api: &Herdr, pane: &str) -> bool { runs(api, pane, |f| crate::brand::is_our_program(f.s("name")) || f.s("cmdline").contains("run.sh")).unwrap_or(true) }
 fn focused(all: &[Value]) -> Option<&Value> { all.iter().find(|p| p.b("focused")) }
 /// The pane that has the keyboard and what it shows. Keys typed there echo on its screen, so two looks that differ say
 /// someone is at work there (or moved, or a program in it writes): no keyboard is taken then. None: herdr did not say.
@@ -48,7 +48,7 @@ pub fn look(api: &Herdr) -> Option<(String, String)> {
     Some((id, screen))
 }
 
-/// `herdr-board ensure-open`, which herdr's startup hook starts detached so herdr's start waits for nothing: herdr's
+/// `herdr-cooker ensure-open`, which herdr's startup hook starts detached so herdr's start waits for nothing: herdr's
 /// socket and its first space are waited for (a minute at most: a server no client has attached to has none), and a
 /// board herdr restores is given a moment to come up. The keyboard goes to a new board only with
 /// `board.focusOnStartup`, when herdr answered at once (a start, a restored session too) and the pane that has the

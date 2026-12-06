@@ -1,4 +1,4 @@
- herdr-board  proj · PRJ
+ herdr-cooker  proj · PRJ
  All 1   Coords 2   To do 1
  ○ ▾ HOST [autopilot]  1 project · 1 task · 2 on autopilot
      Autopilot · next check-in in 1h · 0 of 5 today
@@ -15,7 +15,7 @@
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
   ctrl+s put an agent on this task · space talk about this task · ? all keys
 
- herdr-board  proj · PRJ
+ herdr-cooker  proj · PRJ
  All 1   Coords 2   To do 1
  ○ ▾ HOST [autopilot]  …
      Autopilot · next check-in in 1h · 0 of 5 today

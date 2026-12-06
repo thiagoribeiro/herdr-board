@@ -47,6 +47,7 @@ macro_rules! review {
         mod sync_remote;
         mod tabs;
         mod take_over;
+        mod take_over_board;
         mod take_over_more;
     };
 }

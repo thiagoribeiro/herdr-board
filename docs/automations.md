@@ -8,8 +8,8 @@ The easiest way to make one is to tell the Coordinator in plain words: "every Mo
 are out of date", "after every merge, update the changelog". It runs the commands below.
 
 ```
-herdr-board automations add "Look for old dependencies" --prompt "Check every package for a newer version" --schedule "mon 09:00"
-herdr-board automations add "Release note after a merge" --prompt "Write the release note" --when merged --every-repo
+herdr-cooker automations add "Look for old dependencies" --prompt "Check every package for a newer version" --schedule "mon 09:00"
+herdr-cooker automations add "Release note after a merge" --prompt "Write the release note" --when merged --every-repo
 ```
 
 - **The task** has the automation's name as its title and the automation's prompt as its description, exactly as
@@ -67,7 +67,7 @@ looked for a while. Each thing that happened fires once.
 `--if '<field> = <pattern>'` fires the automation only for a task that is like the pattern; `!=` only for one that is not.
 
 ```
-herdr-board automations add "Jira handoff" --prompt "Move the ticket to Done" --when merged --if 'branch = *KIC-*'
+herdr-cooker automations add "Jira handoff" --prompt "Move the ticket to Done" --when merged --if 'branch = *KIC-*'
 ```
 
 - **Fields:** `branch`, `title`, `repo` of the task the event happened to.
@@ -87,20 +87,20 @@ herdr-board automations add "Jira handoff" --prompt "Move the ticket to Done" --
 ## Commands
 
 ```
-herdr-board automations                         the list
-herdr-board automations add "<name>" --prompt "<what each task is to do>"
+herdr-cooker automations                         the list
+herdr-cooker automations add "<name>" --prompt "<what each task is to do>"
                 (--schedule "<when>" | --when <event> [--every-repo] [--if '<field> = <pattern>'])
                 [--repo NAME|PATH] [--<setting> VALUE ...] [--research|--no-research] [--chat|--no-chat]
-herdr-board automations show <name>             all of it: prompt, trigger, settings, last firings
-herdr-board automations change <name> [--name NEW] [--prompt TEXT] [--schedule … | --when …]
+herdr-cooker automations show <name>             all of it: prompt, trigger, settings, last firings
+herdr-cooker automations change <name> [--name NEW] [--prompt TEXT] [--schedule … | --when …]
                 [--if '…' | --if none] [--research | --no-research] [--chat | --no-chat]
-herdr-board automations on|off <name>
-herdr-board automations run <name>              fire it now (through the same guards; never while it is off)
-herdr-board automations firings <name>          when, what fired it, the task it made or why it was skipped
-herdr-board automations remove <name>           the tasks it made stay
-herdr-board set <setting> <value> --automation <name>
-herdr-board unset <setting> --automation <name>
-herdr-board show --automation <name>            every setting its next task will have, and where it comes from
+herdr-cooker automations on|off <name>
+herdr-cooker automations run <name>              fire it now (through the same guards; never while it is off)
+herdr-cooker automations firings <name>          when, what fired it, the task it made or why it was skipped
+herdr-cooker automations remove <name>           the tasks it made stay
+herdr-cooker set <setting> <value> --automation <name>
+herdr-cooker unset <setting> --automation <name>
+herdr-cooker show --automation <name>            every setting its next task will have, and where it comes from
 ```
 
 - All accept `--json`.

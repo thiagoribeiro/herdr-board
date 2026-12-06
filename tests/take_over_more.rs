@@ -97,14 +97,14 @@ fn a_run_cut_off_after_the_move_is_finished_by_the_next_one() {
     // Only the move was done: the rest is still due.
     let took = sw::store::old_installs::superwork::take_home(&m.p, &sw::store::move_home::swap_now);
     assert_eq!(took.how.as_deref(), Some("moved"));
-    let rec = read_obj(&m.at(".herdr-board/moved.json")).unwrap();
+    let rec = read_obj(&m.at(".herdr-cooker/moved.json")).unwrap();
     assert_eq!(rec.at("takeOver").s("superwork"), "due");
     assert!(sw::take_over::due(&m.p));
     let f = Fake::default();
     let r = m.run(&f);
     assert!(r.said.iter().any(|l| l.starts_with("herdr-superwork: ")), "{:?}", r.said);
-    assert!(!read(&m.p.herdr_config).contains("herdr-superwork") && read(&m.at(".herdr-board/data/bin/herdr-superwork")) == LAUNCHER);
-    assert_eq!(read_obj(&m.at(".herdr-board/moved.json")).unwrap().at("takeOver").s("superwork"), "done");
+    assert!(!read(&m.p.herdr_config).contains("herdr-superwork") && read(&m.at(".herdr-cooker/data/bin/herdr-superwork")) == LAUNCHER);
+    assert_eq!(read_obj(&m.at(".herdr-cooker/moved.json")).unwrap().at("takeOver").s("superwork"), "done");
 }
 
 #[test]
@@ -118,6 +118,13 @@ fn a_repo_with_only_herdr_superworks_settings_file_keeps_its_settings() {
     // The new name, once there, is the one read.
     put(&root.join(".herdr-board.json"), r#"{"repo":{"key":"NEW"}}"#);
     assert_eq!(sw::store::settings::places::repo_file(&root, None).0.s("repo.key"), "NEW");
+    // herdr-cooker's own name comes before both.
+    put(&root.join(".herdr-cooker.json"), r#"{"repo":{"key":"NWR"}}"#);
+    assert_eq!(sw::store::settings::places::repo_file(&root, None).0.s("repo.key"), "NWR");
+    // A problem in the file names the file it is in.
+    std::fs::remove_file(root.join(".herdr-cooker.json")).unwrap();
+    put(&root.join(".herdr-board.json"), "not json");
+    assert_eq!(sw::store::settings::places::repo_file(&root, None).1, vec![".herdr-board.json is not valid JSON: nothing in it counts".to_string()]);
 }
 
 #[test]
@@ -148,7 +155,7 @@ fn real_programs_herdr_superworks_own_processes_are_stopped_and_no_other() {
     put(&data.join("serve.json"), &mark(&other)); // whatever runs under that number now is not herdr-superwork's
     let reaped = std::thread::spawn(move || { let mut k = keeper; k.wait().unwrap() }); // as its own parent would: it is gone once it ends
     let seen = String::from_utf8_lossy(&std::process::Command::new("ps").args(["-p", &pid.to_string(), "-o", "args="]).output().unwrap().stdout).into_owned();
-    assert_eq!(sw::take_over::live::Live.stop_old(&data), vec!["keeper".to_string()], "ps says {seen:?}");
+    assert_eq!(sw::take_over::live::Live.stop_old(&data, sw::store::old_installs::OLD_ID), vec!["keeper".to_string()], "ps says {seen:?}");
     use std::os::unix::process::ExitStatusExt;
     assert_eq!(reaped.join().unwrap().signal(), Some(libc::SIGTERM), "{pid}");
     assert!(other.try_wait().unwrap().is_none());

@@ -1,5 +1,6 @@
-//! What the tests of taking over older installs share (take_over.rs, take_over_more.rs): a machine's home folder as
-//! the old herdr-board 0.2 left it, as herdr-superwork left it, or both; a stand-in for what is done beyond files;
+//! What the tests of taking over older installs share (take_over.rs, take_over_more.rs, take_over_board.rs): a
+//! machine's home folder as the old herdr-board 0.2 left it, as herdr-superwork left it, as herdr-board 1.x left it, or
+//! several; a stand-in for what is done beyond files;
 //! and the take-over run on it.
 #![allow(dead_code)]
 use std::cell::RefCell;
@@ -27,18 +28,19 @@ pub fn all(dir: &Path) -> BTreeMap<String, String> {
 
 /// What the stand-in was asked to do.
 #[derive(Default)]
-pub struct Fake { pub calls: RefCell<Vec<String>>, pub reject: bool, pub old_running: bool, pub plugin_on: RefCell<bool> }
+pub struct Fake { pub calls: RefCell<Vec<String>>, pub reject: bool, pub old_running: bool, pub plugin_on: RefCell<bool>, pub new_installed: bool }
 pub const LAUNCHER: &str = "#!/bin/sh\nexec '/new/herdr-board' \"$@\"\n";
 impl Sys for Fake {
     fn launcher(&self) -> Option<String> { Some(LAUNCHER.into()) }
-    fn stop_old(&self, data: &Path) -> Vec<String> { self.calls.borrow_mut().push(format!("stop {}", data.display())); if self.old_running { vec!["keeper".into(), "page server".into()] } else { vec![] } }
+    fn stop_old(&self, data: &Path, old: &str) -> Vec<String> { self.calls.borrow_mut().push(format!("stop {old} {}", data.display())); if self.old_running { vec!["keeper".into(), "page server".into()] } else { vec![] } }
     fn start_new(&self, stopped: &[String]) { self.calls.borrow_mut().push(format!("start {}", stopped.join(","))); }
     fn write_config(&self, file: &Path, next: &str) -> Result<(), String> {
         if self.reject { return Err("herdr would reject the change: no".into()); }
         self.calls.borrow_mut().push("config".into());
         std::fs::write(file, next).map_err(|e| e.to_string())
     }
-    fn old_plugin_off(&self) -> bool { let on = *self.plugin_on.borrow(); *self.plugin_on.borrow_mut() = false; on }
+    fn old_plugin_off(&self, _old: &str) -> bool { let on = *self.plugin_on.borrow(); *self.plugin_on.borrow_mut() = false; on }
+    fn new_plugin_installed(&self) -> bool { self.new_installed }
 }
 
 pub struct Machine { pub home: PathBuf, pub env: Env, pub p: Places }
@@ -125,5 +127,42 @@ impl Machine {
         for d in [".claude/skills", ".codex/skills"] { put(&self.at(d).join("herdr-superwork/SKILL.md"), "---\nname: herdr-superwork\n---\nthe board\n"); }
         put(&self.p.plugin_config.join("herdr-superwork/settings.toml"), "x = 1\n");
         std::fs::create_dir_all(self.p.plugin_state.join("herdr-superwork")).unwrap();
+    }
+    /// What herdr-board 1.x left: its home folder ~/.herdr-board (a task whose hook names the old launcher, the launcher
+    /// exporting the old variable, its how-to written down, its keeper's file, the Coordinator's chat, its settings, a
+    /// report, the record of its own earlier move), its marked blocks and key's action in herdr's config, its how-to
+    /// folders, and the link to its launcher on the PATH.
+    pub fn board_1x(&self) {
+        let b = self.at(".herdr-board");
+        let old = b.display().to_string();
+        let launcher = format!("{old}/data/bin/herdr-board");
+        put(&b.join("data/tasks/hb/3/task.json"), &format!(r#"{{"id":"hb/3","repo":"hb","note":"{old}/data/tasks/hb/3/closing-note.md","report":"~/.herdr-board/reports/hb/3/","other":"{old}-legacy/x"}}"#));
+        put(&b.join("data/tasks/hb/3/hook-agent.json"), &format!(r#"{{"hooks":{{"Stop":[{{"hooks":[{{"type":"command","command":"'{launcher}' turn-ended --id hb/3"}}]}}]}}}}"#));
+        put(&b.join("data/tasks/hb/3/artifacts/check.txt"), &format!("ran {launcher}\n"));
+        put(&b.join("data/bin/herdr-board"), &format!("#!/bin/sh\nexport HERDR_BOARD_HOME='{old}'\nexec '/old/herdr-board-linux-x86_64' \"$@\"\n"));
+        put(&b.join("data/extras.json"), &format!(r#"{{"skillPaths":["{h}/.claude/skills/herdr-board","{h}/elsewhere/mine"],"sidebar":true,"asked":true}}"#, h = self.home.display()));
+        put(&b.join("data/keeper.json"), r#"{"pid":1,"version":"1.7.0"}"#);
+        put(&b.join("data/coordinator/default/chat/notes.md"), &format!("saved in {old}/data/coordinator/default/chat\n"));
+        put(&b.join("settings/config.json"), r#"{"repos":{"hb":{"key":"HB"}}}"#);
+        put(&b.join("reports/hb/3/report.md"), &format!("see {old}/reports\n"));
+        put(&b.join("models.toml"), "# the catalog\n");
+        put(&b.join("moved.json"), &format!(r#"{{"data":{{"from":"{h}/.local/state/herdr-superwork","to":"{old}/data","state":"done","how":"moved"}},"told":true}}"#, h = self.home.display()));
+        let cfg = read(&self.p.herdr_config);
+        put(&self.p.herdr_config, &format!("{cfg}\n[[keys.command]]\nkey = \"prefix+w\"\ntype = \"plugin_action\"\ncommand = \"herdr-board.coordinator\"\n\n# >>> herdr-board sidebar (added by the herdr-board plugin; `herdr-board remove-extras` removes it)\n[ui.sidebar.agents]\nrows = [[\"agent\"]]\n# <<< herdr-board sidebar\n\n# >>> herdr-board key (added by the herdr-board plugin; `herdr-board remove-extras` removes it)\n[[keys.command]]\nkey = \"prefix+a\"\ntype = \"plugin_action\"\ncommand = \"herdr-board.open\"\ndescription = \"work board\"\n# <<< herdr-board key\n"));
+        for d in [".claude/skills", ".codex/skills"] { put(&self.at(d).join("herdr-board/SKILL.md"), "---\nname: herdr-board\n---\nthe board\n"); }
+        std::fs::create_dir_all(self.at(".local/bin")).unwrap();
+        std::os::unix::fs::symlink(&launcher, self.at(".local/bin/herdr-board")).unwrap();
+    }
+    /// The old 0.2's projects and its own files, beside what is in ~/.herdr-board already.
+    pub fn old_rust_beside(&self) {
+        let r = self.at(".herdr-board");
+        put(&r.join("gtm-ai/PROJECT.md"), "+++\nname = \"gtm-ai\"\n+++\n# Instructions\n");
+        put(&r.join(".ticker.log"), "2026-09-30T18:33:00Z ticker 0.2.34 started (pid 1)\n");
+    }
+    /// This machine with herdr running the plugin as herdr-cooker: what a run of the plugin's own commands sees.
+    pub fn as_new_plugin(&self) -> Machine {
+        let mut env = self.env.clone();
+        env.insert("HERDR_PLUGIN_ID".into(), "herdr-cooker".into());
+        Machine { home: self.home.clone(), env, p: self.p.clone() }
     }
 }

@@ -1,6 +1,6 @@
 //! The repo's own rules, checked: no source file past its size, every source file says what it holds, a key's chord
 //! written only in the keys' table, every test file in the one test program, and no made table out of date. Part of
-//! the check (tests/guard.rs runs it); by hand: `herdr-board docs --guard`.
+//! the check (tests/guard.rs runs it); by hand: `herdr-cooker docs --guard`.
 
 /// A source file past this many lines is split by area (as crates/flow/src/finish/ was) rather than appended to.
 pub const MAX_LINES: usize = 300;
@@ -38,7 +38,7 @@ pub fn problems() -> Vec<String> {
     for g in run { mods.push('\n'); mods.push_str(&g); }
     out.extend(tests_left_out(&files, &mods));
     let old = super::tables::stale();
-    if !old.is_empty() { out.push(format!("{} {} out of date: run `npm run check` (or `herdr-board docs`) and commit what it writes (never edit a made table by hand)", old.join(", "), if old.len() > 1 { "are" } else { "is" })); }
+    if !old.is_empty() { out.push(format!("{} {} out of date: run `npm run check` (or `herdr-cooker docs`) and commit what it writes (never edit a made table by hand)", old.join(", "), if old.len() > 1 { "are" } else { "is" })); }
     out
 }
 

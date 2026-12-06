@@ -1,7 +1,7 @@
-//! `herdr-board models catalog [--init]`: the catalog of models as the board reads it, each entry with its program,
+//! `herdr-cooker models catalog [--init]`: the catalog of models as the board reads it, each entry with its program,
 //! effort, cost, what it is good for and what to avoid it for, where it escalates, and how it fared in the last 30
 //! days; the programs allowed; the routing settings; and each entry that is refused, with why. `--init` writes the
-//! board's example to `~/.herdr-board/models.toml`, for you to change.
+//! board's example to `~/.herdr-cooker/models.toml`, for you to change.
 use super::catalog::{load, path, EXAMPLE};
 use super::stats::summary;
 use crate::err::Res;
@@ -30,7 +30,7 @@ pub fn init_profile(profile: &str) -> Res<(Value, String)> {
     let p = path();
     if p.exists() { crate::refuse!("{} is there already: it is yours, and is not written over. Change it, or remove it first to start from the example.", tilde(&p.display().to_string())); }
     crate::store::files::write_atomic(&p, source.as_bytes())?;
-    Ok((json!({ "file": p.display().to_string() }), format!("Wrote the example catalog to {}: change it to what you have (herdr-board models catalog shows it as read).", tilde(&p.display().to_string()))))
+    Ok((json!({ "file": p.display().to_string() }), format!("Wrote the example catalog to {}: change it to what you have (herdr-cooker models catalog shows it as read).", tilde(&p.display().to_string()))))
 }
 pub fn catalog_command(do_init: bool) -> Res<(Value, String)> {
     if do_init { return init(); }
@@ -50,7 +50,7 @@ pub fn catalog_command(do_init: bool) -> Res<(Value, String)> {
     let used = summary(&c);
     let mode = setting_text("route.mode", None);
     let mut lines = vec![
-        if c.file { format!("Catalog of models: {file}") } else { format!("Catalog of models: the board's example ({file} is not there: herdr-board models catalog --init writes it, to change)") },
+        if c.file { format!("Catalog of models: {file}") } else { format!("Catalog of models: the board's example ({file} is not there: herdr-cooker models catalog --init writes it, to change)") },
         format!("Programs allowed: {}", match &c.allow { Some(l) => format!("{} (allow.agents)", if l.is_empty() { "none".to_string() } else { l.join(", ") }), None => "all (no allow.agents)".into() }),
         format!("route.mode {mode} · route.default {} · route.escalateAfter {}", setting_text("route.default", None), setting_text("route.escalateAfter", None)),
         String::new(),

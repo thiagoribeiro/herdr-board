@@ -1,5 +1,5 @@
 //! The chat with a heading's coordinator (update/coords.rs), drawn as the Coordinator's is but under its own name
-//! ("vm-str coordinator", "herdr-board coordinator") and in its own colour: this machine's as read here,
+//! ("vm-str coordinator", "herdr-cooker coordinator") and in its own colour: this machine's as read here,
 //! another machine's as that machine sent it with its tasks (coordinator/far.rs).
 use super::chat::{coord_who, parts_text, Who};
 use super::talk::{with_mine, Part};
@@ -42,7 +42,7 @@ pub fn with_sent(s: &mut State, target: &Target, v: &Look, mut c: Who) -> Who {
 /// greyed status and what the box says instead (`Muted`: none there, off, an older version there).
 pub enum Source { Look(Look, String), Muted(String, Vec<Part>) }
 pub fn source(s: &State, target: &Target) -> Source {
-    let old = |what: &str| Source::Muted(format!("what you type goes to {}", target.host), vec![Part { text: format!("{} runs an older herdr-board, which {what}: update it there.", target.host), note: "old".into(), ..Default::default() }]);
+    let old = |what: &str| Source::Muted(format!("what you type goes to {}", target.host), vec![Part { text: format!("{} runs an older herdr-cooker, which {what}: update it there.", target.host), note: "old".into(), ..Default::default() }]);
     if target.host.is_empty() {
         if !s.data.can_dispatch { return Source::Muted(format!("off here: {}", crate::coordinator::who::OFF_WORDS), vec![]); }
         // This machine's main Coordinator, picked by its row: as the board reads it every time.
