@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.0 (2026-12-06)
+
+- Rename herdr-board to herdr-cooker, carrying older installs over (#42).
+
 ## 1.7.0 (2026-12-02)
 
 - Evolution phase 1A: board always there, contextual hints (#35).
