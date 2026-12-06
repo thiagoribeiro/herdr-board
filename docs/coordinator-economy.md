@@ -78,6 +78,10 @@ do not. At most one helper call runs on the machine. A claim expires after a cra
 five minutes and stop after three attempts for the same evidence and program. Late output cannot replace changed
 evidence. Originals are always retained; failure to summarize never approves, merges or blocks task completion.
 
+With `summary.reuse` on (off by default) a task keeps its last 3 earlier summaries by their evidence key (`digestPast`).
+Evidence that comes back (a check or review put back as it was) is shown again with no helper call, marked `by: reuse`;
+the board's own facts are added as always. The helper is never called for a key it has already summarised for that task.
+
 The result is shown as an attributed task result in its coordinator's chat without queuing a coordinator turn.
 While a summary is unavailable, the original closing message is displayed instead. Structured deliveries can be
 reused directly without a helper call. Board-recorded checks are displayed separately from reported evidence.

@@ -101,6 +101,7 @@ pub fn watch_tick_with(tasks: &[Obj], now_ms: i64, load: Option<f64>, run: Run) 
     let mut skipped = 0;
     let e = ms(setting("watcher.every", None).as_str().unwrap_or(""));
     let base = (if e > 0 { e } else { 60000 }).max(5000) as f64;
+    let events = setting("watcher.events", None) == json!(true);
     for (i, t) in tasks.iter().enumerate() {
         let role = role_in(t);
         let working = !t.b("archivedAt") && is_agent_task(t) && t.s("state") == "working" && (t.s("stage") == "reviewing" || (t.s("stage") == "working" && t.at("live").s("status") == "working"));
@@ -108,13 +109,15 @@ pub fn watch_tick_with(tasks: &[Obj], now_ms: i64, load: Option<f64>, run: Run) 
         let w = p.looks.entry(t.t("id")).or_insert(Seen { role: role.into(), ..Default::default() });
         if w.role != role { *w = Seen { role: role.into(), ..Default::default() }; } // a review is a new assignment: its first look is due at once
         // What its own conversation says is clear: the line is that, and the screen is looked at only for the percent.
-        match observed::read(w, t, role, now_ms) {
-            Some((said, at)) => {
-                observed::keep(t, role, &said, at);
-                if now_ms - w.counted >= base as i64 { w.counted = now_ms; skipped += 1; }
-                rated.push((i, w.at));
-            }
-            None => {
+        let heard = observed::read(w, t, role, now_ms);
+        // A line read, or (`watcher.events`) a recent event with nothing to say, is a look answered without a call.
+        if matches!(heard, observed::Heard::Line(..)) || (events && matches!(heard, observed::Heard::Quiet)) {
+            if now_ms - w.counted >= base as i64 { w.counted = now_ms; skipped += 1; }
+        }
+        match heard {
+            observed::Heard::Line(said, at) => { observed::keep(t, role, &said, at); rated.push((i, w.at)); }
+            observed::Heard::Quiet if events => {} // no call: the line it had stays
+            _ => {
                 if t.at("watch").s("from") == status_kept::TRANSCRIPT { w.words = None; } // its line is no longer clear: the screen is looked at, changed or not
                 busy.push((i, w.at));
             }

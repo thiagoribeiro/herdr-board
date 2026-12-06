@@ -49,6 +49,38 @@ pub fn result(t: &Obj, mut body: Value) -> Value {
     json!({ "key": key(t), "version": VERSION, "at": crate::clock::now(), "body": body,
         "evidence": evidence::references(t) })
 }
+pub fn reuse_on() -> bool { crate::store::settings::lookup::setting("summary.reuse", None) == json!(true) }
+/// How many earlier summaries are kept for `summary.reuse`.
+const PAST: usize = 3;
+/// Moves the current `digest` (if it is another one than `new_key`) to `digestPast` by its key, keeping the last `PAST`.
+fn archive(t: &mut Obj, new_key: &str) {
+    let old = t.remove("digest").unwrap_or_default();
+    let past = t.obj_mut("digestPast");
+    past.remove(new_key);
+    if old.b("key") && old.s("key") != new_key { let k = old.t("key"); past.put(&k, old); }
+    while past.len() > PAST {
+        let oldest = past.iter().min_by_key(|(_, v)| v.i("at")).map(|(k, _)| k.clone()).unwrap_or_default();
+        past.remove(&oldest);
+    }
+    if past.is_empty() { t.remove("digestPast"); }
+}
+/// The summary of this body, for the evidence the task has now.
+pub fn put(t: &mut Obj, body: Value) {
+    let new = result(t, body);
+    if reuse_on() { archive(t, new.s("key")); }
+    t.put("digest", new);
+}
+/// With `summary.reuse`: the summary this evidence had before is the current one again, with no helper call.
+pub fn reuse(t: &mut Obj) -> bool {
+    if !reuse_on() { return false; }
+    let k = key(t);
+    let Some(mut was) = t.get_mut("digestPast").and_then(|p| p.as_object_mut()).and_then(|p| p.remove(&k)).filter(|d| d.at("body").is_object()) else { return false };
+    was["by"] = json!("reuse");
+    was["at"] = json!(crate::clock::now()); // it is current from now: the chat orders results by this
+    archive(t, &k);
+    t.put("digest", was);
+    true
+}
 /// A result can be displayed even if its coordinator is asleep. This never queues a model turn.
 pub fn messages(co: &crate::coordinator::co::Co) -> Vec<crate::agents::talk::Said> {
     use crate::store::tasks::{list, ListOpts};

@@ -65,6 +65,17 @@ and no model call is made for the line**:
   would have cost no call either, and a percent look that rode a call is counted too;
   `herdr-cooker metrics --json` gives `watcher.callsPerAgentHour` and `looksPerAgentHour` ([metrics](metrics.md)).
 
+## Status by events (`watcher.events`)
+
+Off by default. With it on, an agent whose saved conversation shows, from the last 10 minutes, an event that is not a
+tool (a prompt that just went in, a turn that just ended while herdr still says working) is not looked at on its
+screen: no model call, and its line stays what it was. Nothing is invented and no percent is made from counting tools.
+
+- **Still looked at as before:** a question or a plan waiting for you, an error (Claude's or Codex's), a conversation whose last event is older than 10
+  minutes (the clock decides, so a silent agent is never left alone for good), another program, and no conversation file.
+- **The state is still herdr's** (its status and the turn-end hook): this only decides whether the screen is read.
+- **Measured** by `watcher.skipped` (counted with the lines read from the conversation) against `watcher.called`.
+
 ## Between looks
 
 The Watcher guesses only a percent. The board works out the minutes left from that percent and the time spent, each

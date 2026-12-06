@@ -70,9 +70,13 @@ pub fn tick_with(tasks: &[Obj], run: Run) {
         });
         if locked.is_err() { return; }
         let Some((task, expected)) = claimed else { continue };
+        // Evidence summarised before (`summary.reuse`) needs no model either.
+        let mut reused = false;
+        let _ = update(&id, |t| { reused = key(t) == expected && reuse(t); Ok(if reused { Change::Write } else { Change::Keep }) });
+        if reused { release(&expected, now); continue; }
         // An already structured delivery needs no model to reword it.
         if let Some(body) = prompt::parse(task.s("summary")).filter(|_| !task.b("review")) {
-            let _ = update(&id, |t| { if key(t) != expected { return Ok(Change::Keep); } t.put("digest", result(t, body)); t.obj_mut("digest").put("by", "agent"); Ok(Change::Write) });
+            let _ = update(&id, |t| { if key(t) != expected { return Ok(Change::Keep); } put(t, body); t.obj_mut("digest").put("by", "agent"); Ok(Change::Write) });
             release(&expected, now); continue;
         }
         let input = source(&task);
@@ -121,7 +125,7 @@ pub fn tick_with(tasks: &[Obj], run: Run) {
             if let Some(body) = body {
                 let _ = update(&id, |t| {
                     if key(t) != expected || t.at("digestAttempt").i("at") != now || !ready(t) { return Ok(Change::Keep); }
-                    t.put("digest", result(t, body));
+                    put(t, body);
                     t.obj_mut("digestAttempt").put("finishedAt", crate::clock::now());
                     Ok(Change::Write)
                 });
