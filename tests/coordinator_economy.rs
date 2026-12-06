@@ -29,31 +29,6 @@ fn summary_helper_respects_the_allowed_programs_without_consuming_a_retry() {
 }
 
 #[test]
-fn summary_reuse_serves_evidence_that_comes_back_without_a_helper_call_and_keeps_three() {
-    for (reuse, calls_at_the_end) in [(true, 2), (false, 3)] {
-        let w = world_with(Opts { settings: json!({ "summary.agent": "claude/haiku", "summary.reuse": reuse }), ..Default::default() });
-        let id = delivery(&w);
-        let calls = Cell::new(0);
-        let run = |_: sw::agents::adapter::OneShot, _: &[(&str, &str)], done: sw::digest::run::Done| { calls.set(calls.get() + 1); done(0, body().to_string(), String::new()); };
-        let first = task(&id).t("summary");
-        for text in [first.as_str(), "A different delivery: tests failed", first.as_str()] {
-            patch(&id, |t| t.put("summary", text)).unwrap();
-            sw::digest::run::tick_with(&rows(&id), &run);
-            assert_eq!(sw::digest::cached(&task(&id)), body(), "reuse={reuse}");
-        }
-        assert_eq!(calls.get(), calls_at_the_end, "reuse={reuse}");
-        assert_eq!(task(&id).at("digestPast").as_object().map_or(0, |p| p.len()), if reuse { 1 } else { 0 });
-        if reuse { assert_eq!(task(&id).at("digest").s("by"), "reuse"); }
-    }
-    // At most three earlier summaries are kept, the oldest first to go.
-    let _w = world_with(Opts { settings: json!({ "summary.reuse": true }), ..Default::default() });
-    let mut t = obj(json!({ "id": "x/1", "digest": { "key": "k0", "at": 0 } }));
-    for n in 1..=5 { let mut d = obj(json!({ "key": format!("k{n}"), "at": n })); sw::digest::put_whole(&mut t, Value::Object(std::mem::take(&mut d))); }
-    let mut kept: Vec<String> = t.at("digestPast").as_object().unwrap().keys().cloned().collect(); kept.sort();
-    assert_eq!(kept, ["k2", "k3", "k4"]);
-}
-
-#[test]
 fn unchanged_delivery_is_reused_but_new_evidence_invalidates_the_cache() {
     let w = world_with(Opts { settings: json!({ "summary.agent": "claude/haiku" }), ..Default::default() });
     let id = delivery(&w);
@@ -281,21 +256,4 @@ fn real_programs_summary_survives_the_originating_command() {
     assert_eq!(task(&id).at("digestUsage").i("input_tokens"), 17);
     assert_eq!(task(&id).at("digestUsage").i("calls"), 1);
     assert!(!sw::store::files::data_dir().join("summary-call.json").exists());
-}
-
-#[test]
-fn zz_review_reused_summary_keeps_its_old_time() {
-    let w = world_with(Opts { settings: json!({ "summary.agent": "claude/haiku", "summary.reuse": true }), ..Default::default() });
-    let id = delivery(&w);
-    let run = |_: sw::agents::adapter::OneShot, _: &[(&str, &str)], done: sw::digest::run::Done| { done(0, body().to_string(), String::new()); };
-    let first = task(&id).t("summary");
-    let mut ats = vec![];
-    for text in [first.as_str(), "A different delivery: tests failed", first.as_str()] {
-        sw::clock::advance(3_600_000);
-        patch(&id, |t| t.put("summary", text)).unwrap();
-        sw::digest::run::tick_with(&rows(&id), &run);
-        ats.push((task(&id).at("digest").i("at"), task(&id).at("digest").t("by"), sw::clock::now()));
-    }
-    let attempt = task(&id).at("digestAttempt").clone();
-    assert_eq!(ats[2].0, ats[2].2, "REVIEW steps (digest.at, by, clock.now): {ats:?}; digestAttempt after reuse: {attempt}");
 }

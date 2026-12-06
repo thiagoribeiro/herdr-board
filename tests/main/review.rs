@@ -40,6 +40,7 @@ macro_rules! review {
         mod submit_coordinator;
         mod submit_more;
         mod submit_turns;
+        mod summary_reuse;
         mod sync;
         mod sync_behind;
         mod sync_conflict;

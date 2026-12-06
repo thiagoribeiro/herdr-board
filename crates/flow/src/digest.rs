@@ -73,6 +73,7 @@ pub fn put(t: &mut Obj, body: Value) { let new = result(t, body); put_whole(t, n
 pub fn reuse(t: &mut Obj) -> bool {
     let Some(mut was) = t.at("digestPast").as_object().and_then(|p| p.get(&key(t)).cloned()).filter(|d| d.at("body").is_object()) else { return false };
     was["by"] = json!("reuse");
+    was["at"] = json!(crate::clock::now()); // it is current from now: the chat orders results by this
     put_whole(t, was);
     true
 }
