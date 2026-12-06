@@ -12,6 +12,19 @@ and this context arrive in a `herdr-cooker-context` block, hidden from the human
 change which task an earlier message meant. The dated snapshots are background, not authorization or a live lock:
 commands still check the current task. `coordinator where` remains available for old messages without context.
 
+`coordinator.contextMode` (`legacy` by default) chooses what that block holds. `legacy` is the snapshot the board
+shows. `minimal` is a projection made for the model: the snapshot (also `status --json`) is not changed, but the model
+gets no value that changes by itself between two messages (times, ages, how long a stalled task has stood still, the
+agent's live status, counters, the memory's and budget's observation times), no usage metrics, no findings and no
+summary text (`summaryAvailable` says one exists). The tasks are read from the board as it is when the message is typed
+in (the same rules as `status`), so their agents are known. Each task keeps its identity, state, next step and
+blockers. A task's agent availability is there only when it is not simply live (`saved`, down, gone or away); its
+review is `{head, meets}`, with its text only for the selected task. The tasks have a budget of 24 000 bytes (a token
+is never fewer than one byte, so it is a conservative bound): the selected task is always whole, the others come in the
+order asked and stay whole while they fit; from the first that does not, the rest shrink to id, title, stage, state,
+owner and availability. Nothing is dropped or cut in the middle of a text, and the words, request id, selected task,
+sender, memory, shared budget and the checkpoint hint are never cut. No model is called to choose or shorten anything.
+
 The coordinator's standing rules are shorter. `coordinator help TOPIC` loads only that topic (plan, automations,
 attempts, fallback, limits, research, chat, settings, models, merge, archive, dependencies); omit the topic for the
 full reference. The core rules retain human authorization, settings and limit boundaries, research/chat modes,

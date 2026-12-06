@@ -42,4 +42,4 @@ Pass task ids (or comma-separated ids) to select tasks, including completed ones
 | `seen` | `{ "from", "at", "ageMs" }` for a working task: where its line came from (`transcript`: observed in the agent's own conversation; `watcher`: the Watcher's guess from the screen) and how old it is |
 | `stall` | `{ "event", "why" }` when it is stalled (`stalled`, `conflict`, `unreachable`), else `null` |
 
-The compact context also includes cached delivery, evidence, blockers, availability and measured usage when present.
+The compact context also includes cached delivery, evidence, blockers, availability and measured usage when present (with `coordinator.contextMode` `minimal` it holds a smaller projection of it: [context travels with the request](coordinator-economy.md#context-travels-with-the-request)).

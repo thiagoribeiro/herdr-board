@@ -103,3 +103,68 @@ fn autopilot_can_save_and_checkpoint_only_its_own_conversation_without_widening_
     assert!(state::get(Co::top(&w.socket)).at("memory").is_null());
     in_pane(&w, "");
 }
+
+/// The context block as the coordinator is sent it for `text`, selecting `id`, captured now (as it is at enqueue).
+fn asked(co: &Co, id: &str, text: &str) -> (String, Value) {
+    let words = context::wrap(co, &json!({ "id": "request", "text": text, "said": text, "context": context::capture(&json!({ "task": id }), text, &json!({})) }), None);
+    let block = words.split(context::OPEN).nth(1).unwrap().strip_suffix(context::CLOSE).unwrap().to_string();
+    let v = serde_json::from_str(&block).unwrap();
+    (block, v)
+}
+fn mode(m: &str) { sw::store::settings::change::set_value("coordinator.contextMode", &json!(m), &sw::store::settings::lookup::Scope::you()).unwrap(); }
+
+#[test]
+fn the_models_projection_is_stable_keeps_what_it_needs_and_leaves_the_snapshot_alone() {
+    let w = world(); let co = Co::top(&w.socket);
+    let (a, b) = (w.add("Fix the parser"), w.add("Write the docs"));
+    w.script(json!({ "worker": [{ "status": "working" }, { "status": "working" }] }));
+    delegate(&a); delegate(&b); settle(&a); settle(&b);
+    // `a`: its agent is live and fine, and nothing has moved for a while. `b`: its pane is gone.
+    sw::store::tasks::patch(&a, |t| { t.put("review", json!({ "head": "abc", "meets": true, "text": "Looks right.", "findings": [{ "id": "f1", "severity": "low", "subject": "a nit" }] })); }).unwrap();
+    sw::store::tasks::patch(&b, |t| { t.put("link", json!({ "pane": "nope" })); t.put("review", json!({ "head": "def", "meets": false, "text": "Needs work." })); }).unwrap();
+    sw::clock::advance(46 * 60_000);
+    let text = format!("look at {a} and {b}");
+    let (legacy, v) = asked(&co, &a, &text);
+    assert!(v["tasks"][0].b("ageMs") && v["tasks"][0].b("observedAt") && v.b("capturedAt"), "legacy keeps the snapshot as it is");
+    assert!(sw::task_status::snapshot(&task(&a)).b("ageMs"), "the UI's and status --json's snapshot is untouched");
+    mode("minimal");
+    let (first, v) = asked(&co, &a, &text);
+    sw::clock::advance(60 * 60_000);
+    let (second, _) = asked(&co, &a, &text);
+    assert_eq!(first, second, "no value changes by itself between two messages, a stalled task's 'No change for 46m' included");
+    assert!(first.len() < legacy.len());
+    for k in ["capturedAt", "contextTokens"] { assert!(v.at(k).is_null(), "{k}"); }
+    let (x, y) = (&v["tasks"][0], &v["tasks"][1]);
+    assert_eq!((x.s("id"), y.s("id")), (a.as_str(), b.as_str()));
+    assert!(x.s("next").starts_with("No change") && !x.s("next").contains(" for "), "{}", x.s("next"));
+    for k in ["ageMs", "observedAt", "at", "usage", "since", "for", "seen", "stall"] { assert!(x.at(k).is_null() && y.at(k).is_null(), "{k}"); }
+    assert_eq!(v.s("requestId"), "request");
+    assert_eq!(v.s("selectedTask"), a);
+    assert!(y.at("availability").b("gone"), "an agent that is gone is told, from the live board");
+    assert!(x.at("availability").is_null(), "a live agent that is fine is not");
+    assert_eq!((x.at("review").s("head"), x.at("review").b("meets"), x.at("review").s("text")), ("abc", true, "Looks right."), "the selected task's review has its text");
+    assert!(x.at("review").at("findings").is_null());
+    assert_eq!((y.at("review").s("head"), y.at("review").b("meets")), ("def", false));
+    assert!(y.at("review").at("text").is_null(), "a task that is not selected has the verdict only");
+}
+
+#[test]
+fn the_models_memory_and_budget_stay_and_the_task_budget_only_shrinks_the_optional_fields_of_later_tasks() {
+    let w = world(); let co = Co::top(&w.socket);
+    mode("minimal");
+    state::change(&co, |c| { c.put("memory", json!({ "at": 5, "content": { "decisions": ["Keep ñ"], "constraints": [], "questions": [] } })); true }).unwrap();
+    let ids: Vec<String> = (0..25).map(|i| w.add(&format!("Task número {i}"))).collect();
+    for id in &ids { sw::store::tasks::patch(id, |t| t.put("blocked", "é".repeat(900))).unwrap(); }
+    let (block, v) = asked(&co, &ids[0], &ids.join(" "));
+    assert_eq!(v["memory"], json!({ "decisions": ["Keep ñ"], "constraints": [], "questions": [] }));
+    let tasks = v["tasks"].as_array().unwrap();
+    assert_eq!(tasks.iter().map(|t| t.s("id")).collect::<Vec<_>>(), ids.iter().map(String::as_str).collect::<Vec<_>>(), "none is dropped, the selected first");
+    let whole = tasks.iter().filter(|t| t.b("blocked")).count();
+    assert!((1..25).contains(&whole), "some stay whole, the later ones shrink: {whole}");
+    assert!(tasks[0].b("blocked") && !tasks[24].b("blocked"));
+    assert!(tasks.iter().all(|t| ["id", "title", "stage", "state", "owner"].iter().all(|k| t.b(k))), "the identity is never cut");
+    assert!(tasks[0].s("blocked").ends_with('é') && block.len() < 40000);
+    let (_, v) = asked(&co, &ids[24], &ids.join(" "));
+    assert!(v["tasks"][0].b("blocked"), "the selected task is whole wherever it stands, and what is shrunk stays shrunk");
+    assert_eq!(v["tasks"].as_array().unwrap().iter().position(|t| !t.b("blocked")), v["tasks"].as_array().unwrap().iter().rposition(|t| t.b("blocked")).map(|i| i + 1));
+}

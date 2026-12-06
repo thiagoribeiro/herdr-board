@@ -9,6 +9,8 @@ use crate::sync::main_word;
 
 /// The stages a task may stand still in for too long: its agent's turn ("Finishing" too) and the board's merge.
 const STALLS_IN: [&str; 2] = ["working", "merging"];
+/// What a stalled task says before how long it has stood still (the model is told this, without the age that changes by itself).
+pub const NO_CHANGE: &str = "No change";
 /// One stall: its event word (`stalled`, `conflict`, `unreachable`) and the reason, in plain words.
 #[derive(Clone, Debug, PartialEq, serde::Serialize)]
 pub struct Stall { pub event: &'static str, pub why: String }
@@ -24,5 +26,5 @@ pub fn stall_of(t: &Obj, now: i64) -> Option<Stall> {
     }
     if !STALLS_IN.contains(&t.s("stage")) || t.i("at") == 0 { return None; }
     let (after, still) = (ms(setting("stall.after", Some(t)).as_str().unwrap_or("")), now - moved_at(t));
-    if after > 0 && still >= after { say("stalled", format!("No change for {}", age(still))) } else { None }
+    if after > 0 && still >= after { say("stalled", format!("{NO_CHANGE} for {}", age(still))) } else { None }
 }
