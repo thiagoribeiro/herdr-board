@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.1 (2026-12-06)
+
+- Keep herdr-board's plugin step due until the old plugin is really off (#46).
+
 ## 2.0.0 (2026-12-06)
 
 - Rename herdr-board to herdr-cooker, carrying older installs over (#42).
