@@ -35,7 +35,7 @@ pub fn drop_summary(t: &mut Obj) {
 /// usage, findings or summary text (`drop_summary`). Its agent's availability only when it is not simply live; its
 /// review's head and verdict, and its text only for the `selected` task.
 pub fn projection(mut v: Obj, selected: bool) -> Obj {
-    const KEEP: [&str; 15] = ["id", "title", "stage", "state", "owner", "whose", "pr", "head", "waiting", "blocked", "budgetStop", "budgetWait", "syncBlocked", "failure", "summaryAvailable"];
+    const KEEP: [&str; 16] = ["id", "title", "stage", "state", "owner", "whose", "pr", "head", "waiting", "blocked", "budgetStop", "budgetWait", "syncBlocked", "failure", "summaryAvailable", "missing"];
     drop_summary(&mut v);
     let [stall, a, r] = ["stall", "availability", "review"].map(|k| v.remove(k).unwrap_or_default());
     let next = if stall.s("event") == "stalled" { v.s("next").replace(stall.s("why"), crate::stall::NO_CHANGE) } else { v.t("next") };

@@ -1,7 +1,7 @@
 //! Per-message context captured at enqueue, carried inline and hidden from chat. Task results stay separate from live state.
 mod delta;
 mod minimal;
-pub use delta::{delivered, resync};
+pub use delta::{delivered, resync, rule};
 use super::{co::Co, state::{get, change}};
 use crate::json::*;
 use crate::store::tasks::{find, list, ListOpts};
@@ -26,9 +26,9 @@ fn setting(co: &Co, name: &str) -> Option<Value> {
     lookup(name, &Scope::coord(Coord::of(&co.settings_key())), &yours()).ok().map(|f| f.value)
 }
 /// `coordinator.contextMode`: legacy, minimal or delta.
-fn mode(co: &Co) -> String { setting(co, "coordinator.contextMode").map(|v| text(&v)).unwrap_or_default() }
+pub(super) fn mode(co: &Co) -> String { setting(co, "coordinator.contextMode").map(|v| text(&v)).unwrap_or_default() }
 /// What is kept of the request when it is queued. The model's view (minimal, delta) is made once, when the message is
-/// typed in, from the board as it is then: only the ids are kept here, not the snapshots that would be thrown away.
+/// sent (`wrap`), from the board as it is then: only the ids are kept here, not the snapshots that would be thrown away.
 pub fn capture(co: &Co, where_: &Value, text: &str, sender: &Value) -> Value {
     let lean = ["minimal", "delta"].contains(&mode(co).as_str());
     json!({ "capturedAt": crate::clock::now(), "repo": where_.at("repo"), "root": where_.at("root"),
@@ -57,7 +57,7 @@ pub fn wrap(co: &Co, message: &Value, head: Option<String>) -> String {
     }
     match mode(co).as_str() {
         "minimal" => minimal::view(&mut ctx),
-        "delta" => { minimal::view(&mut ctx); delta::apply(co, &mut ctx); }
+        "delta" => { let tokens = ctx.f("contextTokens"); minimal::view(&mut ctx); delta::apply(co, &mut ctx, tokens); }
         _ if ctx.to_string().len() > 48000 => {
             for task in ctx["tasks"].as_array_mut().into_iter().flatten().filter_map(Value::as_object_mut) { crate::task_status::drop_summary(task); }
             ctx["detailsAvailable"] = json!("Use status/summary for selected ids; original requirements are in details");

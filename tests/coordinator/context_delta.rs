@@ -116,3 +116,20 @@ fn the_other_modes_keep_no_cursor_and_capture_only_what_the_models_view_needs() 
     let c = state::get(&co).unwrap();
     assert!(c.at("ctxNext").is_null() && c.at("ctxCursor").is_null());
 }
+
+#[test]
+fn the_rules_explain_the_delta_block_only_in_that_mode_and_resync_names_its_own_coordinator() {
+    let w = world(); let co = Co::top(&w.socket);
+    let rules = |co: &Co| sw::coordinator::rules::rules_of(co, "/bin/board");
+    mode("minimal");
+    assert!(!rules(&co).contains("resync"));
+    mode("delta");
+    assert!(rules(&co).contains("`revs`") && rules(&co).contains("board coordinator resync:"), "the top-level one needs no flag");
+    let project = Co::project(&w.socket, "proj");
+    assert!(rules(&project).contains("board coordinator resync --project proj:"));
+    state::change(&project, |c| { c.put("session", "s1"); true }).unwrap();
+    let a = w.add("Fix the parser");
+    assert_eq!(block(&project, "r1", &[&a]).1.at("resync"), &json!(null), "a full block has no hint");
+    context::delivered(&project, "r1");
+    assert_eq!(block(&project, "r2", &[&a]).1.s("resync"), "coordinator resync --project proj");
+}

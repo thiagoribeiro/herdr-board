@@ -90,6 +90,7 @@ pub const HELP: &str = r#"herdr-cooker: a work board for herdr
   herdr-cooker coordinator usage             total and last-request token measurements, new and cached separately
   herdr-cooker coordinator memory [JSON]     read or save decisions, constraints and questions (string arrays, at most 12 KB)
   herdr-cooker coordinator history           saved session references from checkpoints
+  herdr-cooker coordinator resync            the next message carries the whole context again (coordinator.contextMode delta)
   herdr-cooker coordinator checkpoint        after saving memory, start a fresh chat with the same program, model and effort; history stays
   herdr-cooker coordinator help [TOPIC]      operating reference, one topic at a time (or all), loaded only when needed
   herdr-cooker coordinator restart           start its program again, in the same conversation
