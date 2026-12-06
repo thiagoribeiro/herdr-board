@@ -94,6 +94,33 @@ fn what_is_not_clear_goes_to_the_screen_as_before_and_a_question_is_never_hidden
 }
 
 #[test]
+fn with_events_on_a_recent_quiet_conversation_costs_no_call_and_a_question_or_an_old_one_still_does() {
+    let prompt = || json!({ "type": "user", "timestamp": ts(), "message": { "role": "user", "content": "go on" } });
+    type Lines = Box<dyn Fn() -> Vec<serde_json::Value>>;
+    let cases: [(&str, Lines, usize); 4] = [("a prompt that just went in", Box::new(move || vec![prompt()]), 0),
+        ("a finished turn", Box::new(|| vec![tool("Bash", json!({ "command": "ls" })), result(), ended()]), 0),
+        ("a question", Box::new(|| vec![tool("AskUserQuestion", json!({ "questions": [] }))]), 1), ("no conversation file", Box::new(Vec::new), 1)];
+    for (name, lines, calls) in cases {
+        let x = watched(1, json!({ "watcher.events": true }));
+        let lines = lines();
+        if !lines.is_empty() { say(&x, "proj/1", &lines); }
+        for s in [0, 61, 122] { x.tick(s); }
+        assert_eq!(x.n(), calls, "{name}");
+        assert_eq!(kinds("watcher.skipped") > 0, calls == 0, "{name}");
+    }
+}
+
+#[test]
+fn with_events_on_a_conversation_quiet_for_ten_minutes_is_looked_at_again() {
+    let x = watched(1, json!({ "watcher.events": true }));
+    say(&x, "proj/1", &[json!({ "type": "user", "timestamp": ts(), "message": { "role": "user", "content": "go on" } })]);
+    x.tick(0); assert_eq!(x.n(), 0);
+    // An agent that has written nothing for ten minutes is not left alone for good: the Watcher looks as it did before.
+    sw::clock::advance(11 * 60_000);
+    x.tick(700); assert_eq!(x.n(), 1);
+}
+
+#[test]
 fn by_default_no_call_is_made_only_to_guess_a_percent_and_a_calls_tokens_are_journaled() {
     let x = watched(1, json!({}));
     say(&x, "proj/1", &[tool("Bash", json!({ "command": "cargo test" }))]);
