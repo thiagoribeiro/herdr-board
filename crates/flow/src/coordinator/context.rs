@@ -31,7 +31,8 @@ pub fn wrap(co: &Co, message: &Value, head: Option<String>) -> String {
         let part = |k: &str| if ctx.at(k).is_null() { String::new() } else { ctx[k].to_string() };
         crate::journal::context::composed("coordinator", None, &[("rules", rules), ("user", said), ("snapshot", &part("tasks")), ("memory", &part("memory")), ("budget", &part("sharedBudget"))]);
     };
-    if lookup("coordinator.context", &Scope::coord(Coord::of(&co.settings_key())), &yours()).is_ok_and(|f| f.value == json!(false)) { measure(&Value::Null); return words; }
+    let setting = |name: &str| lookup(name, &Scope::coord(Coord::of(&co.settings_key())), &yours());
+    if setting("coordinator.context").is_ok_and(|f| f.value == json!(false)) { measure(&Value::Null); return words; }
     let mut ctx = if message.at("context").is_object() { message.at("context").clone() } else { capture(message.at("where"), message.s("said"), message.at("sender")) };
     ctx["requestId"] = message.at("id").clone();
     let budget = crate::budget::view::snapshot(&crate::budget::admission::coordinator_owner(co), co.repo().unwrap_or(""));
@@ -40,15 +41,38 @@ pub fn wrap(co: &Co, message: &Value, head: Option<String>) -> String {
         if c.at("memory").is_object() { ctx["memory"] = c.at("memory").clone(); }
         let current = c.b("contextSession") && c.s("contextSession") == c.s("session");
         ctx["contextTokens"] = if current { c.at("contextTokens").clone() } else { Value::Null };
-        let budget = lookup("coordinator.contextBudget", &Scope::coord(Coord::of(&co.settings_key())), &yours()).ok().map(|f| crate::store::settings::values::tokens_of(&text(&f.value))).unwrap_or(0);
+        let budget = setting("coordinator.contextBudget").ok().map(|f| crate::store::settings::values::tokens_of(&text(&f.value))).unwrap_or(0);
         ctx["checkpointSuggested"] = json!(current && budget > 0 && c.f("contextTokens") > budget as f64);
     }
-    if ctx.to_string().len() > 48000 {
+    if setting("coordinator.contextMode").is_ok_and(|f| f.value == json!("minimal")) { minimal(&mut ctx); }
+    else if ctx.to_string().len() > 48000 {
         if let Some(tasks) = ctx["tasks"].as_array_mut() { for task in tasks { if task.b("summary") { task["summaryAvailable"] = json!(true); task.as_object_mut().unwrap().remove("summary"); } } }
         ctx["detailsAvailable"] = json!("Use status/summary for selected ids; original requirements are in details");
     }
     measure(&ctx);
     format!("{words}{OPEN}{ctx}{CLOSE}")
+}
+/// Bytes the task snapshots may take in the model's context; a conservative bound for tokens (a token is never under a byte).
+const TASKS_BYTES: usize = 24000;
+/// What a task keeps when the budget is spent: who it is, where it stands and whether its agent is reachable.
+const IDENTITY: [&str; 6] = ["id", "title", "stage", "state", "owner", "availability"];
+/// The context for the model (`coordinator.contextMode` minimal): the tasks as `task_status::projection`, nothing that
+/// changes by itself between two messages, the memory's content and the budget as they are. Tasks come selected first and
+/// stay whole while they fit `TASKS_BYTES`; later ones shrink to `IDENTITY`, none is dropped, no text is cut.
+fn minimal(ctx: &mut Value) {
+    let selected = ctx.t("selectedTask");
+    let o = ctx.as_object_mut().unwrap();
+    for k in ["capturedAt", "contextTokens"] { o.remove(k); }
+    if let Some(m) = o.get_mut("memory") { let content = m["content"].take(); if content.is_object() { *m = content; } }
+    if let Some(b) = o.get_mut("sharedBudget").and_then(Value::as_object_mut) { b.remove("observedAt"); }
+    let mut used = 0;
+    for t in o.get_mut("tasks").and_then(Value::as_array_mut).into_iter().flatten() {
+        let mut p = crate::task_status::projection(t, !selected.is_empty() && t.s("id") == selected);
+        let mut size = p.to_string().len();
+        if used + size > TASKS_BYTES { p.as_object_mut().unwrap().retain(|k, _| IDENTITY.contains(&k.as_str())); size = p.to_string().len(); }
+        used += size;
+        *t = p;
+    }
 }
 /// The human's words without the context block: this version's, or one an older version (herdr-board) attached.
 pub fn bare(s: &str) -> String {
