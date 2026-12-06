@@ -56,20 +56,26 @@ pub fn wrap(co: &Co, message: &Value, head: Option<String>) -> String {
 const TASKS_BYTES: usize = 24000;
 /// What a task keeps when the budget is spent: who it is, where it stands and whether its agent is reachable.
 const IDENTITY: [&str; 6] = ["id", "title", "stage", "state", "owner", "availability"];
-/// The context for the model (`coordinator.contextMode` minimal): the tasks as `task_status::projection`, nothing that
-/// changes by itself between two messages, the memory's content and the budget as they are. Tasks come selected first and
-/// stay whole while they fit `TASKS_BYTES`; later ones shrink to `IDENTITY`, none is dropped, no text is cut.
+/// The context for the model (`coordinator.contextMode` minimal): the tasks as `task_status::projection`, of what the
+/// board shows of them now (the captured snapshots come from saved tasks, which know nothing of their agents), nothing
+/// that changes by itself between two messages, the memory's content and the budget as they are. The selected task is
+/// whole; the others stay whole while they fit `TASKS_BYTES`, then shrink to `IDENTITY`: none is dropped, no text is cut.
 fn minimal(ctx: &mut Value) {
     let selected = ctx.t("selectedTask");
     let o = ctx.as_object_mut().unwrap();
     for k in ["capturedAt", "contextTokens"] { o.remove(k); }
     if let Some(m) = o.get_mut("memory") { let content = m["content"].take(); if content.is_object() { *m = content; } }
     if let Some(b) = o.get_mut("sharedBudget").and_then(Value::as_object_mut) { b.remove("observedAt"); }
-    let mut used = 0;
-    for t in o.get_mut("tasks").and_then(Value::as_array_mut).into_iter().flatten() {
-        let mut p = crate::task_status::projection(t, !selected.is_empty() && t.s("id") == selected);
+    let Some(tasks) = o.get_mut("tasks").and_then(Value::as_array_mut) else { return };
+    let ids: Vec<String> = tasks.iter().map(|t| t.t("id")).collect();
+    if !ids.is_empty() { if let Ok(live) = crate::task_status::status(&ids, true, "") { *tasks = live; } }
+    let (mut used, mut over) = (0, false);
+    for t in tasks {
+        let chosen = t.s("id") == selected;
+        let mut p = crate::task_status::projection(t, chosen);
         let mut size = p.to_string().len();
-        if used + size > TASKS_BYTES { p.as_object_mut().unwrap().retain(|k, _| IDENTITY.contains(&k.as_str())); size = p.to_string().len(); }
+        over |= !chosen && used + size > TASKS_BYTES;
+        if over { p.as_object_mut().unwrap().retain(|k, _| IDENTITY.contains(&k.as_str())); size = p.to_string().len(); }
         used += size;
         *t = p;
     }

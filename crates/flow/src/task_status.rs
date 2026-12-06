@@ -27,15 +27,15 @@ pub fn snapshot(t: &Obj) -> Value {
     v
 }
 /// What the model is shown of a task (`coordinator.contextMode` minimal), made from its snapshot: nothing that changes by
-/// itself between two messages (ages, times, the agent's live status), no usage, findings or summary text (`summaryAvailable`
-/// says one exists). Its agent's availability only when it is not simply live; its review's head and verdict, and its
-/// text only for the `selected` task.
+/// itself between two messages (ages, times, how long it has stood still, the agent's live status), no usage, findings or summary text
+/// (`summaryAvailable` says one exists). Its agent's availability only when it is not simply live; its review's head and
+/// verdict, and its text only for the `selected` task.
 pub fn projection(s: &Value, selected: bool) -> Value {
-    const KEEP: [&str; 15] = ["id", "title", "stage", "state", "owner", "whose", "next", "pr", "head", "waiting", "blocked", "budgetStop", "budgetWait", "syncBlocked", "failure"];
+    const KEEP: [&str; 14] = ["id", "title", "stage", "state", "owner", "whose", "pr", "head", "waiting", "blocked", "budgetStop", "budgetWait", "syncBlocked", "failure"];
     let mut v: Obj = KEEP.iter().filter(|k| !s.at(k).is_null()).map(|k| (k.to_string(), s.at(k).clone())).collect();
-    let a = s.at("availability");
-    if a.is_string() || a.b("down") || a.b("gone") || a.b("away") { v.insert("availability".into(), if a.is_object() { json!({ "status": a.at("status"), "down": a.at("down"), "gone": a.at("gone"), "away": a.at("away") }) } else { a.clone() }); }
-    let r = s.at("review");
+    let (stall, a, r) = (s.at("stall"), s.at("availability"), s.at("review"));
+    v.insert("next".into(), json!(if stall.s("event") == "stalled" { s.s("next").replace(stall.s("why"), crate::stall::NO_CHANGE) } else { s.t("next") }));
+    if a.is_string() || a.b("down") || a.b("gone") || a.b("away") { v.insert("availability".into(), a.clone()); }
     if r.is_object() { v.insert("review".into(), if selected { json!({ "head": r.at("head"), "meets": r.at("meets"), "text": r.at("text") }) } else { json!({ "head": r.at("head"), "meets": r.at("meets") }) }); }
     if s.b("summary") { v.insert("summaryAvailable".into(), json!(true)); }
     Value::Object(v)

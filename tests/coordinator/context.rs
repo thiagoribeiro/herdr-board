@@ -117,26 +117,31 @@ fn mode(m: &str) { sw::store::settings::change::set_value("coordinator.contextMo
 fn the_models_projection_is_stable_keeps_what_it_needs_and_leaves_the_snapshot_alone() {
     let w = world(); let co = Co::top(&w.socket);
     let (a, b) = (w.add("Fix the parser"), w.add("Write the docs"));
-    sw::store::tasks::patch(&a, |t| { t.put("live", json!({ "status": "working", "down": true })); t.put("review", json!({ "head": "abc", "meets": true, "text": "Looks right.", "findings": [{ "id": "f1", "severity": "low", "subject": "a nit" }] })); }).unwrap();
-    sw::store::tasks::patch(&b, |t| { t.put("live", json!({ "status": "idle" })); t.put("review", json!({ "head": "def", "meets": false, "text": "Needs work." })); }).unwrap();
+    w.script(json!({ "worker": [{ "status": "working" }, { "status": "working" }] }));
+    delegate(&a); delegate(&b); settle(&a); settle(&b);
+    // `a`: its agent is live and fine, and nothing has moved for a while. `b`: its pane is gone.
+    sw::store::tasks::patch(&a, |t| { t.put("review", json!({ "head": "abc", "meets": true, "text": "Looks right.", "findings": [{ "id": "f1", "severity": "low", "subject": "a nit" }] })); }).unwrap();
+    sw::store::tasks::patch(&b, |t| { t.put("link", json!({ "pane": "nope" })); t.put("review", json!({ "head": "def", "meets": false, "text": "Needs work." })); }).unwrap();
+    sw::clock::advance(46 * 60_000);
     let text = format!("look at {a} and {b}");
     let (legacy, v) = asked(&co, &a, &text);
     assert!(v["tasks"][0].b("ageMs") && v["tasks"][0].b("observedAt") && v.b("capturedAt"), "legacy keeps the snapshot as it is");
     assert!(sw::task_status::snapshot(&task(&a)).b("ageMs"), "the UI's and status --json's snapshot is untouched");
     mode("minimal");
     let (first, v) = asked(&co, &a, &text);
-    sw::clock::advance(90_000);
+    sw::clock::advance(60 * 60_000);
     let (second, _) = asked(&co, &a, &text);
-    assert_eq!(first, second, "no value changes by itself between two messages");
+    assert_eq!(first, second, "no value changes by itself between two messages, a stalled task's 'No change for 46m' included");
     assert!(first.len() < legacy.len());
     for k in ["capturedAt", "contextTokens"] { assert!(v.at(k).is_null(), "{k}"); }
     let (x, y) = (&v["tasks"][0], &v["tasks"][1]);
     assert_eq!((x.s("id"), y.s("id")), (a.as_str(), b.as_str()));
-    for k in ["ageMs", "observedAt", "at", "usage", "since", "for", "seen"] { assert!(x.at(k).is_null() && y.at(k).is_null(), "{k}"); }
+    assert!(x.s("next").starts_with("No change") && !x.s("next").contains(" for "), "{}", x.s("next"));
+    for k in ["ageMs", "observedAt", "at", "usage", "since", "for", "seen", "stall"] { assert!(x.at(k).is_null() && y.at(k).is_null(), "{k}"); }
     assert_eq!(v.s("requestId"), "request");
     assert_eq!(v.s("selectedTask"), a);
-    assert!(x.at("availability").b("down"), "an agent that is down is told");
-    assert!(y.at("availability").is_null(), "a live agent that is fine is not");
+    assert!(y.at("availability").b("gone"), "an agent that is gone is told, from the live board");
+    assert!(x.at("availability").is_null(), "a live agent that is fine is not");
     assert_eq!((x.at("review").s("head"), x.at("review").b("meets"), x.at("review").s("text")), ("abc", true, "Looks right."), "the selected task's review has its text");
     assert!(x.at("review").at("findings").is_null());
     assert_eq!((y.at("review").s("head"), y.at("review").b("meets")), ("def", false));
@@ -159,4 +164,7 @@ fn the_models_memory_and_budget_stay_and_the_task_budget_only_shrinks_the_option
     assert!(tasks[0].b("blocked") && !tasks[24].b("blocked"));
     assert!(tasks.iter().all(|t| ["id", "title", "stage", "state", "owner"].iter().all(|k| t.b(k))), "the identity is never cut");
     assert!(tasks[0].s("blocked").ends_with('é') && block.len() < 40000);
+    let (_, v) = asked(&co, &ids[24], &ids.join(" "));
+    assert!(v["tasks"][0].b("blocked"), "the selected task is whole wherever it stands, and what is shrunk stays shrunk");
+    assert_eq!(v["tasks"].as_array().unwrap().iter().position(|t| !t.b("blocked")), v["tasks"].as_array().unwrap().iter().rposition(|t| t.b("blocked")).map(|i| i + 1));
 }
