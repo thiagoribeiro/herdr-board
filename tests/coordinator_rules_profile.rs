@@ -54,6 +54,7 @@ fn research_keeps_its_reports_rule_and_a_chat_keeps_its_own_rules() {
     assert!(r_lean.contains(REPORTS) && !r_lean.contains(NOTICED) && r_lean.contains("noticed (") && !r_lean.contains("reports ("), "{r_lean}");
     assert!(r_lean.len() < r_full.len());
     assert_eq!(rules_of(&chat), c_full);
+    assert!(run(&["rules", &chat, "noticed"]).unwrap_err().contains("no topics"));
 }
 
 #[test]

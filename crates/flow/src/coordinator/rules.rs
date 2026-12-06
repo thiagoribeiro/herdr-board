@@ -34,9 +34,10 @@ pub fn help(co: &Co, cmd: &str, topic: &str) -> Res<String> {
         "merge" => &["- merge.by itself:", "- Approve finished work"],
         "archive" => &["- Existing tasks:"],
         "dependencies" => &["- One task after another"],
-        "batch" => &["- Several operations:"],
-        "followup" => &["A request that continues"],
-        _ => crate::fail!("Unknown help topic. Use plan, automations, attempts, fallback, limits, research, chat, settings, models, merge, archive, dependencies, batch, followup or all"),
+        _ => match super::rules_topics::TOPICS.iter().find(|t| t.0 == topic) {
+            Some(t) => std::slice::from_ref(&t.1),
+            None => crate::fail!("Unknown help topic. Use plan, automations, attempts, fallback, limits, research, chat, settings, models, merge, archive, dependencies, {} or all", super::rules_topics::TOPICS.map(|t| t.0).join(", ")),
+        },
     };
     Ok(all.lines().filter(|l| prefixes.iter().any(|p| l.starts_with(p))).collect::<Vec<_>>().join("\n"))
 }

@@ -21,7 +21,7 @@ pub fn relevant(text: &str, selected: &str) -> Vec<Obj> {
     ids.iter().filter_map(|id| find(id).ok()).collect()
 }
 /// A setting of this coordinator's, as it is now.
-fn setting(co: &Co, name: &str) -> Option<Value> {
+pub(in crate::coordinator) fn setting(co: &Co, name: &str) -> Option<Value> {
     use crate::store::settings::{coord::Coord, lookup::{lookup, Scope}, places::yours};
     lookup(name, &Scope::coord(Coord::of(&co.settings_key())), &yours()).ok().map(|f| f.value)
 }

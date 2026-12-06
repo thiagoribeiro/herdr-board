@@ -28,6 +28,7 @@ pub fn noticed(t: &Obj) -> String {
 }
 /// What `rules <id> <topic>` prints; without a topic, the topics there are.
 pub fn text(t: &Obj, topic: &str) -> Res<String> {
+    if c::is_chat(t) { crate::fail!("A conversation keeps all its rules in its own: it has no topics"); }
     match topic {
         "noticed" => Ok(noticed(t)),
         "reports" => Ok(r::report_rule(t)),
