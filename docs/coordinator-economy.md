@@ -122,6 +122,18 @@ request. `coordinator history` retains the prior session references. `coordinato
 adds a checkpoint hint when observed context exceeds it; `none` disables that hint. There is no reset after every message and no automatic
 lossy replacement of an unresolved conversation. The program's own normal compaction remains available.
 
+## Adaptive checkpoint
+
+`coordinator.checkpoint` (`manual` by default, as above). With `adaptive`, the board starts the fresh conversation
+itself, so the Coordinator need not spend a turn on it. The context measured for this conversation (the last request's
+input, cache included) passing 80% of `coordinator.contextBudget` sets `checkpointSuggested`: the Coordinator saves
+memory and does not run `checkpoint`. Before the next queued request is typed, with no turn running, no restart or stop
+asked and the memory newer than the last request, the board checkpoints exactly as `coordinator checkpoint` does:
+same program, model and effort, memory, queued requests and history kept (`coordinator history` names it `by:
+adaptive`, with its `tokens`); the request goes to the new conversation with a full context block. With stale memory
+nothing happens and the hint stays. No model is called to decide, select or summarise; gates, approvals, reviewers
+and models are not touched. `none` for the budget turns both off.
+
 ## Measurement and quality
 
 `usage [ID ...] --json` counts tokens independently of `limit.tokens`. Supported transcript readers separate new

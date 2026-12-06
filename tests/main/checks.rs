@@ -22,6 +22,7 @@ macro_rules! checks {
         mod coordinator;
         mod coordinator_chat;
         mod coordinator_chat_more;
+        mod coordinator_checkpoint;
         mod coordinator_economy;
         mod coordinator_levels;
         mod coordinator_messages;

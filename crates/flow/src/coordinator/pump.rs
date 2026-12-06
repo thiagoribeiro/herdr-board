@@ -208,6 +208,8 @@ fn run_pump(co: &Co, taken: &mut HashSet<String>) -> Res<()> {
             // What it had last said when these words went in: the board shows them in its place until it says something new.
             let now_look = look_now(co);
             let usage_base = super::usage::count(co);
+            // Over its limit between two turns, with its memory saved: a fresh conversation takes this request (checkpoint.rs).
+            if get(co).is_some_and(|c| super::checkpoint::due(co, &c, at_rest)) { super::checkpoint::run(co, "adaptive")?; break; }
             let (over, over_id) = (now_look.said.clone(), now_look.turn.as_ref().filter(|t| t.finished).map(|t| t.id.clone()).unwrap_or_default());
             let intro = get(co).map(|c| c.b("intro")).unwrap_or(false);
             let (news, rules_hash) = super::rules_news::before_next(co, &get(co).unwrap_or_default(), m.b("autopilot"));
