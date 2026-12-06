@@ -12,17 +12,23 @@ use sw::store::tasks::patch;
 
 const HANDOFF: &str = r#"{"requirements":[{"id":"R1","text":"The parser keeps   comments.","accept":"a test with a comment"},{"id":"R2","text":"No new crate."}],"decisions":[{"text":"Parse in one pass","why":"it is faster"}],"rejected":[{"what":"A regex","why":"nesting"}],"refs":[{"path":"src/parse.rs","symbol":"parse"}],"open":["Which edition?"]}"#;
 fn compact() { set_value("worker.handoff", &json!("compact"), &Scope::you()).unwrap(); }
+/// A file's time, set (never waited for): `secs` after an hour ago.
+fn touch(path: &std::path::Path, secs: u64) {
+    let at = std::time::SystemTime::now() - std::time::Duration::from_secs(3600) + std::time::Duration::from_secs(secs);
+    std::fs::File::options().write(true).open(path).unwrap().set_modified(at).unwrap();
+}
 /// A task with an approved plan, and `handoff` saved after it (none: no file).
 fn planned(w: &World, handoff: Option<&str>) -> String {
     let id = w.add("Build the thing");
     patch(&id, |t| t.put("plan", json!({ "approvedAt": 1 }))).unwrap();
     P::write_plan(&task(&id), "Step one. Step two.").unwrap();
-    if let Some(h) = handoff { std::fs::write(P::plan_folder(&task(&id)).join("handoff.json"), h).unwrap(); }
+    touch(&P::plan_file(&task(&id)), 0);
+    if let Some(h) = handoff { let f = P::plan_folder(&task(&id)).join("handoff.json"); std::fs::write(&f, h).unwrap(); touch(&f, 10); }
     id
 }
 
 #[test]
-fn a_valid_handoff_is_handed_with_its_requirements_word_for_word_and_the_default_is_unchanged() {
+fn a_valid_handoff_is_handed_with_its_requirements_as_written_and_the_default_is_unchanged() {
     let w = world();
     let id = planned(&w, Some(HANDOFF));
     let plain = P::handed(&task(&id));
@@ -39,20 +45,22 @@ fn a_valid_handoff_is_handed_with_its_requirements_word_for_word_and_the_default
 }
 
 #[test]
-fn a_handoff_that_is_missing_invalid_or_older_than_the_plan_is_none_and_the_original_way_holds() {
+fn a_handoff_that_is_missing_invalid_too_long_or_older_than_the_plan_is_none_and_the_original_way_holds() {
     let w = world();
     compact();
     let plain = |id: &str| { set_value("worker.handoff", &json!("full"), &Scope::you()).unwrap(); let s = P::handed(&task(id)); compact(); s };
-    for bad in [None, Some("not json"), Some(r#"{"requirements":[]}"#), Some(r#"{"requirements":[{"id":"R1"}]}"#), Some(r#"{"decisions":[]}"#)] {
+    let (big, fits) = (format!(r#"{{"requirements":[{{"id":"R1","text":"{}"}}]}}"#, "x".repeat(16001)), format!(r#"{{"requirements":[{{"id":"R1","text":"{}"}}]}}"#, "x".repeat(15000)));
+    assert!(P::handoff::read(&task(&planned(&w, Some(&fits)))).is_some(), "under the cap it is valid");
+    for bad in [None, Some("not json"), Some(r#"{"requirements":[]}"#), Some(r#"{"requirements":[{"id":"R1"}]}"#), Some(r#"{"decisions":[]}"#), Some(big.as_str())] {
         let id = planned(&w, bad);
-        assert!(P::handoff::read(&task(&id)).is_none(), "{bad:?}");
+        assert!(P::handoff::read(&task(&id)).is_none(), "{:?}", bad.map(|b| b.len()));
         assert_eq!(P::handed(&task(&id)), plain(&id));
     }
     // A plan written again after its handoff: the handoff is of the old plan.
     let id = planned(&w, Some(HANDOFF));
     assert!(P::handoff::read(&task(&id)).is_some());
-    std::thread::sleep(std::time::Duration::from_millis(20)); // file times, not the board's clock
     P::write_plan(&task(&id), "A new plan.").unwrap();
+    touch(&P::plan_file(&task(&id)), 20);
     assert!(P::handoff::read(&task(&id)).is_none());
 }
 

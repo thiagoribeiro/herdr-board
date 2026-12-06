@@ -165,13 +165,13 @@ approvals, reviewers and models are not touched.
   sha), steps, open questions, sources. Only `requirements` (each with a string `id` and `text`) is required. The board
   checks that shape and prints it after the pointer to the original `plan.md`; the requirements are the planner's words,
   unchanged. With a valid handoff the builder starts in a new conversation with it, and the planner's conversation is not
-  forked. A handoff that is missing, invalid, or older than `plan.md` is none: the fork (up to 150k tokens of context) or
+  forked. A handoff that is missing, invalid, older than `plan.md` or longer than 16000 characters printed is none: the fork (up to 150k tokens of context) or
   the plan alone, as before.
-- **Reviewer.** The brief names the approved requirements word for word. Where there is a diff, the builder's own account
+- **Reviewer.** The brief gives the planner's requirements for the approved plan. Where there is a diff, the builder's own account
   of its work is left out of the brief (it is a claim, not evidence); where there is none, it stays.
 - **A restart's brief** (a hand-over, a restart without its session) has everything the people said, not the last eight:
   each once (the same words, spaces counted as one, nothing like "similar"), the last of a repeat stays where it was said,
-  newest first up to 6000 characters. Each text is whole; the line at the top says how many earlier ones are left out.
+  the newest kept up to 6000 characters, listed from the oldest. Each text is whole; the line at the top says how many earlier ones are left out.
   Repeated steps are listed once.
 - **What a task waited for** shares about 12000 characters among its notes (at most 4000 and at least 1000 each) and a
   dependency's review findings are never cut.

@@ -21,8 +21,8 @@ fn once<T>(items: Vec<T>, key: impl Fn(&T) -> String) -> Vec<T> {
     kept.reverse();
     kept
 }
-/// What the people said: the last DECIDED, or with `compact` all of it, each once, newest first until DECIDED_MAX is
-/// reached (a text is never cut), and a line that says how many earlier ones are left out.
+/// What the people said: the last DECIDED, or with `compact` all of it, each once, the newest kept until DECIDED_MAX is
+/// reached (a text is never cut), listed from the oldest, and a line that says how many earlier ones are left out.
 fn said_by_people(t: &Task, compact: bool) -> Vec<String> {
     let at = now();
     let all = people(t.s("id"));

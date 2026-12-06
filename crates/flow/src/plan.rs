@@ -73,6 +73,6 @@ pub fn back_words_from(t: &Obj, words: &str, from: &str) -> String {
 /// The reviewer of the finished work: against the task and against the plan.
 pub fn review_rule(t: &Task) -> String {
     let of = source(t);
-    let asked = handoff::given(t, &of).map(|h| format!(" It was approved with these requirements, word for word:\n{}\n", handoff::requirements(&h))).unwrap_or_default();
+    let asked = handoff::given(t, &of).map(|h| format!(" The planner's requirements for the approved plan:\n{}\n", handoff::requirements(&h))).unwrap_or_default();
     if approved(&of) && !read_plan(&of).is_empty() { format!("This task was built from a plan that was approved before the work began: {}.{asked} Read it, and check the work against it as well as against the task. Say where the build left the plan, one sentence each, in `offPlan` in your verdict (an empty list when it kept to it). Leaving the plan is a finding only when the result is worse for it or does not do what was asked: then report it by what it does.", plan_file(&of).display()) } else { String::new() }
 }
