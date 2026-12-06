@@ -3,8 +3,6 @@
 ## 2.0.0 (2026-12-06)
 
 - Rename herdr-board to herdr-cooker, carrying older installs over (#42).
-- docs: herdr-cooker's first version is 3.0 (#43).
-- docs: herdr-cooker's first version is 2.0 after all (#44).
 
 ## 1.7.0 (2026-12-02)
 
