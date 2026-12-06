@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.1.0 (2026-12-06)
+
+- E1 (P0): measure context composed per category (#48).
+- E2 (P1): LLM projection apart from the UI snapshot (#49).
+- E3 (P2): context by revision, cursor and deltas (#50).
+- E4 (P3): rules profiles per operation, on demand (#51).
+- E5 (P4): planner handoff schema, leaner brief (#52).
+- E6 (P5): status by events, digest cached by hash (#53).
+- E7 (P6): adaptive checkpoint of the Coordinator (#54).
+- Fix plan→build stall and target/ in plan guard (#55).
+- Guard adaptive checkpoint against a loop (#56).
+
 ## 2.0.1 (2026-12-06)
 
 - Keep herdr-board's plugin step due until the old plugin is really off (#46).
