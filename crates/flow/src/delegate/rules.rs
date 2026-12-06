@@ -7,6 +7,7 @@ use crate::chat_only as c;
 use crate::flow::{send::shim, task::note_file};
 use crate::json::*;
 use crate::plan;
+use super::rules_topics as topics;
 use crate::research as r;
 use crate::store::keys::{repo_keys, say_id};
 use crate::store::settings::lookup::work;
@@ -25,6 +26,7 @@ pub fn rules(t: &Obj) -> String {
     let planner = plan::planner(t); // a planner of its own builds nothing: it has the plan's rule, and none about the work
     let w = work(Some(t));
     let check = command_of(w.at("check.command"));
+    let moved = topics::moved(t, &w);
     let words = role_of("worker", &|n| w.at(n).clone()).instructions;
     let tree = if planner { String::new() } else if t.b("worktree") && chat { c::chat_tree(t) } else if t.b("worktree") && research { r::research_tree(t) } else if t.b("worktree") {
         format!("You are in your own git worktree on branch {}; the human's checkout is elsewhere and untouched. Commit your work on this branch with clear messages. Do not push, merge into the human's branch or switch branches yourself (you may bring the base branch into your own branch to resolve a conflict). When you finish, the board runs the repo's check and opens the pull request.", t.s("branch"))
@@ -41,12 +43,12 @@ pub fn rules(t: &Obj) -> String {
         format!("If you cannot continue without the human, run this and then stop: {cmd} report {} --state blocked --kind <question|permission|auth> --msg \"<why, in one line>\"  (question: the human must type an answer; permission: you need approval to do something; auth: a login, token or credential is missing). Write the reason like these: \"Need a GitHub login to open the PR\", \"Should the old settings file be removed\", \"Need your OK to delete the test data\".{}", t.s("id"), if chat { "" } else { " Do not end with a question otherwise." }),
         if chat { c::CHAT_WAIT.into() } else { WAIT_RULE.into() },
         if chat || planner { String::new() } else { format!("After each step you have verified (a test or check run and its result, a commit), note it with the report command: {cmd} report {} --state working --msg \"<the step: its result, its evidence (the commit, the file, the command)>\". It changes nothing on the task. If another agent must take over before you finish, these notes are what it is handed.", t.s("id")) },
-        if chat { "Work that should be done (a follow-up, a bug you come across) you suggest in words in your answer: do not do it and do not add it as a task. Nothing else is done with it.".into() } else {
-        format!("If you come across unrelated work that should be done (a bug elsewhere, a follow-up), do not do it and do not add it as a task: mention it in a short \"Also noticed\" list at the end of your closing note{}, one line each with the file it is in, and carry on. Nothing else is done with it. There is no command for suggesting a task any more: where this task's description asks for \"suggestions on this task\", that list is what it gets.", if research { " (your result)" } else { " (and of your report, if you write one)" }) },
+        if chat { "Work that should be done (a follow-up, a bug you come across) you suggest in words in your answer: do not do it and do not add it as a task. Nothing else is done with it.".into() } else if moved.contains(&"noticed") { String::new() } else { topics::noticed(t) },
         agent_board_rule(),
         crate::automations::told::automation_rule(t),
         crate::autopilot::allow::told(t),
-        if chat { String::new() } else { r::report_rule(t) },
+        if chat || moved.contains(&"reports") { String::new() } else { r::report_rule(t) },
+        topics::pointer(t, &moved),
         format!("Before you stop, also write {} to {} (the board's own folder for this task, not the folder you work in). It is the board's fallback when it cannot read your last message.", if chat { "your last message to the human" } else { "your closing summary (or your question to the human)" }, note_file(t).display()),
     ];
     let short = say_id(t.s("id"), &repo_keys());

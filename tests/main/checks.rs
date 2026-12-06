@@ -28,6 +28,7 @@ macro_rules! checks {
         mod coordinator_place;
         mod coordinator_restart;
         mod coordinator_rules;
+        mod coordinator_rules_profile;
         mod coordinator_sessions;
         mod coordinator_stop;
         mod detached_jobs;

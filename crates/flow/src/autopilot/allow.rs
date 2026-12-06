@@ -13,7 +13,7 @@ use crate::json::*;
 use crate::store::tasks::find;
 
 /// Commands that only read.
-const READS: [&str; 8] = ["list", "ls", "show", "details", "models", "status", "summary", "usage"];
+const READS: [&str; 9] = ["list", "ls", "show", "details", "rules", "models", "status", "summary", "usage"];
 fn sub(pos: &[String]) -> &str { pos.get(1).map(|s| s.as_str()).unwrap_or("") }
 fn reads(cmd: &str, pos: &[String]) -> bool {
     READS.contains(&cmd) || (cmd == "budget" && ["", "status"].contains(&sub(pos))) || (cmd == "autopilot" && !["on", "off"].contains(&sub(pos))) || (cmd == "coordinator" && ["where", "status", "context", "usage", "history", "help", ""].contains(&sub(pos)))
