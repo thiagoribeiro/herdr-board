@@ -43,12 +43,24 @@ tag=v$version branch=release/$version
 git fetch -q origin main --tags
 base=$(git rev-parse HEAD)
 [ "$base" = "$(git rev-parse origin/main)" ] || die "main is not origin/main: pull or push first"
-git rev-parse -q --verify "refs/tags/$tag" >/dev/null && die "the tag $tag exists already"
+# Ask origin, not the local list: tags fetched from another remote must not count as releases.
+origin_refs=$(git ls-remote --tags --refs origin 'v*') || die "cannot list the tags of origin"
+origin_tags=$(echo "$origin_refs" | sed 's|.*refs/tags/||')
+echo "$origin_tags" | grep -qFx "$tag" && die "the tag $tag exists already on origin"
 current=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml)
 [ "$current" != "$version" ] && [ "$(printf '%s\n' "$current" "$version" | sort -V | tail -n 1)" = "$version" ] ||
     die "$version is not above the current version $current"
+if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+    say "the tag $tag is only in this clone, not on origin: 'git tag -d $tag' removes it"
+    [ $yes = 1 ] || die "stopped; nothing was changed"
+    git tag -d "$tag" >/dev/null
+    say "removed the local tag $tag"
+fi
 
-last=$(git describe --tags --abbrev=0 --match 'v*') || die "no earlier version tag"
+# The last release is the nearest of origin's tags, never a local-only one (they become the --match patterns).
+set --
+for t in $origin_tags; do set -- "$@" --match "$t"; done
+[ $# -gt 0 ] && last=$(git describe --tags --abbrev=0 "$@") || die "no earlier version tag"
 since=$(git log -1 --format=%cI "$last")
 say "PRs merged since $last ($since)"
 prs=$(gh pr list --state merged --base main --limit 500 --search "merged:>$since" --json number,title,headRefName \

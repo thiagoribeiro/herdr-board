@@ -1,5 +1,6 @@
 //! [real programs] `scripts/release.sh`: the CHANGELOG entry it builds from a list of PRs (no git, no gh), and the
-//! runs it refuses before any call to gh: a bad version, a branch other than main, and a version below the current one.
+//! runs it refuses before any call to gh (a bad version, a branch other than main, a version below the current one), its
+//! handling of tags (origin's, local-only) and the last release it finds.
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
@@ -53,8 +54,36 @@ fn real_programs_a_bad_version_another_branch_or_a_lower_version_is_refused_befo
     git(&["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "start"]);
     git(&["clone", "-q", "--bare", ".", origin.to_str().unwrap()]);
     git(&["remote", "add", "origin", origin.to_str().unwrap()]);
-    let o = run(&repo.join("scripts/release.sh"), &["1.4.5"], &repo, &path, "");
+    git(&["tag", "v1.4.5"]);
+    let o = run(&repo.join("scripts/release.sh"), &["1.4.5", "--yes"], &repo, &path, "");
     assert_eq!(o.status.code(), Some(1));
     assert!(String::from_utf8_lossy(&o.stderr).contains("1.4.5 is not above the current version 1.5.0"), "{o:?}");
+    git(&["tag", "-d", "v1.4.5"]); // still there: a refused run deletes nothing
+
+    // A tag only in this clone is not a release: it is reported, and only --yes removes it.
+    let stderr = |o: &Output| String::from_utf8_lossy(&o.stderr).into_owned();
+    let tags = || String::from_utf8_lossy(&Command::new("git").args(["tag"]).current_dir(&repo).output().unwrap().stdout).into_owned();
+    git(&["tag", "v1.6.0"]);
+    let o = run(&repo.join("scripts/release.sh"), &["1.6.0"], &repo, &path, "");
+    assert_eq!(o.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&o.stdout).contains("only in this clone, not on origin: 'git tag -d v1.6.0'"), "{o:?}");
+    assert_eq!(tags(), "v1.6.0\n");
+    let o = run(&repo.join("scripts/release.sh"), &["1.6.0", "--yes"], &repo, &path, "");
+    assert!(String::from_utf8_lossy(&o.stdout).contains("removed the local tag v1.6.0"), "{o:?}");
+    assert_eq!(tags(), "");
+    // The last release is the nearest tag origin has, not a newer local-only one.
+    git(&["tag", "v1.5.0"]);
+    git(&["push", "-q", "origin", "v1.5.0"]);
+    git(&["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "next"]);
+    git(&["push", "-q", "origin", "main"]);
+    git(&["tag", "v1.5.5"]);
+    let o = run(&repo.join("scripts/release.sh"), &["1.6.0", "--yes"], &repo, &path, "");
+    assert!(String::from_utf8_lossy(&o.stdout).contains("PRs merged since v1.5.0 "), "{o:?}");
+    // A tag that origin has stops it for good.
+    git(&["tag", "v1.6.0"]);
+    git(&["push", "-q", "origin", "v1.6.0"]);
+    let o = run(&repo.join("scripts/release.sh"), &["1.6.0", "--yes"], &repo, &path, "");
+    assert_eq!(o.status.code(), Some(1));
+    assert!(stderr(&o).contains("the tag v1.6.0 exists already on origin"), "{o:?}");
     let _ = std::fs::remove_dir_all(&base);
 }
