@@ -140,9 +140,10 @@ pub fn start_build_by(id: &str, g: &mut Guard, by: &str) -> Res<()> {
 /// The planner's conversation id when a worker on Claude Code can fork it: the planner is Claude Code too and its
 /// conversation is saved for the folder the worker starts in (the planner's mount is that folder, read-only).
 /// A conversation larger than FORK_MAX is not forked: the worker's model may have a smaller window than the planner's.
+/// Nor is one whose planner left a valid handoff, with `worker.handoff compact`: the worker is handed that instead.
 fn forkable(t: &Task) -> Option<String> {
     let s = t.t("session");
-    if t.s("agent") != "claude" { return None; }
+    if t.s("agent") != "claude" || super::handoff::given(t, t).is_some() { return None; }
     let file = crate::agents::adapter::claude_here(&s, &crate::store::repos::cwd_of(t))?;
     let context = crate::agents::read_tokens::tokens("claude", &file, &Value::Null).map(|u| u.i("lastContext")).unwrap_or(0);
     (context <= FORK_MAX).then_some(s)

@@ -12,6 +12,27 @@ use crate::store::tasks::Task;
 
 /// How many of the people's words are handed on, the newest.
 const DECIDED: usize = 8;
+/// With `worker.handoff compact`: all of them, but at most this many characters, the newest kept whole.
+const DECIDED_MAX: usize = 6000;
+/// Each once, the same words (spaces as one) taken as the same: the last of them stays, where it is.
+fn once<T>(items: Vec<T>, key: impl Fn(&T) -> String) -> Vec<T> {
+    let mut seen = std::collections::HashSet::new();
+    let mut kept: Vec<T> = items.into_iter().rev().filter(|i| seen.insert(crate::text::squash(&key(i)))).collect();
+    kept.reverse();
+    kept
+}
+/// What the people said: the last DECIDED, or with `compact` all of it, each once, newest first until DECIDED_MAX is
+/// reached (a text is never cut), and a line that says how many earlier ones are left out.
+fn said_by_people(t: &Task, compact: bool) -> Vec<String> {
+    let at = now();
+    let all = people(t.s("id"));
+    let said = if compact { once(all, |s| s.1.clone()) } else { all };
+    let mut from = said.len();
+    if compact { let mut used = 0; while from > 0 && (from == said.len() || used + said[from - 1].1.chars().count() <= DECIDED_MAX) { from -= 1; used += said[from].1.chars().count(); } } else { from = from.saturating_sub(DECIDED); }
+    let mut out: Vec<String> = said[from..].iter().map(|(by, text, ms)| format!("- {} ({}): {text}", if by == "coordinator" { "the Coordinator" } else { by.as_str() }, when(*ms, at))).collect();
+    if compact && from > 0 { out.insert(0, format!("- ({from} earlier ones left out: board details {} has them.)", t.s("id"))); }
+    out
+}
 /// What the one before it left: its commits on the branch, and whether changes lie uncommitted.
 fn done_so_far(t: &Task) -> String {
     if !t.b("worktree") { return String::new(); }
@@ -44,11 +65,11 @@ fn section(name: &str, parts: Vec<String>) -> String {
 /// The brief. `findings`: what is open, when the caller knows it better than the saved review.
 pub fn brief(t: &Task, findings: &str) -> String {
     let at = now();
-    let said = people(t.s("id"));
-    let decided = said[said.len().saturating_sub(DECIDED)..].iter()
-        .map(|(by, text, ms)| format!("- {} ({}): {text}", if by == "coordinator" { "the Coordinator" } else { by.as_str() }, when(*ms, at))).collect();
+    let compact = crate::plan::handoff::compact(t);
+    let decided = said_by_people(t, compact);
     let rv = t.at("review");
-    let steps: Vec<String> = t.arr("steps").iter().map(|s| format!("- {}: {}", when(s.i("at"), at), s.s("msg"))).collect();
+    let steps: Vec<&Value> = t.arr("steps").iter().collect();
+    let steps: Vec<String> = if compact { once(steps, |s| s.t("msg")) } else { steps }.iter().map(|s| format!("- {}: {}", when(s.i("at"), at), s.s("msg"))).collect();
     let open = if findings.is_empty() { open_findings(t) } else { findings.to_string() };
     let next = if !open.is_empty() { "Next: fix what is still open above, then finish as your rules say." } else if !steps.is_empty() { "Next: carry on from the last step noted above, and finish as your rules say." } else { "Next: carry on from where the branch stands, and finish as your rules say." };
     crate::journal::context::measured("worker", Some(t), "handoff", [

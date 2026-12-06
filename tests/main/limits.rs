@@ -17,6 +17,7 @@ macro_rules! limits {
         mod old_names;
         mod old_suggestions;
         mod plan;
+        mod plan_handoff;
         mod plan_modes;
         mod plan_more;
         mod plan_rest;
