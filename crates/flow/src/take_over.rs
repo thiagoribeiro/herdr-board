@@ -25,8 +25,9 @@ pub trait Sys {
     fn stop_old(&self, data: &Path, old: &str) -> Vec<String>;
     fn start_new(&self, stopped: &[String]);
     fn write_config(&self, file: &Path, next: &str) -> Result<(), String>;
-    /// The plugin of an older id, switched off in herdr when it is on.
-    fn old_plugin_off(&self, old: &str) -> bool;
+    /// The plugin of an older id, switched off in herdr when it is on: Some(true) switched off now, Some(false) it was
+    /// not on, None herdr could not tell or would not switch it off (its server not running, say).
+    fn old_plugin_off(&self, old: &str) -> Option<bool>;
     /// herdr has this version's plugin (herdr-cooker) installed.
     fn new_plugin_installed(&self) -> bool;
 }
@@ -95,7 +96,7 @@ pub fn take_over(p: &Places, env: &Env, sys: &dyn Sys, force: bool, wait_ms: i64
         let old_launcher = data.join("bin").join(crate::store::move_home::OLD_NAME);
         keep_launcher(&old_launcher, sys);
         let stopped = sys.stop_old(&data, crate::store::old_installs::OLD_ID);
-        let off = sys.old_plugin_off(crate::store::old_installs::OLD_ID);
+        let off = sys.old_plugin_off(crate::store::old_installs::OLD_ID) == Some(true);
         let fixed = superwork::fix_paths(p);
         superwork::take_plugin_dirs(p);
         let skills = outside::undo_superwork_skill(p, &outside::skill_dirs(p, env));

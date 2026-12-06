@@ -28,7 +28,7 @@ pub fn all(dir: &Path) -> BTreeMap<String, String> {
 
 /// What the stand-in was asked to do.
 #[derive(Default)]
-pub struct Fake { pub calls: RefCell<Vec<String>>, pub reject: bool, pub old_running: bool, pub plugin_on: RefCell<bool>, pub new_installed: bool }
+pub struct Fake { pub calls: RefCell<Vec<String>>, pub reject: bool, pub old_running: bool, pub plugin_on: RefCell<bool>, pub new_installed: bool, pub off_fails: bool }
 pub const LAUNCHER: &str = "#!/bin/sh\nexec '/new/herdr-board' \"$@\"\n";
 impl Sys for Fake {
     fn launcher(&self) -> Option<String> { Some(LAUNCHER.into()) }
@@ -39,7 +39,7 @@ impl Sys for Fake {
         self.calls.borrow_mut().push("config".into());
         std::fs::write(file, next).map_err(|e| e.to_string())
     }
-    fn old_plugin_off(&self, _old: &str) -> bool { let on = *self.plugin_on.borrow(); *self.plugin_on.borrow_mut() = false; on }
+    fn old_plugin_off(&self, _old: &str) -> Option<bool> { if self.off_fails { return None; } let on = *self.plugin_on.borrow(); *self.plugin_on.borrow_mut() = false; Some(on) }
     fn new_plugin_installed(&self) -> bool { self.new_installed }
 }
 

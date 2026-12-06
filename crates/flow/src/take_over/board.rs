@@ -61,9 +61,14 @@ pub fn plugin(env: &Env, sys: &dyn Sys, t: &mut Obj, text: &mut String, r: &mut 
         if force { r.left.push(format!("herdr still runs this version as the herdr-board plugin: install it as {NAME} (herdr plugin install {}), and the old one is switched off by itself.", crate::install::REPO)); }
         return None;
     }
+    // Both plugins on would both answer herdr's events: the step stays due until the old one is off.
+    match sys.old_plugin_off(OLD_NAME) {
+        Some(true) => r.said.push(format!("The herdr-board plugin is switched off in herdr: {NAME} is the one that runs now. Remove it when you like: herdr plugin uninstall {OLD_NAME}.")),
+        Some(false) => {}
+        None => { r.left.push(format!("The old herdr-board plugin could not be switched off now (is herdr running?): it is tried again, or run: herdr plugin disable {OLD_NAME}")); return None; }
+    }
     let (next, changed) = herdr_config::take_board_actions(text);
     *text = next;
-    if sys.old_plugin_off(OLD_NAME) { r.said.push(format!("The herdr-board plugin is switched off in herdr: {NAME} is the one that runs now. Remove it when you like: herdr plugin uninstall {OLD_NAME}.")); }
     Some(changed)
 }
 /// A look at every start: is the plugin's part waiting for this very run (herdr runs this as herdr-cooker)?
