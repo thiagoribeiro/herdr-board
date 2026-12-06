@@ -133,6 +133,10 @@ same program, model and effort, memory, queued requests and history kept (`coord
 adaptive`, with its `tokens`); the request goes to the new conversation with a full context block. With stale memory
 nothing happens and the hint stays. No model is called to decide, select or summarise; gates, approvals, reviewers
 and models are not touched. `none` for the budget turns both off.
+After a manual or adaptive checkpoint the board types three more requests to the Coordinator before it can checkpoint
+again; the Coordinator's own replies and tool calls do not count.
+When 80% of the budget is below 40,000 tokens, only the hint applies, and the first otherwise eligible checkpoint
+records `coordinator.checkpoint.skipped` in the journal once per Coordinator.
 
 ## Measurement and quality
 

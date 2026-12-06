@@ -7,37 +7,62 @@ use crate::err::{Error, Res};
 use crate::json::*;
 /// The share of the budget at which an adaptive checkpoint is due (and the hint to save memory is given).
 const SHARE: f64 = 0.8;
+/// Board requests (`requestsSent`, counted by the pump) that must go in after a checkpoint before the board does another:
+/// a budget that is always passed cannot loop. The Coordinator's own replies and tool calls do not count.
+const SINCE: i64 = 3;
+/// Below this limit (tokens) a fresh conversation is already about as big as the limit: the board only gives the hint.
+const FLOOR: f64 = 40_000.0;
 fn adaptive(co: &Co) -> bool { setting(co, "coordinator.checkpoint").is_some_and(|v| text(&v) == "adaptive") }
-/// The context size from which a checkpoint is due: the budget, or its share when adaptive. 0: none (`none`).
-fn limit(co: &Co) -> f64 {
-    let budget = setting(co, "coordinator.contextBudget").map(|v| crate::store::settings::values::tokens_of(&text(&v))).unwrap_or(0) as f64;
-    if adaptive(co) { budget * SHARE } else { budget }
-}
-/// The observed context of this very conversation is over the limit.
-pub fn over(co: &Co, c: &Obj) -> bool {
-    let limit = limit(co);
-    limit > 0.0 && c.b("contextSession") && c.s("contextSession") == c.s("session") && c.f("contextTokens") > limit
-}
+/// `coordinator.contextBudget` in tokens. 0: none (`none`).
+fn budget(co: &Co) -> f64 { setting(co, "coordinator.contextBudget").map(|v| crate::store::settings::values::tokens_of(&text(&v))).unwrap_or(0) as f64 }
+/// The observed context of this very conversation is over `limit`.
+fn passed(limit: f64, c: &Obj) -> bool { limit > 0.0 && c.b("contextSession") && c.s("contextSession") == c.s("session") && c.f("contextTokens") > limit }
+/// The observed context of this very conversation is over the limit: the budget, or its share when adaptive.
+pub fn over(co: &Co, c: &Obj) -> bool { passed(budget(co) * if adaptive(co) { SHARE } else { 1.0 }, c) }
 /// What the Coordinator's rules say of the checkpoint (rules.rs): the same words as ever, unless the board does it.
 pub fn rule(co: &Co) -> String {
     let me = co.flag();
     if adaptive(co) { " When checkpointSuggested is true, finish the current request and save all unresolved context in memory; do not run coordinator checkpoint yourself: the board starts a fresh conversation on the same model/effort, keeping history and pending requests, before the next request once memory is newer than your last one. Never leave unresolved context out of memory.".into() }
     else { format!(" When checkpointSuggested is true, finish the current request and save all unresolved context, then run board coordinator checkpoint{me} last at a natural boundary; it starts a fresh conversation on the same model/effort and keeps history and pending requests. State the result before replacing the conversation. Never checkpoint with unresolved context absent from memory.") }
 }
-/// Its running program, when what must outlive the conversation is saved: memory, and newer than the last request.
-fn ready(c: &Obj) -> Res<Obj> {
+/// What must outlive the conversation is saved: memory, and newer than the last request.
+fn saved(c: &Obj) -> Res<()> {
     if !c.at("memory").is_object() { crate::fail!("Save durable memory before checkpointing; conversation history is kept"); }
     if c.at("memory").i("at") < c.i("sentAt") { crate::fail!("Refresh durable memory after the latest request before checkpointing"); }
-    c.o("run").cloned().ok_or_else(|| Error::from("No running coordinator to checkpoint"))
+    Ok(())
 }
-/// An adaptive checkpoint is due before the next request: at rest (no turn running), over the limit, nothing asked of
-/// the board that is not yet done (`want`), and everything to keep saved.
-pub fn due(co: &Co, c: &Obj, at_rest: bool) -> bool { at_rest && adaptive(co) && !c.b("want") && over(co, c) && ready(c).is_ok() }
+/// Too small a budget for a checkpoint to help: said once, in the journal; the hint stays.
+fn note_small(co: &Co, budget: f64) {
+    let mut first = false;
+    let saved = change(co, |c| {
+        if c.b("checkpointSkipNoted") { return false; }
+        c.put("checkpointSkipNoted", true);
+        first = true;
+        true
+    });
+    if saved.is_ok() && first {
+        crate::journal::write(&[crate::journal::event("coordinator.checkpoint.skipped", None, json!({ "budget": budget as u64, "floor": FLOOR, "repo": co.repo() }))]);
+    }
+}
+/// An adaptive checkpoint is due before the next request: at rest (no turn running), over the limit, everything to keep
+/// saved, a limit that can help, and `SINCE` board requests after the last checkpoint.
+pub fn due(co: &Co, c: &Obj, at_rest: bool) -> bool {
+    // The pump checked `want` before counting usage. Check the updated state too.
+    if !at_rest || c.b("want") || !adaptive(co) { return false; }
+    let budget = budget(co);
+    if !passed(budget * SHARE, c) || saved(c).is_err() || c.o("run").is_none() { return false; }
+    // Older history and availability handovers have no count.
+    let last = c.arr("checkpoints").iter().rev().find_map(|e| e.at("requestsSent").as_i64());
+    if last.is_some_and(|n| c.i("requestsSent") - n < SINCE) { return false; }
+    if budget * SHARE < FLOOR { note_small(co, budget); return false; }
+    true
+}
 /// Start the fresh conversation. `by`: who asked, kept in its history entry.
 pub fn run(co: &Co, by: &str) -> Res<()> {
     let c = get(co).ok_or_else(|| Error::from("No coordinator to checkpoint"))?;
-    let mut run = ready(&c)?;
+    saved(&c)?;
+    let mut run = c.o("run").cloned().ok_or_else(|| Error::from("No running coordinator to checkpoint"))?;
     if c.b("observedModel") { run.put("model", c.at("observedModel").clone()); }
-    change(co, |c| { let mut h = c.arr("checkpoints").to_vec(); h.push(json!({ "session": c.at("session"), "run": c.at("run"), "at": crate::clock::now(), "last": c.at("last"), "by": by, "tokens": c.at("contextTokens") })); c.put("checkpoints", h); true })?;
+    change(co, |c| { let mut h = c.arr("checkpoints").to_vec(); h.push(json!({ "session": c.at("session"), "run": c.at("run"), "at": crate::clock::now(), "last": c.at("last"), "by": by, "tokens": c.at("contextTokens"), "requestsSent": c.i("requestsSent") })); c.put("checkpoints", h); true })?;
     requests::fresh(Some(run), co).map(|_| ())
 }
