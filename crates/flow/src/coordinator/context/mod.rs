@@ -52,8 +52,7 @@ pub fn wrap(co: &Co, message: &Value, head: Option<String>) -> String {
         if c.at("memory").is_object() { ctx["memory"] = c.at("memory").clone(); }
         let current = c.b("contextSession") && c.s("contextSession") == c.s("session");
         ctx["contextTokens"] = if current { c.at("contextTokens").clone() } else { Value::Null };
-        let budget = setting(co, "coordinator.contextBudget").map(|v| crate::store::settings::values::tokens_of(&text(&v))).unwrap_or(0);
-        ctx["checkpointSuggested"] = json!(current && budget > 0 && c.f("contextTokens") > budget as f64);
+        ctx["checkpointSuggested"] = json!(super::checkpoint::over(co, &c));
     }
     match mode(co).as_str() {
         "minimal" => minimal::view(&mut ctx),

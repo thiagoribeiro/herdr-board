@@ -244,16 +244,7 @@ fn coordinator(a: &Args, here: &std::path::Path, me: Option<&(Obj, &str)>) -> Re
         "usage" => { let co = crate::coordinator::co::Co::from(&socket); crate::coordinator::usage::count(&co); let c = state::get(&co); let v = json!({ "total": c.at("usage"), "coverage": c.at("usageCoverage"), "lastRequest": c.at("requestUsage"), "history": c.at("requestHistory"), "monetaryCost": null }); return Ok((v.clone(), v.to_string())); }
         "memory" => { let co = crate::coordinator::co::Co::from(&socket); if !rest.is_empty() { let v: Value = serde_json::from_str(&rest)?; crate::coordinator::context::remember(&co, &v)?; } let v = state::get(&co).at("memory").clone(); return Ok((v.clone(), v.to_string())); }
         "history" => { let v = state::get(&socket).at("checkpoints").clone(); return Ok((v.clone(), v.to_string())); }
-        "checkpoint" => {
-            let co = crate::coordinator::co::Co::from(&socket);
-            let c = state::get(&co).ok_or_else(|| crate::err::Error::from("No coordinator to checkpoint"))?;
-            if !c.at("memory").is_object() { crate::fail!("Save durable memory before checkpointing; conversation history is kept"); }
-            if c.at("memory").i("at") < c.i("sentAt") { crate::fail!("Refresh durable memory after the latest request before checkpointing"); }
-            let mut run = c.o("run").cloned().ok_or_else(|| crate::err::Error::from("No running coordinator to checkpoint"))?;
-            if c.b("observedModel") { run.put("model", c.at("observedModel").clone()); }
-            state::change(&co, |c| { let mut h = c.arr("checkpoints").to_vec(); h.push(json!({ "session": c.at("session"), "run": c.at("run"), "at": crate::clock::now(), "last": c.at("last") })); c.put("checkpoints", h); true })?;
-            r::fresh(Some(run), &co)?;
-        }
+        "checkpoint" => { crate::coordinator::checkpoint::run(&crate::coordinator::co::Co::from(&socket), "you")?; }
         "help" => { let co = crate::coordinator::co::Co::from(&socket); let v = crate::coordinator::rules::help(&co, &crate::flow::send::shim().display().to_string(), &rest)?; return Ok((json!({ "reference": v }), v)); }
         // From a task's agent or reviewer: the turn it starts is marked with who sent it (autopilot/turn.rs).
         "tell" => { if rest.is_empty() { crate::fail!("coordinator needs the text. Try: herdr-cooker help"); } r::send_as(here, &rest, a.flags.b("delegate"), "", &socket, me.map(|(t, role)| json!({ "task": t.s("id"), "role": role })).unwrap_or(Value::Null))?; }
