@@ -11,13 +11,13 @@ one line (on the terminal, or on the board when it next opens). Nothing is delet
 
 | Older program | What happens to it |
 |---|---|
-| **herdr-board 1.x** (this program's name before 3.0) | moved into `~/.herdr-cooker` and carried on: tasks, keys and history stay |
+| **herdr-board 1.x** (this program's name before 2.0) | moved into `~/.herdr-cooker` and carried on: tasks, keys and history stay |
 | **herdr-superwork** (an earlier working title) | moved into `~/.herdr-cooker` and carried on: tasks, keys and history stay |
 | **herdr-board 0.2** (the old Rust program, now on the `legacy` branch) | set aside in `-legacy` folders, never mixed in |
 
 ## herdr-board 1.x: herdr-cooker now, carried on
 
-herdr-board is herdr-cooker from 3.0 (3.0 rather than 2.0: tags v2.x are left in this repo by an older project): the same program, the plugin, the command and the home folder renamed. The board
+herdr-board is herdr-cooker from 2.0: the same program, the plugin, the command and the home folder renamed. The board
 is still the board.
 
 **To move over:** install the plugin by its new name, then open the board as before. Everything else happens by
