@@ -95,3 +95,15 @@ fn a_delegated_worker_composes_and_is_handed_its_first_prompt() {
     assert!(worker.at("composed").i("events") >= 1 && worker.at("delivered").i("events") >= 1, "{r}");
     assert!(worker.at("delivered").i("bytes") >= worker.at("categories").at("task").i("bytes"));
 }
+
+#[test]
+fn a_first_prompt_is_delivered_where_it_is_noted_sent_whether_typed_or_taken_from_the_queue() {
+    let w = world(); on(true);
+    let id = w.add("Queued");
+    sw::submit::note_sent(&id, None, "later words", false);
+    assert!(journal::read().0.iter().all(|e| e.s("eventType") != "context.delivered"), "only a first prompt is a delivery");
+    sw::submit::note_sent(&id, None, "the first prompt", true);
+    let (events, _) = journal::read();
+    let d = events.iter().find(|e| e.s("eventType") == "context.delivered").unwrap();
+    assert_eq!((d.s("taskId"), d.s("role"), d.i("bytes")), (id.as_str(), "worker", 16));
+}

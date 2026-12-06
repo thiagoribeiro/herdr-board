@@ -59,12 +59,13 @@ event holds `parts`, each a `category` with its `bytes`, its estimated `tokens` 
 
 - Categories: `task`, `handoff`, `plan`, `rules` (a worker's first prompt, the Coordinator's intro or news line, a hand-over's
   brief), `review` (a reviewer's brief), `snapshot`, `memory`, `budget` and `user` (the Coordinator's message and its
-  context block), `rules_file` (the Coordinator's rules file: composed when written, never delivered, the agent reads
-  it itself), `watcher` and `digest` (their prompts). A category may come in several parts.
+  context block), `rules_file` (the Coordinator's rules file, and the worker's `rules.md` for a program that takes standing rules: composed
+  when written, never delivered, the agent reads it itself; such a worker's first prompt then has no `rules`), `watcher` and `digest` (their prompts). A category may come in several parts.
 - The estimate is `bytes / 4`, rounded up: it errs high and is the same on every machine. It is not the provider's count.
 - `metrics --json` has a `context` block (null when nothing was measured): `categories` (parts, bytes, tokens), and per
   `roles` the same per category, `composed` and `delivered` (events, bytes, tokens), `composedNotDelivered` (composed
   bytes, `rules_file` left out, above what was delivered: a floor, as the glue between parts only adds) and
   `providerInputTokens`, that role's `usage.observed` input and cache. The two kinds of tokens are never added: the
   provider's counts what the model read, the estimate what the board composed.
-- Not measured: words typed into an agent already running, a reviewer of a plan, a start that resumes a conversation.
+- A worker's first prompt is delivered where it is noted sent, typed at once or taken later from its queue. Not
+  measured: words typed into an agent already running, a start that resumes a conversation.

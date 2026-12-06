@@ -27,10 +27,11 @@ pub fn wrap(co: &Co, message: &Value, head: Option<String>) -> String {
     use crate::store::settings::{coord::Coord, lookup::{lookup, Scope}, places::yours};
     let (said, rules) = (message.s("text"), head.as_deref().unwrap_or(""));
     let words = super::rules_news::with_head(head.as_deref(), said, message.b("autopilot"));
-    if lookup("coordinator.context", &Scope::coord(Coord::of(&co.settings_key())), &yours()).is_ok_and(|f| f.value == json!(false)) {
-        crate::journal::context::composed("coordinator", None, &[("rules", rules), ("user", said)]);
-        return words;
-    }
+    let measure = |ctx: &Value| if crate::journal::context::enabled() {
+        let part = |k: &str| if ctx.at(k).is_null() { String::new() } else { ctx[k].to_string() };
+        crate::journal::context::composed("coordinator", None, &[("rules", rules), ("user", said), ("snapshot", &part("tasks")), ("memory", &part("memory")), ("budget", &part("sharedBudget"))]);
+    };
+    if lookup("coordinator.context", &Scope::coord(Coord::of(&co.settings_key())), &yours()).is_ok_and(|f| f.value == json!(false)) { measure(&Value::Null); return words; }
     let mut ctx = if message.at("context").is_object() { message.at("context").clone() } else { capture(message.at("where"), message.s("said"), message.at("sender")) };
     ctx["requestId"] = message.at("id").clone();
     let budget = crate::budget::view::snapshot(&crate::budget::admission::coordinator_owner(co), co.repo().unwrap_or(""));
@@ -46,10 +47,7 @@ pub fn wrap(co: &Co, message: &Value, head: Option<String>) -> String {
         if let Some(tasks) = ctx["tasks"].as_array_mut() { for task in tasks { if task.b("summary") { task["summaryAvailable"] = json!(true); task.as_object_mut().unwrap().remove("summary"); } } }
         ctx["detailsAvailable"] = json!("Use status/summary for selected ids; original requirements are in details");
     }
-    if crate::journal::context::enabled() {
-        let part = |k: &str| if ctx.at(k).is_null() { String::new() } else { ctx[k].to_string() };
-        crate::journal::context::composed("coordinator", None, &[("rules", rules), ("user", said), ("snapshot", &part("tasks")), ("memory", &part("memory")), ("budget", &part("sharedBudget"))]);
-    }
+    measure(&ctx);
     format!("{words}{OPEN}{ctx}{CLOSE}")
 }
 /// The human's words without the context block: this version's, or one an older version (herdr-board) attached.

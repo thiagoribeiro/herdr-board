@@ -38,7 +38,10 @@ pub fn launch_extras(t: &Task, role: &str, kind: &str, round: i64, standing: &st
         hook = adapter::hook_args(kind, &h).ok().flatten();
     }
     let session = if resume.is_none() { adapter::new_session(kind) } else { None };
-    let rules = if !standing.is_empty() && adapter::has_standing(kind) { adapter::standing(kind, standing, &dir_of(t.s("id")))? } else { vec![] };
+    let rules = if !standing.is_empty() && adapter::has_standing(kind) {
+        crate::journal::context::composed("worker", Some(t), &[("rules_file", standing)]); // the worker's rules.md, which first_prompt then leaves out
+        adapter::standing(kind, standing, &dir_of(t.s("id")))?
+    } else { vec![] };
     Ok(Extras { hooked: hook.is_some(), hook: hook.unwrap_or_default(), rules, session, version: installed::version_of(kind) })
 }
 /// Used by a first delegation, a hand-over and restarting an exited agent. The pane must be at its shell prompt. Until
@@ -123,9 +126,7 @@ fn launch(id: &str, g: &mut Guard, prompt: &str, resume: Option<&str>) -> Res<&'
     let mut extra = Obj::new();
     if resume.is_none() { extra.put("first", true); }
     if blocked { queue_text(id, prompt, extra)?; return Ok("queued"); }
-    let how = flow::send::deliver(&t, prompt, None, resume.is_none())?;
-    if resume.is_none() { crate::journal::context::delivered("worker", Some(&t), prompt); } // a conversation resumed has had its first words
-    Ok(how)
+    flow::send::deliver(&t, prompt, None, resume.is_none())
 }
 /// Which program works on the task is `worker.agent` as it reads when the agent starts, not when it was queued. Only
 /// a conversation that is reopened keeps its program, which is the one that holds it.

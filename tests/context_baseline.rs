@@ -14,7 +14,7 @@ use sw::watcher::prompt::{watcher_prompt, Look};
 /// What every role's scenario must show: (role, its categories).
 const EXPECTED: [(&str, &[&str]); 5] = [
     ("coordinator", &["rules", "user", "snapshot", "memory", "rules_file"]),
-    ("worker", &["task", "handoff", "plan", "rules"]),
+    ("worker", &["task", "handoff", "plan", "rules", "rules_file"]),
     ("reviewer", &["review"]),
     ("watcher", &["watcher"]),
     ("summarizer", &["digest"]),
@@ -34,13 +34,15 @@ fn every_category_of_every_role_is_measured() {
     let message = json!({ "id": "m1", "text": format!("look at {earlier} and {id}"), "context": context::capture(&json!({ "task": id }), &format!("{earlier} {id}"), &json!(null)) });
     context::wrap(&co, &message, Some("[Your standing rules are in the file: read it first.]".into()));
     rules_place::put_rules(&co, "claude", &sw::coordinator::rules::rules_of(&co, "/bin/board")).unwrap();
-    // A worker's first prompt (a hand-over's brief is the same category), a reviewer's brief with earlier findings, the Watcher's and the summary's.
+    // A worker's first prompt and its rules file, a reviewer's brief with earlier findings, the Watcher's and the summary's.
     sw::delegate::first_prompt(&t);
+    let own = sw::delegate::launch::launch_extras(&t, "agent", "claude", 0, &sw::delegate::rules(&t), None).unwrap(); // a program with standing rules reads them from rules.md
+    assert!(!own.rules.is_empty());
     let ch = sw::store::settings::lookup::work(Some(&t));
     let finding = json!({ "id": "f1", "subject": "A fault", "where": "a.rs", "proof": "it fails", "severity": "major" });
     review_brief(&t, &Brief { text: "Done.", change: Some(&json!({ "head": "abc1234" })), to_land: true, ch: &ch, earlier: Some(&[finding]), check: "npm test" });
-    watcher_prompt(&[Look { t: &t, role: "worker", lines: "Running the tests\n".into() }], 60_000);
-    sw::digest::prompt::measured(&sw::digest::source(&t));
+    measured::sent("watcher", None, "watcher", &watcher_prompt(&[Look { t: &t, role: "worker", lines: "Running the tests\n".into() }], 60_000));
+    measured::sent("summarizer", Some(&t), "digest", &sw::digest::prompt::prompt(&sw::digest::source(&t)));
 
     let (events, _) = journal::read();
     let report = measured::report(&events.iter().collect::<Vec<_>>());

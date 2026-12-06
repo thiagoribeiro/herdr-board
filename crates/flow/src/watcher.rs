@@ -166,7 +166,7 @@ pub fn watch_tick_with(tasks: &[Obj], now_ms: i64, load: Option<f64>, run: Run) 
     if claim.is_some() || kind == "claude" { cmd.args.extend(["--output-format".into(), "json".into()]); }
     for b in &batch { if let Some(w) = p.looks.get_mut(tasks[b.0].s("id")) { w.at = now_ms; w.words = Some(b.3.clone()); } }
     p.call_at = now_ms; p.running = true;
-    crate::journal::context::delivered("watcher", None, &text);
+    crate::journal::context::sent("watcher", None, "watcher", &text);
     let jobs: Vec<(String, String, String, String, bool)> = batch.iter().map(|b| (tasks[b.0].t("id"), b.1.clone(), tasks[b.0].t("stage"), turn_of(&tasks[b.0]), b.4)).collect();
     drop(p);
     // "Only the watcher should have autocompact 100k."

@@ -23,6 +23,10 @@ pub fn composed(role: &str, task: Option<&Obj>, parts: &[(&str, &str)]) {
     let (bytes, toks) = (parts.iter().map(|p| p.i("bytes")).sum::<i64>(), parts.iter().map(|p| p.i("tokens")).sum::<i64>());
     super::write(&[event("context.composed", task, json!({ "role": role, "parts": parts, "bytes": bytes, "tokens": toks }))]);
 }
+/// `text` returned as it is, after measuring it as one part: the builders that end in one text end in this.
+pub fn measured(role: &str, task: Option<&Obj>, category: &str, text: String) -> String { composed(role, task, &[(category, &text)]); text }
+/// A helper call that is built and run at once (the Watcher's, the summarizer's): its whole prompt, composed and handed.
+pub fn sent(role: &str, task: Option<&Obj>, category: &str, text: &str) { composed(role, task, &[(category, text)]); delivered(role, task, text); }
 /// What was really handed to the agent.
 pub fn delivered(role: &str, task: Option<&Obj>, text: &str) {
     if !enabled() { return; }
@@ -31,7 +35,8 @@ pub fn delivered(role: &str, task: Option<&Obj>, text: &str) {
 
 #[derive(Default)]
 struct Role { composed: [i64; 3], handed: [i64; 2], delivered: [i64; 3], cats: BTreeMap<String, [i64; 3]> }
-fn block(n: i64, bytes: i64, tokens: i64) -> Value { json!({ "events": n, "bytes": bytes, "tokens": tokens }) }
+fn plus(a: &mut [i64; 3], b: [i64; 3]) { for (x, y) in a.iter_mut().zip(b) { *x += y; } }
+fn block(c: [i64; 3]) -> Value { json!({ "events": c[0], "bytes": c[1], "tokens": c[2] }) }
 /// The `context` block of the metrics report over `events`: per category what was composed, per role what was composed
 /// against what was delivered (`composedNotDelivered` is what the composing exceeds the handing over by, a floor: the
 /// glue between parts only adds to a delivery) and, beside it, the provider's own input for that role, never added.
@@ -46,24 +51,24 @@ pub fn report(events: &[&Value]) -> Value {
                 let r = roles.entry(e.t("role")).or_default();
                 r.composed[0] += 1;
                 for p in e.arr("parts") {
-                    let (b, t, c) = (p.i("bytes"), p.i("tokens"), r.cats.entry(p.t("category")).or_default());
-                    *c = [c[0] + 1, c[1] + b, c[2] + t];
+                    let (b, t) = (p.i("bytes"), p.i("tokens"));
+                    plus(r.cats.entry(p.t("category")).or_default(), [1, b, t]);
                     r.composed[1] += b; r.composed[2] += t;
                     if p.s("category") != READ_BY_AGENT { r.handed[0] += b; r.handed[1] += t; }
                 }
             }
-            "context.delivered" => { let r = roles.entry(e.t("role")).or_default(); r.delivered = [r.delivered[0] + 1, r.delivered[1] + e.i("bytes"), r.delivered[2] + e.i("tokens")]; }
+            "context.delivered" => plus(&mut roles.entry(e.t("role")).or_default().delivered, [1, e.i("bytes"), e.i("tokens")]),
             "usage.observed" => *provider.entry(e.s("role")).or_default() += ["input", "cacheWrite", "cacheRead"].iter().map(|k| e.at("usage").f(k)).sum::<f64>(),
             _ => {}
         }
     }
     if roles.is_empty() { return Value::Null; }
     let (mut all, row) = (BTreeMap::<&String, [i64; 3]>::new(), |c: &[i64; 3]| json!({ "parts": c[0], "bytes": c[1], "tokens": c[2] }));
-    for r in roles.values() { for (k, c) in &r.cats { let a = all.entry(k).or_default(); *a = [a[0] + c[0], a[1] + c[1], a[2] + c[2]]; } }
+    for r in roles.values() { for (k, c) in &r.cats { plus(all.entry(k).or_default(), *c); } }
     json!({
         "categories": all.iter().map(|(k, c)| ((*k).clone(), row(c))).collect::<Obj>(),
         "roles": roles.iter().map(|(k, r)| { let p = provider.get(k.as_str()).copied();
-            (k.clone(), json!({ "categories": r.cats.iter().map(|(k, c)| (k.clone(), row(c))).collect::<Obj>(), "composed": block(r.composed[0], r.composed[1], r.composed[2]), "delivered": block(r.delivered[0], r.delivered[1], r.delivered[2]),
+            (k.clone(), json!({ "categories": r.cats.iter().map(|(k, c)| (k.clone(), row(c))).collect::<Obj>(), "composed": block(r.composed), "delivered": block(r.delivered),
                 "composedNotDelivered": { "bytes": (r.handed[0] - r.delivered[1]).max(0), "tokens": (r.handed[1] - r.delivered[2]).max(0) }, "providerInputTokens": p })) }).collect::<Obj>() })
 }
 /// The lines a person reads, none when nothing was measured.

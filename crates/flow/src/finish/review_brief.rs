@@ -43,7 +43,7 @@ pub fn review_brief(t: &Obj, b: &Brief) -> String {
         if head.is_empty() { "<the commit you reviewed>".to_string() } else { head.clone() },
         if b.earlier.is_some() { "\"id\": \"<the earlier finding's id; leave out for a new one>\", " } else { "" },
         if plan_rule.is_empty() { "" } else { "\"offPlan\": [\"<where the build left the approved plan, one sentence each>\", ...], " });
-    let out = [
+    crate::journal::context::measured("reviewer", Some(t), "review", [
         "You are an adversarial reviewer. Another agent says the task below is finished. Assume it is not until the evidence says so: your job is to find what is wrong, missing or risky, and to prove what works.".to_string(),
         where_, plan_rule,
         if b.check.is_empty() { String::new() } else if t.b("checkShort") { format!("This repo's check is `{}`. On this round the board ran its shorter form, `{}` (what the change since the full check reaches), and that passed on this commit; the full check runs on GitHub before the merge. Run tests only through these.", b.check, t.s("checkShort")) } else { format!("This repo's check is `{}`; it passed on this commit. Run tests only through it.", b.check) },
@@ -55,9 +55,7 @@ pub fn review_brief(t: &Obj, b: &Brief) -> String {
         "Then report what you found as a list of findings, one fault each. A finding has a `subject` (one sentence saying what is wrong), a `where` (the file or the place), a `proof` (what you actually ran or saw that shows it; leave it empty if you did not show it), `preexisting` (true when the fault was already there before this change and the task did not cause it: such a finding is a note for the human, it never sends the work back and nothing else is done with it) and a `severity`. Choose the severity by what the fault does, never by whether you would like this merged:\n- critical: only one of these four. A fault a user of this would hit in ordinary use; data that is lost or wrong; something unsafe; or a requirement the task states plainly that is not built. Nothing else is critical: not a missing picture or recording, not a line of a document, not a test or proof that cannot be had on this machine, not something the task did not plainly ask for.\n- major: a real fault in an unusual case; or a claim that is not proven (a fix not shown to work, a test that cannot catch the bug it is for); or a document that states something false.\n- minor: correct but could be better: wording, naming, a small inaccuracy, a narrow gap.\n- trivial: a note. Nothing to do.".into(),
         format!("You do not decide whether this {} or goes back, and you give no score: the board decides from your findings by a fixed rule. A critical finding with an empty proof is counted as major. If nothing qualifies, return an empty list and say so. Do not invent findings to have something to report.", if b.to_land { "merges" } else { "is accepted" }),
         later, verdict,
-    ].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join("\n\n");
-    crate::journal::context::composed("reviewer", Some(t), &[("review", &out)]);
-    out
+    ].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join("\n\n"))
 }
 /// The commit the latest review round reviewed, "" when none is known.
 fn last_reviewed(t: &Obj) -> String {
