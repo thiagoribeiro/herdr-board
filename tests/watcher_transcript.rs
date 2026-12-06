@@ -97,9 +97,10 @@ fn what_is_not_clear_goes_to_the_screen_as_before_and_a_question_is_never_hidden
 fn with_events_on_a_recent_quiet_conversation_costs_no_call_and_a_question_or_an_old_one_still_does() {
     let prompt = || json!({ "type": "user", "timestamp": ts(), "message": { "role": "user", "content": "go on" } });
     type Lines = Box<dyn Fn() -> Vec<serde_json::Value>>;
-    let cases: [(&str, Lines, usize); 4] = [("a prompt that just went in", Box::new(move || vec![prompt()]), 0),
+    let cases: [(&str, Lines, usize); 5] = [("a prompt that just went in", Box::new(move || vec![prompt()]), 0),
         ("a finished turn", Box::new(|| vec![tool("Bash", json!({ "command": "ls" })), result(), ended()]), 0),
-        ("a question", Box::new(|| vec![tool("AskUserQuestion", json!({ "questions": [] }))]), 1), ("no conversation file", Box::new(Vec::new), 1)];
+        ("a question", Box::new(|| vec![tool("AskUserQuestion", json!({ "questions": [] }))]), 1), ("no conversation file", Box::new(Vec::new), 1),
+        ("an API error", Box::new(|| vec![json!({ "type": "assistant", "isApiErrorMessage": true, "timestamp": ts(), "message": { "role": "assistant", "content": [{ "type": "text", "text": "API Error" }] } })]), 1)];
     for (name, lines, calls) in cases {
         let x = watched(1, json!({ "watcher.events": true }));
         let lines = lines();
@@ -113,8 +114,10 @@ fn with_events_on_a_recent_quiet_conversation_costs_no_call_and_a_question_or_an
 #[test]
 fn with_events_on_a_conversation_quiet_for_ten_minutes_is_looked_at_again() {
     let x = watched(1, json!({ "watcher.events": true }));
+    say(&x, "proj/1", &[tool("Bash", json!({ "command": "ls" }))]);
+    x.tick(0); assert_eq!((x.n(), row("proj/1").s("note")), (0, "Running `ls`"));
     say(&x, "proj/1", &[json!({ "type": "user", "timestamp": ts(), "message": { "role": "user", "content": "go on" } })]);
-    x.tick(0); assert_eq!(x.n(), 0);
+    x.tick(61); assert_eq!((x.n(), row("proj/1").s("note")), (0, "Running `ls`"), "no call, and the line it had stays");
     // An agent that has written nothing for ten minutes is not left alone for good: the Watcher looks as it did before.
     sw::clock::advance(11 * 60_000);
     x.tick(700); assert_eq!(x.n(), 1);
@@ -217,11 +220,13 @@ fn the_watchers_looks_per_agent_hour_fall_when_the_conversations_are_read_first(
 }
 
 #[test]
-fn zz_probe_events_on_an_api_error_costs_no_call() {
-    let x = watched(1, json!({ "watcher.events": true }));
-    say(&x, "proj/1", &[tool("Bash", json!({ "command": "cargo test" }))]);
-    x.tick(0);
-    say(&x, "proj/1", &[json!({ "type": "assistant", "isApiErrorMessage": true, "timestamp": ts(), "message": { "role": "assistant", "content": [{ "type": "text", "text": "API Error" }] } })]);
-    for s in [61, 122, 183] { x.tick(s); }
-    eprintln!("PROBE calls={} note={:?}", x.n(), row("proj/1").s("note"));
+fn with_events_on_four_agents_that_just_got_a_prompt_cost_no_call_in_ten_minutes_and_off_they_do() {
+    for events in [false, true] {
+        let x = watched(4, json!({ "watcher.events": events }));
+        for i in 1..=4 { say(&x, &format!("proj/{i}"), &[json!({ "type": "user", "timestamp": ts(), "message": { "role": "user", "content": "go on" } })]); }
+        ten_minutes(&x, 0);
+        let (called, skipped) = (sw::journal::read().0.iter().filter(|e| e.s("eventType") == "watcher.called").count(), kinds("watcher.skipped"));
+        eprintln!("watcher, 4 agents x 10 minutes, watcher.events={events}: {called} calls, {skipped} looks answered from conversations");
+        assert_eq!((called > 0, skipped > 0), (!events, events));
+    }
 }

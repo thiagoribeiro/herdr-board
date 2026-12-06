@@ -72,9 +72,7 @@ pub fn tick_with(tasks: &[Obj], run: Run) {
         let Some((task, expected)) = claimed else { continue };
         // Evidence summarised before (`summary.reuse`) needs no model either.
         let mut reused = false;
-        if reuse_on() {
-            let _ = update(&id, |t| { reused = key(t) == expected && reuse(t); Ok(if reused { Change::Write } else { Change::Keep }) });
-        }
+        let _ = update(&id, |t| { reused = key(t) == expected && reuse(t); Ok(if reused { Change::Write } else { Change::Keep }) });
         if reused { release(&expected, now); continue; }
         // An already structured delivery needs no model to reword it.
         if let Some(body) = prompt::parse(task.s("summary")).filter(|_| !task.b("review")) {

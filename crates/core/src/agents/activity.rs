@@ -19,7 +19,9 @@ pub enum Doing {
     Asks,
     /// It ended its turn.
     Finished,
-    /// A prompt just went in, an error or an interruption: nothing clear to say.
+    /// An error (a provider's, or a turn that ended in one): never taken for quiet.
+    Failed,
+    /// A prompt just went in or an interruption: nothing clear to say.
     #[default]
     Unclear,
 }
@@ -43,7 +45,7 @@ fn step_claude(a: &mut Activity, e: &Value) {
     if e.b("isSidechain") { return; }
     let (m, ts) = (e.at("message"), e.at("timestamp"));
     match e.s("type") {
-        "assistant" if claude_error(e) => a.to(Doing::Unclear, ts),
+        "assistant" if claude_error(e) => a.to(Doing::Failed, ts),
         "assistant" => match m.arr("content").iter().find(|c| c.s("type") == "tool_use") {
             Some(c) => a.tool(c.s("name"), c.at("input"), ts),
             None if claude_ends(m, false) => a.to(Doing::Finished, ts),
@@ -55,7 +57,7 @@ fn step_claude(a: &mut Activity, e: &Value) {
 }
 fn step_codex(a: &mut Activity, e: &Value) {
     let (p, ts) = (e.at("payload"), e.at("timestamp"));
-    if let Some(ev) = codex_event(e) { return a.to(if ev == Codex::Final || (ev == Codex::Complete && !p.b("error")) { Doing::Finished } else { Doing::Unclear }, ts); }
+    if let Some(ev) = codex_event(e) { return a.to(match ev { Codex::Final => Doing::Finished, Codex::Error => Doing::Failed, Codex::Complete if p.b("error") => Doing::Failed, Codex::Complete => Doing::Finished, _ => Doing::Unclear }, ts); }
     if e.s("type") != "response_item" { return; }
     match p.s("type") {
         "function_call" => a.tool(p.s("name"), &serde_json::from_str(p.s("arguments")).unwrap_or_default(), ts),

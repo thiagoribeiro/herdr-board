@@ -29,8 +29,15 @@ fn summary_reuse_serves_evidence_that_comes_back_without_a_helper_call_and_keeps
     }
     // At most three earlier summaries are kept, the oldest first to go.
     let _w = world_with(Opts { settings: json!({ "summary.reuse": true }), ..Default::default() });
-    let mut t = obj(json!({ "id": "x/1", "digest": { "key": "k0", "at": 0 } }));
-    for n in 1..=5 { let mut d = obj(json!({ "key": format!("k{n}"), "at": n })); sw::digest::put_whole(&mut t, Value::Object(std::mem::take(&mut d))); }
+    let mut t = obj(json!({ "id": "x/1", "stage": "done" }));
+    let mut keys = vec![];
+    for n in 1..=5 {
+        sw::clock::advance(1000);
+        t.put("summary", format!("delivery {n}"));
+        sw::digest::put(&mut t, json!({}));
+        keys.push(sw::digest::key(&t));
+    }
     let mut kept: Vec<String> = t.at("digestPast").as_object().unwrap().keys().cloned().collect(); kept.sort();
-    assert_eq!(kept, ["k2", "k3", "k4"]);
+    let mut want = keys[1..4].to_vec(); want.sort();
+    assert_eq!((kept, t.at("digest").s("key")), (want, keys[4].as_str()));
 }
