@@ -28,6 +28,8 @@ pub struct World { pub base: PathBuf, pub root: PathBuf, pub fake: Rc<herdr::Fak
 #[derive(Default)]
 pub struct Opts { pub repo: bool, pub settings: Value, pub repo_settings: Option<Value>, pub origin: bool }
 pub fn git(cwd: &Path, a: &[&str]) -> String { worktrees::git(cwd, a).unwrap_or_else(|e| panic!("git {a:?}: {e}")) }
+/// The test process runs in Brazilian Portuguese from here on: the git children still have to speak C (`git_cmd`).
+pub fn foreign_locale() { set("LC_ALL", "pt_BR.UTF-8"); set("LANGUAGE", "pt_BR"); }
 fn set(k: &str, v: &str) { unsafe { std::env::set_var(k, v) } }
 pub fn world() -> World { world_with(Opts { repo: true, ..Default::default() }) }
 pub fn world_with(o: Opts) -> World {
