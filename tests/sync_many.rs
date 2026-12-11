@@ -1,6 +1,7 @@
 //! Many tasks of one repo bringing main in at the same moment (one fetch at a time, shared, never "cannot lock ref"),
 //! a remote whose main branch is not called main and was never named here, and a remote that cannot be reached
 //! before the push or at the merge: the work waits as "behind main", is never failed for it, and goes on by itself.
+//! All of it with the board itself in a foreign locale: git is asked in C.
 use crate::common;
 use common::*;
 use serde_json::json;
@@ -47,6 +48,7 @@ fn six_tasks_of_one_repo_bringing_main_in_at_the_same_moment_all_get_it() {
 
 #[test]
 fn a_remote_main_not_called_main_and_never_named_here_is_asked_of_the_remote_and_kept_up_with() {
+    foreign_locale();
     let w = world_with(Opts { repo: true, origin: true, settings: json!({ "review.when": "never" }), ..Default::default() });
     // origin's main branch is trunk, and this clone was never told (a remote added by hand: no origin/HEAD)
     let bare = w.base.join("origin.git");
@@ -110,6 +112,7 @@ fn a_finished_turn_whose_remote_cannot_be_reached_at_all_waits_before_its_push_a
 
 #[test]
 fn a_merge_that_cannot_fetch_main_waits_as_behind_main_and_is_not_failed_and_goes_on_once_the_remote_answers() {
+    foreign_locale();
     let w = world_with(Opts { repo: true, origin: true, settings: json!({ "review.when": "never" }), ..Default::default() });
     let id = to_approval(&w, "Approved");
     // main cannot be fetched now, pushing still works
@@ -136,6 +139,7 @@ fn a_merge_that_cannot_fetch_main_waits_as_behind_main_and_is_not_failed_and_goe
 
 #[test]
 fn a_lock_file_left_in_the_way_is_named_in_plain_words_and_the_work_waits_behind_main_until_it_is_gone() {
+    foreign_locale();
     let w = world_with(Opts { repo: true, origin: true, settings: json!({ "review.when": "never" }), ..Default::default() });
     let id = to_approval(&w, "Locked");
     let lock = w.root.join(".git/refs/remotes/origin/main.lock");
@@ -179,4 +183,17 @@ fn git_2_53s_reference_already_exists_is_a_held_lock_only_when_its_lock_file_is_
     std::fs::remove_file(&lock).unwrap();
     git(&w.root, &["config", "--unset", "remote.origin.uploadpack"]);
     assert_eq!(sw::sync::sync_main(&t, t.s("worktree")).status, "merged");
+}
+
+#[test]
+fn what_git_says_is_classified_the_same_in_a_foreign_locale() {
+    use sw::store::fetch::{no_such_branch, unreachable};
+    foreign_locale();
+    let w = world_with(Opts { repo: true, origin: true, ..Default::default() });
+    let said = |args: &[&str]| { let (status, out, err) = sw::store::repos::git_full(&w.root, args, 10000); assert_ne!(status, 0); format!("{out}{err}") };
+    assert!(no_such_branch(&said(&["fetch", "origin", "nope"])));
+    git(&w.root, &["remote", "set-url", "origin", &w.base.join("gone.git").display().to_string()]);
+    let gone = said(&["fetch", "origin", "main"]);
+    assert!(unreachable(&gone) && !no_such_branch(&gone), "{gone}");
+    assert_eq!(std::env::var("LC_ALL").unwrap(), "pt_BR.UTF-8", "the board's own environment is left alone");
 }
